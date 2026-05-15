@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { merchantReceivables } from "@/lib/mock-data";
+import { useDetailSheet } from "@/components/detail-sheet";
 import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/merchant/receivables")({
@@ -23,6 +24,7 @@ const STEPS = [
 ];
 
 function MerchantReceivables() {
+  const { open: openSheet } = useDetailSheet();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [done, setDone] = useState(false);
@@ -81,6 +83,7 @@ function MerchantReceivables() {
       <DataTable
         data={merchantReceivables}
         searchKeys={["id", "buyer"]}
+        onRowClick={(r) => openSheet({ kind: "receivable", data: r })}
         filters={[
           { key: "status", label: "Status", options: ["Submitted","Under Review","Approved","Funded","Repaid"].map(v => ({ label: v, value: v })) },
           { key: "buyer", label: "Buyer", options: Array.from(new Set(merchantReceivables.map(r => r.buyer))).map(v => ({ label: v, value: v })) },
@@ -91,7 +94,7 @@ function MerchantReceivables() {
           { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
           { key: "due", header: "Due Date" },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "open", header: "", render: () => <Button size="sm" variant="ghost">Open →</Button> },
+          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openSheet({ kind: "receivable", data: r }); }}>Open →</Button> },
         ]}
       />
     </div>
