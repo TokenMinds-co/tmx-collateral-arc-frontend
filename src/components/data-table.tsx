@@ -156,6 +156,7 @@ export function DataTable<T extends Record<string, any>>({
                   className={cn(
                     "border-t border-border/70 transition-colors",
                     onRowClick ? "cursor-pointer hover:bg-accent/40" : "hover:bg-muted/40",
+                    rowClassName?.(row),
                   )}
                 >
                   {columns.map((c) => (
