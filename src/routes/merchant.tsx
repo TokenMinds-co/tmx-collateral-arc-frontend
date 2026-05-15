@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { getSession } from "@/lib/auth";
 import { PortalShell, type NavItem } from "@/components/portal-shell";
 import {
-  LayoutDashboard, FileText, ScrollText, Wallet, RefreshCw, Settings,
+  LayoutDashboard, FileText, ScrollText, Wallet, RefreshCw,
 } from "lucide-react";
 
 const items: NavItem[] = [
@@ -11,7 +11,6 @@ const items: NavItem[] = [
   { to: "/merchant/contracts", label: "Contracts", icon: <ScrollText className="size-4" /> },
   { to: "/merchant/wallet", label: "Wallet", icon: <Wallet className="size-4" /> },
   { to: "/merchant/repayments", label: "Repayments", icon: <RefreshCw className="size-4" /> },
-  { to: "/merchant/settings", label: "Settings", icon: <Settings className="size-4" /> },
 ];
 
 export const Route = createFileRoute("/merchant")({

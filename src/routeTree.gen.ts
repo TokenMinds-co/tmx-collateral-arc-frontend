@@ -14,13 +14,11 @@ import { Route as FinancerRouteImport } from './routes/financer'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MerchantWalletRouteImport } from './routes/merchant.wallet'
-import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
 import { Route as MerchantRepaymentsRouteImport } from './routes/merchant.repayments'
 import { Route as MerchantReceivablesRouteImport } from './routes/merchant.receivables'
 import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
 import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
 import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
-import { Route as FinancerSettingsRouteImport } from './routes/financer.settings'
 import { Route as FinancerRiskRouteImport } from './routes/financer.risk'
 import { Route as FinancerPortfolioRouteImport } from './routes/financer.portfolio'
 import { Route as FinancerMerchantsRouteImport } from './routes/financer.merchants'
@@ -56,11 +54,6 @@ const MerchantWalletRoute = MerchantWalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => MerchantRoute,
 } as any)
-const MerchantSettingsRoute = MerchantSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => MerchantRoute,
-} as any)
 const MerchantRepaymentsRoute = MerchantRepaymentsRouteImport.update({
   id: '/repayments',
   path: '/repayments',
@@ -84,11 +77,6 @@ const MerchantContractsRoute = MerchantContractsRouteImport.update({
 const FinancerSettlementRoute = FinancerSettlementRouteImport.update({
   id: '/settlement',
   path: '/settlement',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerSettingsRoute = FinancerSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => FinancerRoute,
 } as any)
 const FinancerRiskRoute = FinancerRiskRouteImport.update({
@@ -151,13 +139,11 @@ export interface FileRoutesByFullPath {
   '/financer/merchants': typeof FinancerMerchantsRoute
   '/financer/portfolio': typeof FinancerPortfolioRoute
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settings': typeof FinancerSettingsRoute
   '/financer/settlement': typeof FinancerSettlementRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
-  '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
 }
 export interface FileRoutesByTo {
@@ -174,13 +160,11 @@ export interface FileRoutesByTo {
   '/financer/merchants': typeof FinancerMerchantsRoute
   '/financer/portfolio': typeof FinancerPortfolioRoute
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settings': typeof FinancerSettingsRoute
   '/financer/settlement': typeof FinancerSettlementRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
-  '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
 }
 export interface FileRoutesById {
@@ -198,13 +182,11 @@ export interface FileRoutesById {
   '/financer/merchants': typeof FinancerMerchantsRoute
   '/financer/portfolio': typeof FinancerPortfolioRoute
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settings': typeof FinancerSettingsRoute
   '/financer/settlement': typeof FinancerSettlementRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
-  '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
 }
 export interface FileRouteTypes {
@@ -223,13 +205,11 @@ export interface FileRouteTypes {
     | '/financer/merchants'
     | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settings'
     | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
     | '/merchant/repayments'
-    | '/merchant/settings'
     | '/merchant/wallet'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -246,13 +226,11 @@ export interface FileRouteTypes {
     | '/financer/merchants'
     | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settings'
     | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
     | '/merchant/repayments'
-    | '/merchant/settings'
     | '/merchant/wallet'
   id:
     | '__root__'
@@ -269,13 +247,11 @@ export interface FileRouteTypes {
     | '/financer/merchants'
     | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settings'
     | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
     | '/merchant/repayments'
-    | '/merchant/settings'
     | '/merchant/wallet'
   fileRoutesById: FileRoutesById
 }
@@ -323,13 +299,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantWalletRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/merchant/settings': {
-      id: '/merchant/settings'
-      path: '/settings'
-      fullPath: '/merchant/settings'
-      preLoaderRoute: typeof MerchantSettingsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
     '/merchant/repayments': {
       id: '/merchant/repayments'
       path: '/repayments'
@@ -363,13 +332,6 @@ declare module '@tanstack/react-router' {
       path: '/settlement'
       fullPath: '/financer/settlement'
       preLoaderRoute: typeof FinancerSettlementRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/settings': {
-      id: '/financer/settings'
-      path: '/settings'
-      fullPath: '/financer/settings'
-      preLoaderRoute: typeof FinancerSettingsRouteImport
       parentRoute: typeof FinancerRoute
     }
     '/financer/risk': {
@@ -448,7 +410,6 @@ interface FinancerRouteChildren {
   FinancerMerchantsRoute: typeof FinancerMerchantsRoute
   FinancerPortfolioRoute: typeof FinancerPortfolioRoute
   FinancerRiskRoute: typeof FinancerRiskRoute
-  FinancerSettingsRoute: typeof FinancerSettingsRoute
   FinancerSettlementRoute: typeof FinancerSettlementRoute
 }
 
@@ -462,7 +423,6 @@ const FinancerRouteChildren: FinancerRouteChildren = {
   FinancerMerchantsRoute: FinancerMerchantsRoute,
   FinancerPortfolioRoute: FinancerPortfolioRoute,
   FinancerRiskRoute: FinancerRiskRoute,
-  FinancerSettingsRoute: FinancerSettingsRoute,
   FinancerSettlementRoute: FinancerSettlementRoute,
 }
 
@@ -475,7 +435,6 @@ interface MerchantRouteChildren {
   MerchantDashboardRoute: typeof MerchantDashboardRoute
   MerchantReceivablesRoute: typeof MerchantReceivablesRoute
   MerchantRepaymentsRoute: typeof MerchantRepaymentsRoute
-  MerchantSettingsRoute: typeof MerchantSettingsRoute
   MerchantWalletRoute: typeof MerchantWalletRoute
 }
 
@@ -484,7 +443,6 @@ const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantDashboardRoute: MerchantDashboardRoute,
   MerchantReceivablesRoute: MerchantReceivablesRoute,
   MerchantRepaymentsRoute: MerchantRepaymentsRoute,
-  MerchantSettingsRoute: MerchantSettingsRoute,
   MerchantWalletRoute: MerchantWalletRoute,
 }
 
