@@ -11,10 +11,14 @@ export const Route = createFileRoute("/financer/dashboard")({
 });
 
 const kpis = [
-  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Merchants currently active in financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true } },
-  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted YTD.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true } },
-  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true } },
-  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false } },
+  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Currently active merchants in the financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true },
+    stats: [["Tier 1", "12"], ["Tier 2", "18"], ["Tier 3", "8"]], breakdown: [["Onboarded MTD", "6"], ["Pending KYB", "2"], ["Avg AR / merchant", "3.3"]] },
+  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted year-to-date.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true },
+    stats: [["Verified", "94"], ["Pending", "22"], ["Rejected", "10"]], breakdown: [["Avg invoice", "$148K"], ["Avg tenor", "62d"], ["Median score", "84/100"]] },
+  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal across the portfolio.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true },
+    stats: [["USDC", "$7.4M"], ["USDT", "$3.9M"], ["USD", "$1.5M"]], breakdown: [["Avg APR", "9.2%"], ["Weighted tenor", "58d"], ["Largest exposure", "$1.8M"]] },
+  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure across funded receivables.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false },
+    stats: [["Current", "$7.1M"], ["1-30d", "$0.9M"], ["30d+", "$0.4M"]], breakdown: [["Concentration", "Top 3 = 38%"], ["Coverage", "1.42x"], ["Reserved", "$420K"]] },
 ];
 
 const actions = [
@@ -32,12 +36,13 @@ function FinancerDashboard() {
         <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
         <div className="relative">
           <PageHeader
-            eyebrow="Operations Console"
+            tone="dark"
+            eyebrow="Operations Console · Live"
             title="Trade Finance Dashboard"
             subtitle="Review receivables, approve financing, and manage repayment flows in real time."
             actions={
               <>
-                <Button asChild className="bg-white text-primary hover:bg-white/90 font-semibold">
+                <Button asChild className="bg-white text-primary hover:bg-white/90 font-semibold shadow-glow">
                   <Link to="/financer/ar-verification"><ShieldCheck className="size-4 mr-1" /> Review ARs</Link>
                 </Button>
                 <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
@@ -46,12 +51,25 @@ function FinancerDashboard() {
               </>
             }
           />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 max-w-3xl">
+            {[
+              ["Today's volume", "$1.42M"],
+              ["Approvals", "9 / 12"],
+              ["Avg decision", "14 min"],
+              ["SLA hit-rate", "98.4%"],
+            ].map(([l, v]) => (
+              <div key={l} className="rounded-xl bg-white/10 backdrop-blur-sm ring-1 ring-white/15 px-3 py-2.5">
+                <div className="text-[10px] uppercase tracking-wider text-white/60">{l}</div>
+                <div className="text-base font-semibold text-white mt-0.5">{v}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.hint, body: k.body } })} className="text-left">
+          <button key={k.label} onClick={() => open({ kind: "info", data: k })} className="text-left">
             <KpiCard label={k.label} value={k.value} hint={k.hint} icon={k.icon} trend={k.trend} />
           </button>
         ))}
