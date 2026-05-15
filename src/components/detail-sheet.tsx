@@ -516,27 +516,58 @@ function renderBody(kind: DetailKind, d: any) {
       </>
       );
     }
-    case "escrow": return (
+    case "escrow": {
+      const interest = Math.round(d.amount * 0.024);
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Locked</div><div className="text-base font-bold mt-0.5">{fmt(d.amount)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Interest accr.</div><div className="text-base font-bold mt-0.5 text-warning">{fmt(interest)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">State</div><div className="text-base font-bold mt-0.5">{d.status}</div></div>
+        </div>
         <Card title="Escrow">
           <Row label="Escrow ID" value={d.id} mono />
           <Row label="Merchant" value={d.merchant} />
           <Row label="Invoice" value={d.invoice} />
           <Row label="Amount" value={fmt(d.amount)} />
+          <Row label="Funded" value="Jun 02, 2026" />
+          <Row label="Maturity" value="Aug 01, 2026" />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
         </Card>
         <Card title="Smart Contract">
-          <Row label="Network" value="Polygon" />
+          <Row label="Network" value="Polygon PoS" />
+          <Row label="Contract" value="EscrowVault v3.2" />
           <Row label="Address" value="0x4f2a…91cd" mono />
+          <Row label="Asset" value="USDC (native)" />
+          <Row label="Multisig" value="3-of-5 (TMX Treasury)" />
           <Row label="Release Condition" value="Buyer repayment confirmed" />
         </Card>
-        <Card title="Flow">
-          <div className="flex items-center gap-2 text-xs text-foreground/80 flex-wrap">
-            Buyer <ArrowRight className="size-3" /> Escrow <ArrowRight className="size-3" /> Financer <ArrowRight className="size-3" /> Merchant residual
-          </div>
+        <Card title="Distribution Waterfall">
+          <ul className="text-sm space-y-2">
+            <li className="flex justify-between"><span>1. Principal → Financer</span><span className="font-mono">{fmt(d.amount)}</span></li>
+            <li className="flex justify-between"><span>2. Interest → Financer</span><span className="font-mono">{fmt(interest)}</span></li>
+            <li className="flex justify-between"><span>3. Platform fee (0.25%)</span><span className="font-mono">{fmt(Math.round(d.amount * 0.0025))}</span></li>
+            <li className="flex justify-between"><span>4. Residual → Merchant</span><span className="font-mono text-success">{fmt(Math.max(0, d.amount - interest))}</span></li>
+          </ul>
+        </Card>
+        <Card title="Lifecycle">
+          <Timeline items={[
+            { label: "Escrow deployed", date: "Jun 02, 2026 · 10:14", done: true },
+            { label: "Principal funded", date: "Jun 02, 2026 · 10:18", done: true },
+            { label: "Buyer payment received", date: d.status === "Released" || d.status === "Defaulted" ? "Aug 01, 2026" : "—", done: d.status === "Released" },
+            { label: "Distribution executed", date: d.status === "Released" ? "Aug 01, 2026" : "—", done: d.status === "Released" },
+          ]} />
+        </Card>
+        <Card title="Recent Events">
+          <ul className="text-sm space-y-2 font-mono text-xs">
+            <li className="flex justify-between"><span>Deposit(75000 USDC)</span><span className="text-muted-foreground">block 52,108,221</span></li>
+            <li className="flex justify-between"><span>SetReleaseCondition()</span><span className="text-muted-foreground">block 52,108,222</span></li>
+            <li className="flex justify-between"><span>OracleAttest(payment)</span><span className="text-muted-foreground">block 52,201,118</span></li>
+          </ul>
         </Card>
       </>
-    );
+      );
+    }
     case "settlement": return (
       <>
         <Card title="Settlement">
