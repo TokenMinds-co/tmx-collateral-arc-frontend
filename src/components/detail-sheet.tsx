@@ -308,24 +308,66 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "merchant": return (
+    case "merchant": {
+      const utilization = Math.min(95, Math.round((d.exposure / 3000000) * 100));
+      const facility = 3000000;
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Exposure</div><div className="text-base font-bold mt-0.5">{fmt(d.exposure)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Active AR</div><div className="text-base font-bold mt-0.5">{d.activeAR}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Risk Tier</div><div className="text-base font-bold mt-0.5">{d.risk}</div></div>
+        </div>
         <Card title="Profile">
-          <Row label="Name" value={d.name} />
-          <Row label="KYC" value={<StatusBadge status={d.kyc} />} />
-          <Row label="Risk" value={<StatusBadge status={d.risk} />} />
-          <Row label="Active AR" value={d.activeAR} />
-          <Row label="Exposure" value={fmt(d.exposure)} />
+          <Row label="Legal Name" value={d.name} />
+          <Row label="Registration" value={`SG-UEN-${Math.floor(Math.random()*9000+1000)}A`} mono />
+          <Row label="Industry" value="Trade & Distribution" />
+          <Row label="Headquarters" value="Singapore" />
+          <Row label="Onboarded" value="Mar 14, 2025" />
+          <Row label="Relationship Manager" value="L. Chen" />
         </Card>
-        <Card title="Onboarding">
+        <Card title="Facility Utilization">
+          <Row label="Facility Limit" value={fmt(facility)} />
+          <Row label="Drawn" value={`${fmt(d.exposure)} (${utilization}%)`} />
+          <Row label="Headroom" value={fmt(facility - d.exposure)} />
+          <div className="mt-2 h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div className="h-full bg-brand-gradient" style={{ width: `${utilization}%` }} />
+          </div>
+        </Card>
+        <Card title="Portfolio Mix">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-success">88%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">On-time</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">9%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Late {`<30d`}</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-destructive">3%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Overdue</div></div>
+          </div>
+        </Card>
+        <Card title="Onboarding & Documents">
           <ul className="space-y-2 text-sm">
-            {["KYB complete","Trade license verified","Banking verified","Pledge framework signed"].map(x => (
+            {["KYB complete","Trade license verified","Banking verified","UBO declaration on file","Pledge framework signed","Master factoring agreement"].map(x => (
+              <li key={x} className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success" /> {x}</li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Top Buyers">
+          <ul className="text-sm space-y-2">
+            {[["Global Imports Ltd","A-","$420K"],["Vertex Wholesale","A+","$880K"],["Apex Distribution","A","$290K"]].map(([n,c,e]) => (
+              <li key={n} className="flex justify-between items-center">
+                <span className="text-foreground/90">{n}</span>
+                <span className="flex items-center gap-3 text-xs"><span className="text-primary font-semibold">{c}</span><span className="text-muted-foreground">{e}</span></span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Compliance">
+          <ul className="space-y-2 text-sm">
+            {["Sanctions screening clear","PEP screening clear","Adverse media: none","Annual review due Mar 2027"].map(x => (
               <li key={x} className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success" /> {x}</li>
             ))}
           </ul>
         </Card>
       </>
-    );
+      );
+    }
     case "buyer": return (
       <>
         <Card title="Counterparty">
