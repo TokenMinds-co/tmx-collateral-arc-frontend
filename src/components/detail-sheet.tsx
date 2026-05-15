@@ -568,8 +568,16 @@ function renderBody(kind: DetailKind, d: any) {
       </>
       );
     }
-    case "settlement": return (
+    case "settlement": {
+      const fee = Math.round(d.amount * 0.0009);
+      const net = d.amount - fee;
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Gross</div><div className="text-base font-bold mt-0.5">{fmt(d.amount)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Fee</div><div className="text-base font-bold mt-0.5 text-warning">{fmt(fee)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Net</div><div className="text-base font-bold mt-0.5 text-success">{fmt(net)}</div></div>
+        </div>
         <Card title="Settlement">
           <Row label="Settlement ID" value={d.id} mono />
           <Row label="Merchant" value={d.merchant} />
@@ -577,18 +585,61 @@ function renderBody(kind: DetailKind, d: any) {
           <Row label="Asset" value={d.asset} />
           <Row label="Network" value={d.network} />
           <Row label="Tx Hash" value={d.tx} mono />
+          <Row label="Initiated" value="Jun 02, 2026 · 10:14" />
+          <Row label="Settled" value={d.status === "Confirmed" ? "Jun 02, 2026 · 10:18" : "—"} />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
+        </Card>
+        <Card title="Counterparties">
+          <Row label="From" value="TMX Treasury · 0x9a1f…22be" mono />
+          <Row label="To" value={`${d.merchant} · 0x71be…8a0f`} mono />
+          <Row label="Beneficiary Bank" value="DBS Bank · ****4421" />
+          <Row label="Buyer" value="Global Imports Ltd" />
         </Card>
         <Card title="On-chain Activity">
           <ul className="text-sm space-y-2">
             <li className="flex justify-between"><span>Block</span><span className="font-mono">52,108,221</span></li>
-            <li className="flex justify-between"><span>Confirmations</span><span>128</span></li>
-            <li className="flex justify-between"><span>Gas</span><span>0.0021 MATIC</span></li>
+            <li className="flex justify-between"><span>Confirmations</span><span>128 / 128</span></li>
+            <li className="flex justify-between"><span>Gas used</span><span className="font-mono">63,210</span></li>
+            <li className="flex justify-between"><span>Network fee</span><span>0.0021 MATIC ($0.0019)</span></li>
+            <li className="flex justify-between"><span>Nonce</span><span className="font-mono">2,481</span></li>
           </ul>
           <button className="mt-3 text-xs text-primary hover:underline flex items-center gap-1"><ExternalLink className="size-3" /> View on explorer</button>
         </Card>
+        <Card title="AML & Travel Rule">
+          <ul className="space-y-2 text-sm">
+            {[
+              ["Wallet risk score (Chainalysis)","Low · 4/100"],
+              ["Sanctions screening","OFAC / UN / EU clear"],
+              ["Travel rule (TRP)","VASP-to-VASP packet sent"],
+              ["Source of funds","Verified — invoice receivable"],
+              ["Threshold check","Below $250K reporting trigger"],
+            ].map(([l,v]) => (
+              <li key={l as string} className="flex justify-between gap-3">
+                <span className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success shrink-0" /> {l}</span>
+                <span className="text-xs text-muted-foreground text-right">{v}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Jurisdiction & Regulatory">
+          <Row label="Sender Jurisdiction" value="Singapore (MAS)" />
+          <Row label="Receiver Jurisdiction" value="United States (FinCEN)" />
+          <Row label="License" value="MAS PS-Major · TMX-2024-018" />
+          <Row label="Stablecoin Issuer" value="Circle (USDC) · MiCA-compliant" />
+          <Row label="Reporting" value="MAS STR thresholds applied" />
+        </Card>
+        <Card title="Lifecycle">
+          <Timeline items={[
+            { label: "Disbursement instructed", date: "Jun 02 · 10:14:02", done: true },
+            { label: "Compliance auto-approved", date: "Jun 02 · 10:14:08", done: true },
+            { label: "Tx broadcast to mempool", date: "Jun 02 · 10:14:21", done: true },
+            { label: "Confirmed on-chain", date: d.status === "Confirmed" ? "Jun 02 · 10:18:44" : "—", done: d.status === "Confirmed" },
+            { label: "Reconciled to ledger", date: d.status === "Confirmed" ? "Jun 02 · 10:19:02" : "—", done: d.status === "Confirmed" },
+          ]} />
+        </Card>
       </>
-    );
+      );
+    }
     case "alert": {
       const sev = d.severity;
       const playbook = sev === "High"
