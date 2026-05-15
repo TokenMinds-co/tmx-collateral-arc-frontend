@@ -516,19 +516,54 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "alert": return (
+    case "alert": {
+      const sev = d.severity;
+      const playbook = sev === "High"
+        ? ["Notify merchant ops immediately", "Lock further disbursements on this merchant", "Escalate to credit committee within 24h", "Trigger insurance pre-claim notice"]
+        : sev === "Medium"
+        ? ["Reach out to merchant within 48h", "Request updated shipment / repayment status", "Review concentration & adjust limits if needed"]
+        : ["Add to weekly portfolio review", "Monitor; no immediate action"];
+      return (
       <>
-        <Card title="Alert">
+        <Card title="Alert Detail">
           <Row label="Type" value={d.alert} />
           <Row label="Merchant" value={d.merchant} />
           <Row label="Severity" value={<StatusBadge status={d.severity} />} />
           <Row label="Detected" value="2 hours ago" />
+          <Row label="Source" value="Risk engine · automated" />
+          <Row label="Owner" value="Credit Risk Desk" />
         </Card>
-        <Card title="Recommended Action">
-          <p className="text-sm text-foreground/80">Reach out to merchant operations team and confirm updated repayment plan. Escalate to credit committee if unresolved within 48 hours.</p>
+        <Card title="Exposure Snapshot">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">$1.82M</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Outstanding</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">12d</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Days late</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">90%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Insured</div></div>
+          </div>
+        </Card>
+        <Card title="Recommended Playbook">
+          <ol className="space-y-2 text-sm">
+            {playbook.map((step, i) => (
+              <li key={i} className="flex gap-2"><span className="size-5 rounded-full bg-primary/10 text-primary text-[11px] font-bold grid place-items-center shrink-0">{i+1}</span><span className="text-foreground/90">{step}</span></li>
+            ))}
+          </ol>
+        </Card>
+        <Card title="Related Items">
+          <ul className="text-sm space-y-2">
+            <li className="flex justify-between"><span className="font-mono text-xs">FIN-769</span><span className="text-muted-foreground">Overdue · $32,760</span></li>
+            <li className="flex justify-between"><span className="font-mono text-xs">ESC-3304</span><span className="text-muted-foreground">Defaulted · $38,000</span></li>
+            <li className="flex justify-between"><span className="font-mono text-xs">INV-10055</span><span className="text-muted-foreground">Past due</span></li>
+          </ul>
+        </Card>
+        <Card title="Activity Log">
+          <Timeline items={[
+            { label: "Alert raised by risk engine", date: "Today · 09:14", done: true },
+            { label: "Auto-notified merchant ops", date: "Today · 09:15", done: true },
+            { label: "Awaiting analyst response", date: "—", done: false },
+          ]} />
         </Card>
       </>
-    );
+      );
+    }
     case "pipeline": return (
       <>
         <Card title="Pipeline Item">
