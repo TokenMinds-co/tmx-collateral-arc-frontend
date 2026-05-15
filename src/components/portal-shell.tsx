@@ -92,18 +92,30 @@ export function PageHeader({
   subtitle,
   actions,
   eyebrow,
+  tone = "light",
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   eyebrow?: string;
+  tone?: "light" | "dark";
 }) {
+  const dark = tone === "dark";
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
       <div>
-        {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80 mb-2">{eyebrow}</div>}
-        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-foreground leading-[1.1]">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-muted-foreground max-w-xl">{subtitle}</p>}
+        {eyebrow && (
+          <div className={cn("text-[11px] font-semibold uppercase tracking-[0.18em] mb-2 inline-flex items-center gap-1.5",
+            dark ? "text-white/80" : "text-primary/80")}>
+            {dark && <span className="size-1.5 rounded-full bg-white/80 animate-pulse" />}
+            {eyebrow}
+          </div>
+        )}
+        <h1 className={cn("text-[28px] sm:text-[32px] font-bold tracking-tight leading-[1.1]",
+          dark ? "text-white" : "text-foreground")}>{title}</h1>
+        {subtitle && (
+          <p className={cn("mt-2 text-sm max-w-xl", dark ? "text-white/75" : "text-muted-foreground")}>{subtitle}</p>
+        )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
