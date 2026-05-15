@@ -33,6 +33,7 @@ export function DataTable<T extends Record<string, any>>({
   searchKeys,
   filters,
   onRowClick,
+  rowClassName,
   pageSize = 10,
   empty = "No records found.",
 }: DataTableProps<T>) {
