@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { DetailSheetProvider } from "@/components/detail-sheet";
 
 function NotFoundComponent() {
   return (
@@ -113,7 +114,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <DetailSheetProvider>
+        <Outlet />
+      </DetailSheetProvider>
     </QueryClientProvider>
   );
 }
