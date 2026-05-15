@@ -22,6 +22,7 @@ interface DataTableProps<T> {
   searchKeys?: (keyof T)[];
   filters?: { key: keyof T; label: string; options: FilterChip[] }[];
   onRowClick?: (row: T) => void;
+  rowClassName?: (row: T) => string | undefined;
   pageSize?: number;
   empty?: string;
 }
