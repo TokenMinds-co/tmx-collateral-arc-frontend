@@ -3,6 +3,7 @@ import { PageHeader, StatusBadge, KpiCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { escrows } from "@/lib/mock-data";
+import { useDetailSheet } from "@/components/detail-sheet";
 import { ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/financer/escrow")({
@@ -10,25 +11,45 @@ export const Route = createFileRoute("/financer/escrow")({
 });
 
 function Escrow() {
+  const { open } = useDetailSheet();
+  const kpis = [
+    { label: "Escrow Balance", value: "$1.92M", body: "Total value of stablecoin and fiat held in active escrow contracts." },
+    { label: "Maturing in 30d", value: "$640K", body: "Escrowed funds scheduled for release within the next 30 days." },
+    { label: "Interest Accrued", value: "$48K", body: "Interest accrued and pending distribution on funded receivables." },
+    { label: "Defaulted", value: "$38K", body: "Escrows where the buyer failed to repay by maturity." },
+  ];
+  const flow = [
+    { name: "Buyer", body: "Buyer initiates payment per the original invoice terms." },
+    { name: "Escrow Smart Contract", body: "Funds settle into the escrow contract on Polygon, locked until release conditions are met." },
+    { name: "Principal → Financer", body: "Principal is released to the financer wallet upon confirmation." },
+    { name: "Interest payout", body: "Accrued interest is distributed to the financer." },
+    { name: "Merchant residual", body: "Any remaining funds (after fees and interest) are forwarded to the merchant." },
+  ];
+
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader title="Escrow Management" subtitle="Smart-contract escrow lifecycle for funded receivables." />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <KpiCard label="Escrow Balance" value="$1.92M" />
-        <KpiCard label="Maturing in 30d" value="$640K" />
-        <KpiCard label="Interest Accrued" value="$48K" />
-        <KpiCard label="Defaulted" value="$38K" />
+        {kpis.map(k => (
+          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.value, body: k.body } })} className="text-left">
+            <KpiCard label={k.label} value={k.value} />
+          </button>
+        ))}
       </div>
 
       <div className="rounded-2xl border bg-card shadow-soft p-6 mb-6">
         <h3 className="font-semibold mb-4">Settlement Flow</h3>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Pill>Buyer</Pill><ArrowRight className="size-4 text-muted-foreground" />
-          <Pill>Escrow Smart Contract</Pill><ArrowRight className="size-4 text-muted-foreground" />
-          <Pill>Principal → Financer</Pill><ArrowRight className="size-4 text-muted-foreground" />
-          <Pill>Interest payout</Pill><ArrowRight className="size-4 text-muted-foreground" />
-          <Pill>Merchant residual</Pill>
+          {flow.map((p, i) => (
+            <span key={p.name} className="flex items-center gap-2">
+              <button onClick={() => open({ kind: "info", data: { title: p.name, subtitle: "Settlement step", body: p.body } })}
+                className="rounded-full border bg-card-muted/60 px-3 py-1.5 text-xs font-medium hover:bg-accent transition">
+                {p.name}
+              </button>
+              {i < flow.length - 1 && <ArrowRight className="size-4 text-muted-foreground" />}
+            </span>
+          ))}
         </div>
         <p className="text-xs text-muted-foreground mt-3">
           Release condition: <span className="font-medium text-foreground">Buyer repayment confirmed.</span>
@@ -38,6 +59,7 @@ function Escrow() {
       <DataTable
         data={escrows}
         searchKeys={["id", "merchant", "invoice"]}
+        onRowClick={(r) => open({ kind: "escrow", data: r })}
         filters={[{
           key: "status", label: "Status",
           options: ["Funded","Locked","Released","Defaulted"].map(v => ({ label: v, value: v })),
@@ -48,13 +70,9 @@ function Escrow() {
           { key: "invoice", header: "Invoice" },
           { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "open", header: "", render: () => <Button size="sm" variant="ghost">Open →</Button> },
+          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); open({ kind: "escrow", data: r }); }}>Open →</Button> },
         ]}
       />
     </div>
   );
-}
-
-function Pill({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full border bg-card-muted/60 px-3 py-1.5 text-xs font-medium">{children}</span>;
 }

@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { financingDecisions } from "@/lib/mock-data";
+import { useDetailSheet } from "@/components/detail-sheet";
 
 export const Route = createFileRoute("/financer/decisions")({
   component: Decisions,
 });
 
 function Decisions() {
+  const { open: openSheet } = useDetailSheet();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<string>("");
 
@@ -23,6 +25,7 @@ function Decisions() {
       <DataTable
         data={financingDecisions}
         searchKeys={["ar"]}
+        onRowClick={(r) => openSheet({ kind: "decision", data: r })}
         filters={[{
           key: "status", label: "Status",
           options: ["Approved","Pending","Partial","Rejected"].map(v => ({ label: v, value: v })),
@@ -35,10 +38,10 @@ function Decisions() {
           { key: "tenor", header: "Tenor" },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
           { key: "act", header: "", render: r => (
-            <div className="flex gap-1">
+            <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
               <Button size="sm" className="bg-success text-success-foreground hover:bg-success/90" onClick={() => { setTarget(r.ar); setOpen(true); }}>Approve</Button>
-              <Button size="sm" variant="outline">Partial</Button>
-              <Button size="sm" variant="outline" className="text-destructive">Reject</Button>
+              <Button size="sm" variant="outline" onClick={() => openSheet({ kind: "decision", data: r })}>Partial</Button>
+              <Button size="sm" variant="outline" className="text-destructive" onClick={() => openSheet({ kind: "decision", data: { ...r, status: "Rejected" } })}>Reject</Button>
             </div>
           )},
         ]}
