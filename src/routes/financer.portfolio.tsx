@@ -8,10 +8,22 @@ export const Route = createFileRoute("/financer/portfolio")({
 });
 
 const kpis = [
-  { label: "Financed Volume", value: "$12.8M", hint: "YTD", body: "Cumulative principal financed across all approved receivables this year." },
-  { label: "Overdue Financing", value: "$420K", hint: "3.3% of book", body: "Principal past due across the portfolio. Watchlist reviewed weekly." },
-  { label: "Avg Tenor", value: "62 days", body: "Volume-weighted average financing tenor." },
-  { label: "Active Merchants", value: "38", body: "Merchants with at least one active or funded receivable." },
+  { label: "Financed Volume", value: "$12.8M", hint: "YTD",
+    body: "Cumulative principal financed across all approved receivables this year. Volume is up 24% vs same period last year, driven by the APAC merchant cohort.",
+    stats: [["USDC","61%"],["USDT","22%"],["Wire/USD","17%"]],
+    breakdown: [["YTD volume","$12.8M"],["Avg deal size","$84K"],["Active facilities","38"],["YoY growth","+24%"]] },
+  { label: "Overdue Financing", value: "$420K", hint: "3.3% of book",
+    body: "Principal past due across the portfolio. Watchlist reviewed weekly. 78% covered by trade-credit insurance (Coface, Atradius).",
+    stats: [["1–30d","$210K"],["31–60d","$140K"],["60d+","$70K"]],
+    breakdown: [["Insured portion","78%"],["Net at-risk","$92K"],["Recovery rate (12m)","94%"],["Provision","$28K"]] },
+  { label: "Avg Tenor", value: "62 days",
+    body: "Volume-weighted average financing tenor across the live book. Tenors concentrated in the 45–75 day range matching standard B2B trade terms.",
+    stats: [["<30d","8%"],["30–60d","41%"],["60–90d","51%"]],
+    breakdown: [["Median tenor","58 days"],["Max tenor","120 days"],["Min tenor","21 days"],["Weighted APR","8.7%"]] },
+  { label: "Active Merchants", value: "38",
+    body: "Merchants with at least one active or funded receivable. Six new merchants onboarded this quarter; two graduated to higher facility tiers.",
+    stats: [["Tier 1","12"],["Tier 2","18"],["Tier 3","8"]],
+    breakdown: [["New this Q","6"],["Avg facility","$340K"],["Top exposure","$2.41M"],["Concentration HHI","0.09"]] },
 ];
 
 function Portfolio() {
