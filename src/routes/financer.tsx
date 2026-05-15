@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { PortalShell, type NavItem } from "@/components/portal-shell";
 import {
   LayoutDashboard, Users, Building2, ShieldCheck, Gavel, LineChart,
-  AlertTriangle, Lock, Coins, FileCheck, Settings,
+  AlertTriangle, Lock, Coins, FileCheck,
 } from "lucide-react";
 
 const items: NavItem[] = [
@@ -17,7 +17,6 @@ const items: NavItem[] = [
   { to: "/financer/escrow", label: "Escrow Management", icon: <Lock className="size-4" /> },
   { to: "/financer/settlement", label: "Stablecoin Settlement", icon: <Coins className="size-4" /> },
   { to: "/financer/compliance", label: "Compliance", icon: <FileCheck className="size-4" /> },
-  { to: "/financer/settings", label: "Settings", icon: <Settings className="size-4" /> },
 ];
 
 export const Route = createFileRoute("/financer")({

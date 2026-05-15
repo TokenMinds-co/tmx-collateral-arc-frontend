@@ -1,89 +1,110 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageHeader, KpiCard, StatusBadge } from "@/components/portal-shell";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { financerPipeline } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
-import { ShieldCheck, LineChart, AlertCircle, Clock, FileSearch } from "lucide-react";
+import { ShieldCheck, LineChart, AlertCircle, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/financer/dashboard")({
   component: FinancerDashboard,
 });
 
 const kpis = [
-  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Merchants currently active in financing pipeline across all regions." },
-  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted year-to-date, including those awaiting verification or decision." },
-  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal across all funded invoices." },
-  { label: "Outstanding Exposure", value: "$8.4M", hint: "Average tenor 62d", body: "Total at-risk exposure net of repayments and collateral." },
+  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Merchants currently active in financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true } },
+  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted YTD.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true } },
+  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true } },
+  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false } },
 ];
 
 const actions = [
-  { icon: <FileSearch className="size-4" />, label: "ARs awaiting verification", count: 8 },
-  { icon: <ShieldCheck className="size-4" />, label: "Financing approvals pending", count: 3 },
-  { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2 },
+  { icon: <FileSearch className="size-4" />, label: "ARs awaiting verification", count: 8, to: "/financer/ar-verification" as const },
+  { icon: <ShieldCheck className="size-4" />, label: "Financing approvals pending", count: 3, to: "/financer/decisions" as const },
+  { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2, to: "/financer/risk" as const },
 ];
 
 function FinancerDashboard() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-3xl bg-brand-gradient p-8 text-white shadow-elevated mb-6">
-        <PageHeader
-          title="Trade Finance Operations Console"
-          subtitle="Review receivables, approve financing, and manage repayment flows."
-          actions={
-            <>
-              <Button asChild className="bg-white text-primary hover:bg-white/90">
-                <Link to="/financer/ar-verification"><ShieldCheck className="size-4 mr-1" /> Review ARs</Link>
-              </Button>
-              <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
-                <Link to="/financer/portfolio"><LineChart className="size-4 mr-1" /> Portfolio Monitor</Link>
-              </Button>
-            </>
-          }
-        />
+      <div className="rounded-3xl bg-mesh p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
+        <div className="relative">
+          <PageHeader
+            eyebrow="Operations Console"
+            title="Trade Finance Dashboard"
+            subtitle="Review receivables, approve financing, and manage repayment flows in real time."
+            actions={
+              <>
+                <Button asChild className="bg-white text-primary hover:bg-white/90 font-semibold">
+                  <Link to="/financer/ar-verification"><ShieldCheck className="size-4 mr-1" /> Review ARs</Link>
+                </Button>
+                <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
+                  <Link to="/financer/portfolio"><LineChart className="size-4 mr-1" /> Portfolio</Link>
+                </Button>
+              </>
+            }
+          />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {kpis.map(k => (
           <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.hint, body: k.body } })} className="text-left">
-            <KpiCard label={k.label} value={k.value} hint={k.hint} />
+            <KpiCard label={k.label} value={k.value} hint={k.hint} icon={k.icon} trend={k.trend} />
           </button>
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
-        <div className="lg:col-span-1 rounded-2xl border bg-card shadow-soft p-6">
-          <h3 className="font-semibold mb-4 flex items-center gap-2"><Clock className="size-4 text-primary" /> Pending Actions</h3>
-          <ul className="space-y-3 text-sm">
+        <SectionCard title="Pending Actions" description="Tap to jump to the queue" className="lg:col-span-1">
+          <ul className="space-y-2.5 text-sm">
             {actions.map(a => (
               <li key={a.label}>
-                <button onClick={() => open({ kind: "action", data: a })}
-                  className="w-full flex items-center justify-between rounded-lg border bg-card-muted/40 p-3 hover:bg-accent/30 transition">
+                <button
+                  onClick={() => navigate({ to: a.to })}
+                  className="w-full flex items-center justify-between rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition group"
+                >
                   <div className="flex items-center gap-3 text-foreground/90">
-                    <div className="size-8 rounded-md bg-brand-gradient text-white grid place-items-center">{a.icon}</div>
-                    <span>{a.label}</span>
+                    <div className="size-9 rounded-lg bg-brand-gradient text-white grid place-items-center shadow-soft">{a.icon}</div>
+                    <span className="font-medium">{a.label}</span>
                   </div>
-                  <span className="text-lg font-bold text-primary">{a.count}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-bold text-primary">{a.count}</span>
+                    <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition" />
+                  </div>
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+          <div className="mt-4 rounded-xl bg-brand-gradient/5 border border-primary/15 p-3 flex items-center gap-2 text-xs text-foreground/80">
+            <Clock className="size-3.5 text-primary" />
+            Average review time today: <span className="font-semibold text-foreground">14 min</span>
+          </div>
+        </SectionCard>
+
         <div className="lg:col-span-2">
-          <h3 className="font-semibold mb-3">Recent Pipeline</h3>
-          <DataTable
-            data={financerPipeline}
-            searchKeys={["merchant", "invoice"]}
-            onRowClick={(r) => open({ kind: "pipeline", data: r })}
-            columns={[
-              { key: "merchant", header: "Merchant" },
-              { key: "invoice", header: "Invoice" },
-              { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
-              { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-              { key: "act", header: "", render: r => <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); open({ kind: "pipeline", data: r }); }}>Review</Button> },
-            ]}
-          />
+          <SectionCard title="Recent Pipeline" description="Latest submissions awaiting next step"
+            action={<Button asChild size="sm" variant="outline"><Link to="/financer/merchants">View all</Link></Button>}
+          >
+            <DataTable
+              data={financerPipeline}
+              searchKeys={["merchant", "invoice"]}
+              onRowClick={(r) => open({ kind: "pipeline", data: r })}
+              columns={[
+                { key: "merchant", header: "Merchant" },
+                { key: "invoice", header: "Invoice" },
+                { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
+                { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
+                { key: "act", header: "", render: r => (
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/ar-verification" }); }}>
+                    Open AR <ArrowRight className="size-3 ml-1" />
+                  </Button>
+                )},
+              ]}
+            />
+          </SectionCard>
         </div>
       </div>
     </div>

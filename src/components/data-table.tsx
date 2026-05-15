@@ -22,6 +22,7 @@ interface DataTableProps<T> {
   searchKeys?: (keyof T)[];
   filters?: { key: keyof T; label: string; options: FilterChip[] }[];
   onRowClick?: (row: T) => void;
+  rowClassName?: (row: T) => string | undefined;
   pageSize?: number;
   empty?: string;
 }
@@ -32,6 +33,7 @@ export function DataTable<T extends Record<string, any>>({
   searchKeys,
   filters,
   onRowClick,
+  rowClassName,
   pageSize = 10,
   empty = "No records found.",
 }: DataTableProps<T>) {
@@ -154,6 +156,7 @@ export function DataTable<T extends Record<string, any>>({
                   className={cn(
                     "border-t border-border/70 transition-colors",
                     onRowClick ? "cursor-pointer hover:bg-accent/40" : "hover:bg-muted/40",
+                    rowClassName?.(row),
                   )}
                 >
                   {columns.map((c) => (
