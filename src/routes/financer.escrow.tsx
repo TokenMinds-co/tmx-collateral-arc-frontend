@@ -13,10 +13,10 @@ export const Route = createFileRoute("/financer/escrow")({
 function Escrow() {
   const { open } = useDetailSheet();
   const kpis = [
-    { label: "Escrow Balance", value: "$1.92M", body: "Total value of stablecoin and fiat held in active escrow contracts." },
-    { label: "Maturing in 30d", value: "$640K", body: "Escrowed funds scheduled for release within the next 30 days." },
-    { label: "Interest Accrued", value: "$48K", body: "Interest accrued and pending distribution on funded receivables." },
-    { label: "Defaulted", value: "$38K", body: "Escrows where the buyer failed to repay by maturity." },
+    { label: "Escrow Balance", value: "$1.92M", body: "Total stablecoin and fiat held in active escrow contracts pending buyer repayment.", stats: [["USDC","68%"],["USDT","21%"],["USD","11%"]], breakdown: [["Active contracts","42"],["Avg lock","58 days"],["Networks","Polygon · Base · ETH"],["Multisig","3-of-5"]] },
+    { label: "Maturing in 30d", value: "$640K", body: "Escrowed funds scheduled for release within the next 30 days, subject to buyer repayment confirmation.", stats: [["≤7d","$120K"],["8–14d","$210K"],["15–30d","$310K"]], breakdown: [["Contracts","18"],["Avg size","$36K"],["At-risk","$24K"],["Auto-release","94%"]] },
+    { label: "Interest Accrued", value: "$48K", body: "Interest earned on funded receivables, accruing daily until distribution at maturity.", stats: [["Tier 1","$22K"],["Tier 2","$18K"],["Tier 3","$8K"]], breakdown: [["Wtd APR","8.7%"],["Daily accrual","$680"],["Distributed (m)","$31K"],["Pending","$48K"]] },
+    { label: "Defaulted", value: "$38K", body: "Escrows where the buyer failed to repay by maturity. Insurance claims initiated; recovery process active.", stats: [["Insured","$28K"],["Recovered","$6K"],["Net loss","$4K"]], breakdown: [["Cases","1"],["Avg recovery","94%"],["Loss rate","0.03%"],["Provision","$12K"]] },
   ];
   const flow = [
     { name: "Buyer", body: "Buyer initiates payment per the original invoice terms." },
