@@ -422,21 +422,58 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "decision": return (
+    case "decision": {
+      const haircut = d.approved ? Math.max(0, d.requested - d.approved) : 0;
+      const haircutPct = d.requested ? Math.round((haircut / d.requested) * 100) : 0;
+      const interest = d.approved && d.rate !== "—" ? Math.round(d.approved * (parseFloat(d.rate) / 100) * (parseInt(d.tenor) || 60) / 365) : 0;
+      const total = (d.approved || 0) + interest;
+      return (
       <>
-        <Card title="Decision">
+        <Card title="Decision Summary">
           <Row label="AR" value={d.ar} mono />
           <Row label="Requested" value={fmt(d.requested)} />
           <Row label="Approved" value={d.approved ? fmt(d.approved) : "—"} />
+          <Row label="Haircut" value={haircut ? `${fmt(haircut)} (${haircutPct}%)` : "—"} />
           <Row label="Rate" value={d.rate} />
           <Row label="Tenor" value={d.tenor} />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
         </Card>
-        <Card title="Risk Notes">
-          <p className="text-sm text-foreground/80">Buyer credit profile is strong. Shipment documentation matches the purchase order. Recommend funding at requested amount with standard 5% haircut.</p>
+        <Card title="Cashflow Projection">
+          <div className="grid grid-cols-3 gap-2 text-center mb-3">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">{d.approved ? fmt(d.approved) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Disburse</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">{interest ? fmt(interest) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Interest</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-success">{total ? fmt(total) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Repayment</div></div>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-foreground/80 flex-wrap">
+            Disburse <ArrowRight className="size-3" /> Buyer pays escrow <ArrowRight className="size-3" /> Auto-release at maturity
+          </div>
+        </Card>
+        <Card title="Linked Receivable">
+          <Row label="Buyer" value="Global Imports Ltd" />
+          <Row label="Invoice Value" value={fmt(d.requested)} />
+          <Row label="Verification Score" value="92/100" />
+          <Row label="Buyer Credit" value="A-" />
+          <Row label="Insurance" value="Coface — 90% cover" />
+        </Card>
+        <Card title="Risk & Underwriting Notes">
+          <p className="text-sm text-foreground/80 mb-3">Buyer credit profile is strong (A-, on-time history 96%). Shipment documentation matches PO #PO-4471. Standard 5% haircut applied; concentration within policy limits.</p>
+          <ul className="text-xs space-y-1.5">
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Buyer concentration 18% (limit 25%)</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Industry exposure within policy</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Sanctions screening clear</li>
+          </ul>
+        </Card>
+        <Card title="Audit Trail">
+          <Timeline items={[
+            { label: "AR submitted", date: "May 28, 2026 · 09:14", done: true },
+            { label: "Verification cleared", date: "May 30, 2026 · 11:02", done: true },
+            { label: "Credit committee review", date: "May 31, 2026 · 15:30", done: d.status !== "Pending" },
+            { label: d.status === "Rejected" ? "Decision: Rejected" : d.status === "Pending" ? "Decision pending" : `Decision: ${d.status}`, date: d.status === "Pending" ? "—" : "Jun 01, 2026", done: d.status !== "Pending" },
+          ]} />
         </Card>
       </>
-    );
+      );
+    }
     case "escrow": return (
       <>
         <Card title="Escrow">
