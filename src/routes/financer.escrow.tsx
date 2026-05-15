@@ -32,7 +32,7 @@ function Escrow() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.value, body: k.body } })} className="text-left">
+          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, value: k.value, body: k.body, stats: (k as any).stats, breakdown: (k as any).breakdown } })} className="text-left">
             <KpiCard label={k.label} value={k.value} />
           </button>
         ))}
