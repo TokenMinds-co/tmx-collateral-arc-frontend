@@ -11,10 +11,14 @@ export const Route = createFileRoute("/financer/dashboard")({
 });
 
 const kpis = [
-  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Merchants currently active in financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true } },
-  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted YTD.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true } },
-  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true } },
-  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false } },
+  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Currently active merchants in the financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true },
+    stats: [["Tier 1", "12"], ["Tier 2", "18"], ["Tier 3", "8"]], breakdown: [["Onboarded MTD", "6"], ["Pending KYB", "2"], ["Avg AR / merchant", "3.3"]] },
+  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted year-to-date.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true },
+    stats: [["Verified", "94"], ["Pending", "22"], ["Rejected", "10"]], breakdown: [["Avg invoice", "$148K"], ["Avg tenor", "62d"], ["Median score", "84/100"]] },
+  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal across the portfolio.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true },
+    stats: [["USDC", "$7.4M"], ["USDT", "$3.9M"], ["USD", "$1.5M"]], breakdown: [["Avg APR", "9.2%"], ["Weighted tenor", "58d"], ["Largest exposure", "$1.8M"]] },
+  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure across funded receivables.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false },
+    stats: [["Current", "$7.1M"], ["1-30d", "$0.9M"], ["30d+", "$0.4M"]], breakdown: [["Concentration", "Top 3 = 38%"], ["Coverage", "1.42x"], ["Reserved", "$420K"]] },
 ];
 
 const actions = [
