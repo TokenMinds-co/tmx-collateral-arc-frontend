@@ -422,21 +422,58 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "decision": return (
+    case "decision": {
+      const haircut = d.approved ? Math.max(0, d.requested - d.approved) : 0;
+      const haircutPct = d.requested ? Math.round((haircut / d.requested) * 100) : 0;
+      const interest = d.approved && d.rate !== "—" ? Math.round(d.approved * (parseFloat(d.rate) / 100) * (parseInt(d.tenor) || 60) / 365) : 0;
+      const total = (d.approved || 0) + interest;
+      return (
       <>
-        <Card title="Decision">
+        <Card title="Decision Summary">
           <Row label="AR" value={d.ar} mono />
           <Row label="Requested" value={fmt(d.requested)} />
           <Row label="Approved" value={d.approved ? fmt(d.approved) : "—"} />
+          <Row label="Haircut" value={haircut ? `${fmt(haircut)} (${haircutPct}%)` : "—"} />
           <Row label="Rate" value={d.rate} />
           <Row label="Tenor" value={d.tenor} />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
         </Card>
-        <Card title="Risk Notes">
-          <p className="text-sm text-foreground/80">Buyer credit profile is strong. Shipment documentation matches the purchase order. Recommend funding at requested amount with standard 5% haircut.</p>
+        <Card title="Cashflow Projection">
+          <div className="grid grid-cols-3 gap-2 text-center mb-3">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">{d.approved ? fmt(d.approved) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Disburse</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">{interest ? fmt(interest) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Interest</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-success">{total ? fmt(total) : "—"}</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Repayment</div></div>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-foreground/80 flex-wrap">
+            Disburse <ArrowRight className="size-3" /> Buyer pays escrow <ArrowRight className="size-3" /> Auto-release at maturity
+          </div>
+        </Card>
+        <Card title="Linked Receivable">
+          <Row label="Buyer" value="Global Imports Ltd" />
+          <Row label="Invoice Value" value={fmt(d.requested)} />
+          <Row label="Verification Score" value="92/100" />
+          <Row label="Buyer Credit" value="A-" />
+          <Row label="Insurance" value="Coface — 90% cover" />
+        </Card>
+        <Card title="Risk & Underwriting Notes">
+          <p className="text-sm text-foreground/80 mb-3">Buyer credit profile is strong (A-, on-time history 96%). Shipment documentation matches PO #PO-4471. Standard 5% haircut applied; concentration within policy limits.</p>
+          <ul className="text-xs space-y-1.5">
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Buyer concentration 18% (limit 25%)</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Industry exposure within policy</li>
+            <li className="flex items-center gap-2"><CheckCircle2 className="size-3.5 text-success" /> Sanctions screening clear</li>
+          </ul>
+        </Card>
+        <Card title="Audit Trail">
+          <Timeline items={[
+            { label: "AR submitted", date: "May 28, 2026 · 09:14", done: true },
+            { label: "Verification cleared", date: "May 30, 2026 · 11:02", done: true },
+            { label: "Credit committee review", date: "May 31, 2026 · 15:30", done: d.status !== "Pending" },
+            { label: d.status === "Rejected" ? "Decision: Rejected" : d.status === "Pending" ? "Decision pending" : `Decision: ${d.status}`, date: d.status === "Pending" ? "—" : "Jun 01, 2026", done: d.status !== "Pending" },
+          ]} />
         </Card>
       </>
-    );
+      );
+    }
     case "escrow": return (
       <>
         <Card title="Escrow">
@@ -479,19 +516,54 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "alert": return (
+    case "alert": {
+      const sev = d.severity;
+      const playbook = sev === "High"
+        ? ["Notify merchant ops immediately", "Lock further disbursements on this merchant", "Escalate to credit committee within 24h", "Trigger insurance pre-claim notice"]
+        : sev === "Medium"
+        ? ["Reach out to merchant within 48h", "Request updated shipment / repayment status", "Review concentration & adjust limits if needed"]
+        : ["Add to weekly portfolio review", "Monitor; no immediate action"];
+      return (
       <>
-        <Card title="Alert">
+        <Card title="Alert Detail">
           <Row label="Type" value={d.alert} />
           <Row label="Merchant" value={d.merchant} />
           <Row label="Severity" value={<StatusBadge status={d.severity} />} />
           <Row label="Detected" value="2 hours ago" />
+          <Row label="Source" value="Risk engine · automated" />
+          <Row label="Owner" value="Credit Risk Desk" />
         </Card>
-        <Card title="Recommended Action">
-          <p className="text-sm text-foreground/80">Reach out to merchant operations team and confirm updated repayment plan. Escalate to credit committee if unresolved within 48 hours.</p>
+        <Card title="Exposure Snapshot">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">$1.82M</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Outstanding</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">12d</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Days late</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold">90%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Insured</div></div>
+          </div>
+        </Card>
+        <Card title="Recommended Playbook">
+          <ol className="space-y-2 text-sm">
+            {playbook.map((step, i) => (
+              <li key={i} className="flex gap-2"><span className="size-5 rounded-full bg-primary/10 text-primary text-[11px] font-bold grid place-items-center shrink-0">{i+1}</span><span className="text-foreground/90">{step}</span></li>
+            ))}
+          </ol>
+        </Card>
+        <Card title="Related Items">
+          <ul className="text-sm space-y-2">
+            <li className="flex justify-between"><span className="font-mono text-xs">FIN-769</span><span className="text-muted-foreground">Overdue · $32,760</span></li>
+            <li className="flex justify-between"><span className="font-mono text-xs">ESC-3304</span><span className="text-muted-foreground">Defaulted · $38,000</span></li>
+            <li className="flex justify-between"><span className="font-mono text-xs">INV-10055</span><span className="text-muted-foreground">Past due</span></li>
+          </ul>
+        </Card>
+        <Card title="Activity Log">
+          <Timeline items={[
+            { label: "Alert raised by risk engine", date: "Today · 09:14", done: true },
+            { label: "Auto-notified merchant ops", date: "Today · 09:15", done: true },
+            { label: "Awaiting analyst response", date: "—", done: false },
+          ]} />
         </Card>
       </>
-    );
+      );
+    }
     case "pipeline": return (
       <>
         <Card title="Pipeline Item">
