@@ -526,9 +526,46 @@ function renderBody(kind: DetailKind, d: any) {
       </Card>
     );
     default: return (
-      <Card title="Details">
-        <p className="text-sm text-foreground/80">{d.body || "No additional details available."}</p>
-      </Card>
+      <>
+        <Card title="Overview">
+          <p className="text-sm text-foreground/80">{d.body || d.subtitle || "Live metric tracked across the platform — tap any related queue to drill in."}</p>
+        </Card>
+        {d.value && (
+          <div className="rounded-xl p-5 bg-mesh text-white shadow-soft relative overflow-hidden">
+            <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:18px_18px]" />
+            <div className="relative">
+              <div className="text-[10px] uppercase tracking-wider text-white/70">{d.title || "Current"}</div>
+              <div className="text-3xl font-bold mt-1">{d.value}</div>
+              {d.hint && <div className="text-xs text-white/70 mt-1">{d.hint}</div>}
+              {d.trend && (
+                <span className={"inline-flex items-center text-[11px] font-semibold px-1.5 py-0.5 rounded mt-2 " +
+                  (d.trend.positive ? "bg-success/30 text-white" : "bg-destructive/30 text-white")}>
+                  {d.trend.positive ? "↑" : "↓"} {d.trend.value}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+        {Array.isArray(d.stats) && d.stats.length > 0 && (
+          <Card title="Composition">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {d.stats.map(([l, v]: [string, string]) => (
+                <div key={l} className="rounded-md bg-card p-3">
+                  <div className="text-sm font-bold text-foreground">{v}</div>
+                  <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-0.5">{l}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+        {Array.isArray(d.breakdown) && d.breakdown.length > 0 && (
+          <Card title="Key Metrics">
+            {d.breakdown.map(([l, v]: [string, string]) => (
+              <Row key={l} label={l} value={v} />
+            ))}
+          </Card>
+        )}
+      </>
     );
   }
 }
