@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/portal-shell";
 import {
   Building2, FileText, Truck, Wallet, ShieldCheck, Hash, ArrowRight,
   Clock, AlertTriangle, CheckCircle2, Banknote, Globe, Link2, User2, Receipt,
-  Download, ExternalLink,
+  Download, ExternalLink, MapPin, Phone, Mail, TrendingUp, Loader2,
 } from "lucide-react";
 
 type DetailKind =
@@ -34,41 +35,88 @@ export function DetailSheetProvider({ children }: { children: ReactNode }) {
     <DetailCtx.Provider value={{ open }}>
       {children}
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
-        <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-          {payload && <DetailBody payload={payload} onClose={() => setIsOpen(false)} />}
+        <SheetContent className="w-full sm:max-w-xl overflow-y-auto p-0">
+          {payload && <DetailBody key={payload.kind + JSON.stringify(payload.data).slice(0,30)} payload={payload} onClose={() => setIsOpen(false)} />}
         </SheetContent>
       </Sheet>
     </DetailCtx.Provider>
   );
 }
 
+interface ActionDef { label: string; to?: string; primary?: boolean; danger?: boolean; onClick?: () => void; }
+
 function DetailBody({ payload, onClose }: { payload: DetailPayload; onClose: () => void }) {
   const { kind, data } = payload;
+  const navigate = useNavigate();
+  const [repayState, setRepayState] = useState<"idle" | "processing" | "done">("idle");
   const title = payload.title ?? defaultTitle(kind, data);
   const subtitle = payload.subtitle ?? defaultSubtitle(kind, data);
 
+  const actions = actionsFor(kind, data);
+
+  const handle = (a: ActionDef) => {
+    if (a.onClick) return a.onClick();
+    if (a.to) { onClose(); navigate({ to: a.to }); return; }
+    if (a.label === "Initiate Repayment") {
+      setRepayState("processing");
+      setTimeout(() => setRepayState("done"), 1200);
+      return;
+    }
+    onClose();
+  };
+
   return (
     <>
-      <SheetHeader className="pb-2">
+      <div className="bg-mesh text-white px-6 pt-7 pb-6 relative">
         <div className="flex items-start gap-3">
-          <div className="size-10 rounded-xl bg-brand-gradient text-white grid place-items-center shrink-0">
+          <div className="size-11 rounded-xl bg-white/15 backdrop-blur ring-1 ring-white/25 grid place-items-center shrink-0">
             {kindIcon(kind)}
           </div>
-          <div className="min-w-0">
-            <SheetTitle className="truncate">{title}</SheetTitle>
-            {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
-          </div>
+          <SheetHeader className="min-w-0 flex-1 p-0 text-left">
+            <SheetTitle className="truncate text-white text-lg">{title}</SheetTitle>
+            {subtitle && <SheetDescription className="text-white/70">{subtitle}</SheetDescription>}
+          </SheetHeader>
         </div>
-      </SheetHeader>
+      </div>
 
-      <div className="mt-4 space-y-5">
-        {renderBody(kind, data)}
-        <div className="flex flex-wrap gap-2 pt-2 border-t">
-          {actionsFor(kind).map(a => (
-            <Button key={a} size="sm" variant={a === "Close" ? "outline" : "default"}
-              className={a === "Close" ? "" : "bg-brand-gradient text-primary-foreground"}
-              onClick={onClose}>{a}</Button>
+      <div className="px-6 py-5 space-y-4">
+        {kind === "repayment" && repayState !== "idle" ? (
+          <div className="rounded-xl border bg-card p-6 text-center">
+            {repayState === "processing" ? (
+              <>
+                <Loader2 className="size-10 mx-auto text-primary animate-spin mb-3" />
+                <div className="font-semibold">Processing repayment…</div>
+                <div className="text-xs text-muted-foreground mt-1">Routing funds via escrow contract</div>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="size-12 mx-auto text-success mb-3" />
+                <div className="font-semibold">Repayment confirmed</div>
+                <div className="text-xs text-muted-foreground mt-1">Tx 0x{Math.random().toString(16).slice(2,10)}…{Math.random().toString(16).slice(2,6)}</div>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-left">
+                  <div className="rounded-md bg-card-muted/40 p-3"><div className="text-[10px] uppercase text-muted-foreground">Allocated to principal</div><div className="font-semibold mt-0.5">{fmt(data.principal)}</div></div>
+                  <div className="rounded-md bg-card-muted/40 p-3"><div className="text-[10px] uppercase text-muted-foreground">Allocated to interest</div><div className="font-semibold mt-0.5">{fmt(data.interest)}</div></div>
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          renderBody(kind, data)
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-3 border-t">
+          {actions.map(a => (
+            <Button
+              key={a.label}
+              size="sm"
+              variant={a.primary ? "default" : "outline"}
+              className={a.primary ? "bg-brand-gradient text-primary-foreground hover:opacity-95" : a.danger ? "text-destructive border-destructive/40" : ""}
+              onClick={() => handle(a)}
+            >
+              {a.label}
+            </Button>
           ))}
+          <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
         </div>
       </div>
     </>
@@ -129,36 +177,40 @@ function defaultSubtitle(k: DetailKind, d: any): string {
   }
 }
 
-function actionsFor(k: DetailKind): string[] {
+function actionsFor(k: DetailKind, d: any): ActionDef[] {
   switch (k) {
-    case "receivable": return ["Download Invoice", "View Timeline", "Close"];
-    case "contract": return ["Download PDF", "Close"];
-    case "repayment": return ["Initiate Repayment", "Close"];
-    case "merchant": return ["Open Portfolio", "Close"];
-    case "buyer": return ["Run Credit Check", "Close"];
-    case "ar": return ["Approve", "Flag", "Close"];
-    case "decision": return ["Approve", "Reject", "Close"];
-    case "escrow": return ["View Contract", "Close"];
-    case "settlement": return ["Track on Explorer", "Close"];
-    case "alert": return ["Take Action", "Dismiss", "Close"];
-    case "pipeline": return ["Open AR", "Close"];
-    default: return ["Close"];
+    case "receivable": return [{ label: "Download Invoice", primary: true }];
+    case "contract": return [{ label: "Download PDF", primary: true }];
+    case "repayment": return d.status === "Completed" ? [] : [{ label: "Initiate Repayment", primary: true }];
+    case "merchant": return [{ label: "Open Portfolio", to: "/financer/portfolio", primary: true }];
+    case "buyer": return [{ label: "Run Credit Check", primary: true }];
+    case "ar": return [{ label: "Approve", primary: true }, { label: "Flag", danger: true }];
+    case "decision": return [];
+    case "escrow": return [{ label: "View Contract" }];
+    case "settlement": return [{ label: "Track on Explorer", primary: true }];
+    case "alert": return [{ label: "Take Action", primary: true }, { label: "Dismiss" }];
+    case "pipeline": return [{ label: "Open AR", to: "/financer/ar-verification", primary: true }];
+    case "action": return [{ label: "Open Queue", to: d.to, primary: true }];
+    default: return [];
   }
 }
 
 function Row({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-center justify-between py-2 border-b border-border/60 last:border-0">
-      <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">{label}</span>
       <span className={"text-sm font-medium text-foreground " + (mono ? "font-mono" : "")}>{value}</span>
     </div>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-xl border bg-card-muted/40 p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{title}</div>
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</div>
+        {action}
+      </div>
       {children}
     </div>
   );
@@ -170,7 +222,7 @@ function Timeline({ items }: { items: { label: string; date: string; done?: bool
       {items.map((it, i) => (
         <li key={i} className="flex gap-3">
           <div className="flex flex-col items-center">
-            <div className={`size-3 rounded-full mt-1 ${it.done ? "bg-success" : "bg-muted-foreground/40"}`} />
+            <div className={`size-3 rounded-full mt-1 ${it.done ? "bg-success ring-4 ring-success/20" : "bg-muted-foreground/30"}`} />
             {i < items.length - 1 && <div className="w-px flex-1 bg-border" />}
           </div>
           <div className="pb-2">
@@ -277,18 +329,50 @@ function renderBody(kind: DetailKind, d: any) {
     case "buyer": return (
       <>
         <Card title="Counterparty">
-          <Row label="Name" value={d.name} />
+          <Row label="Legal Name" value={d.name} />
+          <Row label="Registration" value={`REG-${d.country.slice(0,2).toUpperCase()}-${Math.floor(Math.random()*9000+1000)}`} mono />
           <Row label="Country" value={d.country} />
-          <Row label="Credit" value={d.credit} />
+          <Row label="Industry" value="Wholesale & Distribution" />
+          <Row label="Credit Rating" value={<span className="font-semibold text-primary">{d.credit}</span>} />
           <Row label="Active Invoices" value={d.invoices} />
-          <Row label="Exposure" value={fmt(d.exposure)} />
+          <Row label="Total Exposure" value={fmt(d.exposure)} />
           <Row label="Repayment History" value={<StatusBadge status={d.history} />} />
+        </Card>
+        <Card title="Contact">
+          <div className="grid gap-2 text-sm">
+            <div className="flex items-center gap-2 text-foreground/90"><User2 className="size-4 text-primary" /> Treasurer · J. Mendes</div>
+            <div className="flex items-center gap-2 text-foreground/90"><Mail className="size-4 text-primary" /> ap@{d.name.toLowerCase().replace(/[^a-z]/g,"")}.com</div>
+            <div className="flex items-center gap-2 text-foreground/90"><Phone className="size-4 text-primary" /> +1 (415) 555-0142</div>
+            <div className="flex items-center gap-2 text-foreground/90"><MapPin className="size-4 text-primary" /> Headquartered in {d.country}</div>
+          </div>
+        </Card>
+        <Card title="Payment Performance">
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-md bg-card p-3"><div className="text-lg font-bold text-success">96%</div><div className="text-[10px] text-muted-foreground uppercase">On time</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-lg font-bold">3.1d</div><div className="text-[10px] text-muted-foreground uppercase">Avg DSO Δ</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-lg font-bold">{d.invoices * 4}</div><div className="text-[10px] text-muted-foreground uppercase">Lifetime AR</div></div>
+          </div>
         </Card>
         <Card title="Recent Settlements">
           <ul className="text-sm space-y-2">
-            <li className="flex justify-between"><span>STL-8801</span><span className="text-success">Confirmed</span></li>
-            <li className="flex justify-between"><span>STL-8742</span><span className="text-success">Confirmed</span></li>
-            <li className="flex justify-between"><span>STL-8615</span><span className="text-success">Confirmed</span></li>
+            {[
+              { id: "STL-8801", amt: 70000 },
+              { id: "STL-8742", amt: 42000 },
+              { id: "STL-8615", amt: 58000 },
+            ].map(s => (
+              <li key={s.id} className="flex justify-between items-center">
+                <span className="font-mono text-xs">{s.id}</span>
+                <span className="text-muted-foreground">{fmt(s.amt)}</span>
+                <span className="text-success text-xs flex items-center gap-1"><CheckCircle2 className="size-3" /> Confirmed</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Sanctions & Compliance">
+          <ul className="space-y-2 text-sm">
+            {["OFAC clear","UN/EU/HMT clear","No adverse media","PEP screening clear"].map(x => (
+              <li key={x} className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success" /> {x}</li>
+            ))}
           </ul>
         </Card>
       </>
@@ -303,13 +387,38 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
         <Card title="Five-Pillar Checks">
           <ul className="space-y-2 text-sm">
-            {["Merchant","Buyer","Invoice","Shipment","Collateral"].map((x,i) => (
-              <li key={x} className="flex items-center justify-between">
-                <span className="flex items-center gap-2"><CheckCircle2 className="size-4 text-success" /> {x} verification</span>
-                <span className="text-xs text-muted-foreground">{[18,20,17,19,16][i]}/20</span>
+            {[
+              ["Merchant", 18, "KYB & licensing valid"],
+              ["Buyer", 20, "Credit profile A-, no adverse"],
+              ["Invoice", 17, "Matched against PO #PO-4471"],
+              ["Shipment", 19, "BoL & AWB tracked, on-route"],
+              ["Collateral", 16, "AR ownership confirmed, no liens"],
+            ].map(([x, score, note]) => (
+              <li key={x as string} className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="size-4 text-success shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground">{x}</div>
+                    <div className="text-[11px] text-muted-foreground truncate">{note}</div>
+                  </div>
+                </div>
+                <span className="text-xs text-muted-foreground font-mono shrink-0">{score}/20</span>
               </li>
             ))}
           </ul>
+        </Card>
+        <Card title="Supporting Evidence">
+          <ul className="space-y-2 text-sm">
+            {["Invoice PDF","Purchase Order","Bill of Lading","Packing List","Insurance Cert"].map(x => (
+              <li key={x} className="flex items-center justify-between">
+                <span className="flex items-center gap-2 text-foreground/90"><FileText className="size-4 text-primary" /> {x}</span>
+                <button className="text-xs text-primary hover:underline">View</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Analyst Notes">
+          <p className="text-sm text-foreground/80">Receivable is well-supported by shipment tracking and a strong repayment history. Recommend funding at 95% of invoice value with standard 5% haircut.</p>
         </Card>
       </>
     );
@@ -393,6 +502,13 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
         <Card title="Next Step">
           <p className="text-sm text-foreground/80">Run AR verification and assign to credit analyst. Upon clearance, route to financing decision queue.</p>
+        </Card>
+        <Card title="Quick Stats">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-card p-2"><div className="text-sm font-bold flex items-center justify-center gap-1"><TrendingUp className="size-3 text-success" /> 92</div><div className="text-[10px] text-muted-foreground uppercase">Score</div></div>
+            <div className="rounded-md bg-card p-2"><div className="text-sm font-bold">60d</div><div className="text-[10px] text-muted-foreground uppercase">Tenor</div></div>
+            <div className="rounded-md bg-card p-2"><div className="text-sm font-bold">8.5%</div><div className="text-[10px] text-muted-foreground uppercase">Rate</div></div>
+          </div>
         </Card>
       </>
     );
