@@ -3,14 +3,21 @@ import { PageHeader, StatusBadge } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { merchantRepayments } from "@/lib/mock-data";
+import { useDetailSheet } from "@/components/detail-sheet";
 
 export const Route = createFileRoute("/merchant/repayments")({
-  component: () => (
+  component: RepaymentsPage,
+});
+
+function RepaymentsPage() {
+  const { open } = useDetailSheet();
+  return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader title="Repayments" subtitle="Track upcoming, due, and completed financing repayments." />
       <DataTable
         data={merchantRepayments}
         searchKeys={["id"]}
+        onRowClick={(r) => open({ kind: "repayment", data: r })}
         filters={[{
           key: "status", label: "Status",
           options: ["Upcoming","Due","Overdue","Completed"].map(v => ({ label: v, value: v })),
@@ -22,9 +29,11 @@ export const Route = createFileRoute("/merchant/repayments")({
           { key: "total", header: "Total Due", render: r => `$${r.total.toLocaleString()}`, sortValue: r => r.total },
           { key: "due", header: "Due Date" },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "act", header: "", render: r => r.status !== "Completed" ? <Button size="sm" variant="outline">Early Repayment</Button> : null },
+          { key: "act", header: "", render: r => r.status !== "Completed" ? (
+            <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); open({ kind: "repayment", data: r }); }}>Early Repayment</Button>
+          ) : null },
         ]}
       />
     </div>
-  ),
-});
+  );
+}
