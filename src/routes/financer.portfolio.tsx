@@ -1,12 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { financerMerchants, buyerProfiles } from "@/lib/mock-data";
+import { useDetailSheet } from "@/components/detail-sheet";
 
 export const Route = createFileRoute("/financer/portfolio")({
   component: Portfolio,
 });
 
+const kpis = [
+  { label: "Financed Volume", value: "$12.8M", hint: "YTD", body: "Cumulative principal financed across all approved receivables this year." },
+  { label: "Overdue Financing", value: "$420K", hint: "3.3% of book", body: "Principal past due across the portfolio. Watchlist reviewed weekly." },
+  { label: "Avg Tenor", value: "62 days", body: "Volume-weighted average financing tenor." },
+  { label: "Active Merchants", value: "38", body: "Merchants with at least one active or funded receivable." },
+];
+
 function Portfolio() {
+  const { open } = useDetailSheet();
   const maxM = Math.max(...financerMerchants.map(m => m.exposure));
   const maxB = Math.max(...buyerProfiles.map(b => b.exposure));
 
@@ -15,30 +24,41 @@ function Portfolio() {
       <PageHeader title="Portfolio Monitoring" subtitle="Live exposure, repayment health, and concentration." />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <KpiCard label="Financed Volume" value="$12.8M" hint="YTD" />
-        <KpiCard label="Overdue Financing" value="$420K" hint="3.3% of book" />
-        <KpiCard label="Avg Tenor" value="62 days" />
-        <KpiCard label="Active Merchants" value="38" />
+        {kpis.map(k => (
+          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.hint || k.value, body: k.body } })} className="text-left">
+            <KpiCard label={k.label} value={k.value} hint={k.hint} />
+          </button>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 mb-8">
         <ChartCard title="Exposure by Merchant">
           {financerMerchants.map(m => (
-            <Bar key={m.name} label={m.name} value={m.exposure} max={maxM} />
+            <button key={m.name} onClick={() => open({ kind: "merchant", data: m })} className="block w-full text-left">
+              <Bar label={m.name} value={m.exposure} max={maxM} />
+            </button>
           ))}
         </ChartCard>
         <ChartCard title="Exposure by Buyer">
           {buyerProfiles.map(b => (
-            <Bar key={b.name} label={b.name} value={b.exposure} max={maxB} />
+            <button key={b.name} onClick={() => open({ kind: "buyer", data: b })} className="block w-full text-left">
+              <Bar label={b.name} value={b.exposure} max={maxB} />
+            </button>
           ))}
         </ChartCard>
       </div>
 
       <ChartCard title="Repayment Health">
         <div className="grid grid-cols-3 gap-4 text-center">
-          <Health label="On Time" pct={88} tone="bg-success" />
-          <Health label="Late (<30d)" pct={9} tone="bg-warning" />
-          <Health label="Overdue" pct={3} tone="bg-destructive" />
+          <button onClick={() => open({ kind: "info", data: { title: "On-time Repayments", subtitle: "88% of book", body: "Repayments completed on or before the due date." } })}>
+            <Health label="On Time" pct={88} tone="bg-success" />
+          </button>
+          <button onClick={() => open({ kind: "info", data: { title: "Late Repayments", subtitle: "9% of book", body: "Repayments completed within 30 days past due." } })}>
+            <Health label="Late (<30d)" pct={9} tone="bg-warning" />
+          </button>
+          <button onClick={() => open({ kind: "info", data: { title: "Overdue Repayments", subtitle: "3% of book", body: "Repayments more than 30 days past due. Routed to collections." } })}>
+            <Health label="Overdue" pct={3} tone="bg-destructive" />
+          </button>
         </div>
       </ChartCard>
     </div>
@@ -57,7 +77,7 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
 function Bar({ label, value, max }: { label: string; value: number; max: number }) {
   const pct = (value / max) * 100;
   return (
-    <div>
+    <div className="hover:bg-accent/30 -mx-2 px-2 py-1 rounded-md transition">
       <div className="flex justify-between text-xs mb-1">
         <span className="text-foreground/80">{label}</span>
         <span className="text-muted-foreground">${(value/1000).toFixed(0)}K</span>
@@ -71,7 +91,7 @@ function Bar({ label, value, max }: { label: string; value: number; max: number 
 
 function Health({ label, pct, tone }: { label: string; pct: number; tone: string }) {
   return (
-    <div className="rounded-xl border p-4 bg-card-muted/40">
+    <div className="rounded-xl border p-4 bg-card-muted/40 hover:bg-accent/30 transition">
       <div className={`mx-auto size-16 rounded-full ${tone} grid place-items-center text-white font-bold`}>{pct}%</div>
       <div className="mt-2 text-xs text-muted-foreground">{label}</div>
     </div>
