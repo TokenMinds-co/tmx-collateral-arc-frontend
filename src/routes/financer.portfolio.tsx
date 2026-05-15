@@ -8,10 +8,22 @@ export const Route = createFileRoute("/financer/portfolio")({
 });
 
 const kpis = [
-  { label: "Financed Volume", value: "$12.8M", hint: "YTD", body: "Cumulative principal financed across all approved receivables this year." },
-  { label: "Overdue Financing", value: "$420K", hint: "3.3% of book", body: "Principal past due across the portfolio. Watchlist reviewed weekly." },
-  { label: "Avg Tenor", value: "62 days", body: "Volume-weighted average financing tenor." },
-  { label: "Active Merchants", value: "38", body: "Merchants with at least one active or funded receivable." },
+  { label: "Financed Volume", value: "$12.8M", hint: "YTD",
+    body: "Cumulative principal financed across all approved receivables this year. Volume is up 24% vs same period last year, driven by the APAC merchant cohort.",
+    stats: [["USDC","61%"],["USDT","22%"],["Wire/USD","17%"]],
+    breakdown: [["YTD volume","$12.8M"],["Avg deal size","$84K"],["Active facilities","38"],["YoY growth","+24%"]] },
+  { label: "Overdue Financing", value: "$420K", hint: "3.3% of book",
+    body: "Principal past due across the portfolio. Watchlist reviewed weekly. 78% covered by trade-credit insurance (Coface, Atradius).",
+    stats: [["1–30d","$210K"],["31–60d","$140K"],["60d+","$70K"]],
+    breakdown: [["Insured portion","78%"],["Net at-risk","$92K"],["Recovery rate (12m)","94%"],["Provision","$28K"]] },
+  { label: "Avg Tenor", value: "62 days",
+    body: "Volume-weighted average financing tenor across the live book. Tenors concentrated in the 45–75 day range matching standard B2B trade terms.",
+    stats: [["<30d","8%"],["30–60d","41%"],["60–90d","51%"]],
+    breakdown: [["Median tenor","58 days"],["Max tenor","120 days"],["Min tenor","21 days"],["Weighted APR","8.7%"]] },
+  { label: "Active Merchants", value: "38",
+    body: "Merchants with at least one active or funded receivable. Six new merchants onboarded this quarter; two graduated to higher facility tiers.",
+    stats: [["Tier 1","12"],["Tier 2","18"],["Tier 3","8"]],
+    breakdown: [["New this Q","6"],["Avg facility","$340K"],["Top exposure","$2.41M"],["Concentration HHI","0.09"]] },
 ];
 
 function Portfolio() {
@@ -25,7 +37,7 @@ function Portfolio() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.hint || k.value, body: k.body } })} className="text-left">
+          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, value: k.value, subtitle: k.hint || k.value, hint: k.hint, body: k.body, stats: k.stats, breakdown: k.breakdown } })} className="text-left">
             <KpiCard label={k.label} value={k.value} hint={k.hint} />
           </button>
         ))}
@@ -50,13 +62,13 @@ function Portfolio() {
 
       <ChartCard title="Repayment Health">
         <div className="grid grid-cols-3 gap-4 text-center">
-          <button onClick={() => open({ kind: "info", data: { title: "On-time Repayments", subtitle: "88% of book", body: "Repayments completed on or before the due date." } })}>
+          <button onClick={() => open({ kind: "info", data: { title: "On-time Repayments", value: "88%", hint: "of book", body: "Repayments completed on or before the due date. The 88% on-time rate exceeds the 82% portfolio benchmark and reflects strong buyer credit screening.", stats: [["Tier 1 mer.","94%"],["Tier 2","88%"],["Tier 3","79%"]], breakdown: [["Volume on-time","$11.3M"],["Avg days early","2.1"],["Auto-debits","61%"],["Trend (90d)","+3.2 pts"]] } })}>
             <Health label="On Time" pct={88} tone="bg-success" />
           </button>
-          <button onClick={() => open({ kind: "info", data: { title: "Late Repayments", subtitle: "9% of book", body: "Repayments completed within 30 days past due." } })}>
+          <button onClick={() => open({ kind: "info", data: { title: "Late Repayments", value: "9%", hint: "of book", body: "Repayments completed within 30 days past due. Most lateness is buyer-side AP cycle drift; under 2% triggered grace fees.", stats: [["1–7d","4%"],["8–14d","3%"],["15–30d","2%"]], breakdown: [["Volume late","$1.15M"],["Avg days late","9.4"],["Cured w/o action","72%"],["Trend (90d)","-1.1 pts"]] } })}>
             <Health label="Late (<30d)" pct={9} tone="bg-warning" />
           </button>
-          <button onClick={() => open({ kind: "info", data: { title: "Overdue Repayments", subtitle: "3% of book", body: "Repayments more than 30 days past due. Routed to collections." } })}>
+          <button onClick={() => open({ kind: "info", data: { title: "Overdue Repayments", value: "3%", hint: "of book", body: "Repayments more than 30 days past due. Routed to collections; 78% of overdue principal is insured by trade-credit policies.", stats: [["31–60d","1.6%"],["61–90d","0.9%"],["90d+","0.5%"]], breakdown: [["Overdue principal","$420K"],["Insured","$328K"],["Net at-risk","$92K"],["Provision","$28K"]] } })}>
             <Health label="Overdue" pct={3} tone="bg-destructive" />
           </button>
         </div>

@@ -308,24 +308,66 @@ function renderBody(kind: DetailKind, d: any) {
         </Card>
       </>
     );
-    case "merchant": return (
+    case "merchant": {
+      const utilization = Math.min(95, Math.round((d.exposure / 3000000) * 100));
+      const facility = 3000000;
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Exposure</div><div className="text-base font-bold mt-0.5">{fmt(d.exposure)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Active AR</div><div className="text-base font-bold mt-0.5">{d.activeAR}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Risk Tier</div><div className="text-base font-bold mt-0.5">{d.risk}</div></div>
+        </div>
         <Card title="Profile">
-          <Row label="Name" value={d.name} />
-          <Row label="KYC" value={<StatusBadge status={d.kyc} />} />
-          <Row label="Risk" value={<StatusBadge status={d.risk} />} />
-          <Row label="Active AR" value={d.activeAR} />
-          <Row label="Exposure" value={fmt(d.exposure)} />
+          <Row label="Legal Name" value={d.name} />
+          <Row label="Registration" value={`SG-UEN-${Math.floor(Math.random()*9000+1000)}A`} mono />
+          <Row label="Industry" value="Trade & Distribution" />
+          <Row label="Headquarters" value="Singapore" />
+          <Row label="Onboarded" value="Mar 14, 2025" />
+          <Row label="Relationship Manager" value="L. Chen" />
         </Card>
-        <Card title="Onboarding">
+        <Card title="Facility Utilization">
+          <Row label="Facility Limit" value={fmt(facility)} />
+          <Row label="Drawn" value={`${fmt(d.exposure)} (${utilization}%)`} />
+          <Row label="Headroom" value={fmt(facility - d.exposure)} />
+          <div className="mt-2 h-2 w-full rounded-full bg-muted overflow-hidden">
+            <div className="h-full bg-brand-gradient" style={{ width: `${utilization}%` }} />
+          </div>
+        </Card>
+        <Card title="Portfolio Mix">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-success">88%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">On-time</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-warning">9%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Late {`<30d`}</div></div>
+            <div className="rounded-md bg-card p-3"><div className="text-sm font-bold text-destructive">3%</div><div className="text-[10px] text-muted-foreground uppercase mt-0.5">Overdue</div></div>
+          </div>
+        </Card>
+        <Card title="Onboarding & Documents">
           <ul className="space-y-2 text-sm">
-            {["KYB complete","Trade license verified","Banking verified","Pledge framework signed"].map(x => (
+            {["KYB complete","Trade license verified","Banking verified","UBO declaration on file","Pledge framework signed","Master factoring agreement"].map(x => (
+              <li key={x} className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success" /> {x}</li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Top Buyers">
+          <ul className="text-sm space-y-2">
+            {[["Global Imports Ltd","A-","$420K"],["Vertex Wholesale","A+","$880K"],["Apex Distribution","A","$290K"]].map(([n,c,e]) => (
+              <li key={n} className="flex justify-between items-center">
+                <span className="text-foreground/90">{n}</span>
+                <span className="flex items-center gap-3 text-xs"><span className="text-primary font-semibold">{c}</span><span className="text-muted-foreground">{e}</span></span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Compliance">
+          <ul className="space-y-2 text-sm">
+            {["Sanctions screening clear","PEP screening clear","Adverse media: none","Annual review due Mar 2027"].map(x => (
               <li key={x} className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success" /> {x}</li>
             ))}
           </ul>
         </Card>
       </>
-    );
+      );
+    }
     case "buyer": return (
       <>
         <Card title="Counterparty">
@@ -474,29 +516,68 @@ function renderBody(kind: DetailKind, d: any) {
       </>
       );
     }
-    case "escrow": return (
+    case "escrow": {
+      const interest = Math.round(d.amount * 0.024);
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Locked</div><div className="text-base font-bold mt-0.5">{fmt(d.amount)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Interest accr.</div><div className="text-base font-bold mt-0.5 text-warning">{fmt(interest)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">State</div><div className="text-base font-bold mt-0.5">{d.status}</div></div>
+        </div>
         <Card title="Escrow">
           <Row label="Escrow ID" value={d.id} mono />
           <Row label="Merchant" value={d.merchant} />
           <Row label="Invoice" value={d.invoice} />
           <Row label="Amount" value={fmt(d.amount)} />
+          <Row label="Funded" value="Jun 02, 2026" />
+          <Row label="Maturity" value="Aug 01, 2026" />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
         </Card>
         <Card title="Smart Contract">
-          <Row label="Network" value="Polygon" />
+          <Row label="Network" value="Polygon PoS" />
+          <Row label="Contract" value="EscrowVault v3.2" />
           <Row label="Address" value="0x4f2a…91cd" mono />
+          <Row label="Asset" value="USDC (native)" />
+          <Row label="Multisig" value="3-of-5 (TMX Treasury)" />
           <Row label="Release Condition" value="Buyer repayment confirmed" />
         </Card>
-        <Card title="Flow">
-          <div className="flex items-center gap-2 text-xs text-foreground/80 flex-wrap">
-            Buyer <ArrowRight className="size-3" /> Escrow <ArrowRight className="size-3" /> Financer <ArrowRight className="size-3" /> Merchant residual
-          </div>
+        <Card title="Distribution Waterfall">
+          <ul className="text-sm space-y-2">
+            <li className="flex justify-between"><span>1. Principal → Financer</span><span className="font-mono">{fmt(d.amount)}</span></li>
+            <li className="flex justify-between"><span>2. Interest → Financer</span><span className="font-mono">{fmt(interest)}</span></li>
+            <li className="flex justify-between"><span>3. Platform fee (0.25%)</span><span className="font-mono">{fmt(Math.round(d.amount * 0.0025))}</span></li>
+            <li className="flex justify-between"><span>4. Residual → Merchant</span><span className="font-mono text-success">{fmt(Math.max(0, d.amount - interest))}</span></li>
+          </ul>
+        </Card>
+        <Card title="Lifecycle">
+          <Timeline items={[
+            { label: "Escrow deployed", date: "Jun 02, 2026 · 10:14", done: true },
+            { label: "Principal funded", date: "Jun 02, 2026 · 10:18", done: true },
+            { label: "Buyer payment received", date: d.status === "Released" || d.status === "Defaulted" ? "Aug 01, 2026" : "—", done: d.status === "Released" },
+            { label: "Distribution executed", date: d.status === "Released" ? "Aug 01, 2026" : "—", done: d.status === "Released" },
+          ]} />
+        </Card>
+        <Card title="Recent Events">
+          <ul className="text-sm space-y-2 font-mono text-xs">
+            <li className="flex justify-between"><span>Deposit(75000 USDC)</span><span className="text-muted-foreground">block 52,108,221</span></li>
+            <li className="flex justify-between"><span>SetReleaseCondition()</span><span className="text-muted-foreground">block 52,108,222</span></li>
+            <li className="flex justify-between"><span>OracleAttest(payment)</span><span className="text-muted-foreground">block 52,201,118</span></li>
+          </ul>
         </Card>
       </>
-    );
-    case "settlement": return (
+      );
+    }
+    case "settlement": {
+      const fee = Math.round(d.amount * 0.0009);
+      const net = d.amount - fee;
+      return (
       <>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Gross</div><div className="text-base font-bold mt-0.5">{fmt(d.amount)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Fee</div><div className="text-base font-bold mt-0.5 text-warning">{fmt(fee)}</div></div>
+          <div className="rounded-xl bg-card p-3 border"><div className="text-[10px] uppercase text-muted-foreground">Net</div><div className="text-base font-bold mt-0.5 text-success">{fmt(net)}</div></div>
+        </div>
         <Card title="Settlement">
           <Row label="Settlement ID" value={d.id} mono />
           <Row label="Merchant" value={d.merchant} />
@@ -504,18 +585,61 @@ function renderBody(kind: DetailKind, d: any) {
           <Row label="Asset" value={d.asset} />
           <Row label="Network" value={d.network} />
           <Row label="Tx Hash" value={d.tx} mono />
+          <Row label="Initiated" value="Jun 02, 2026 · 10:14" />
+          <Row label="Settled" value={d.status === "Confirmed" ? "Jun 02, 2026 · 10:18" : "—"} />
           <Row label="Status" value={<StatusBadge status={d.status} />} />
+        </Card>
+        <Card title="Counterparties">
+          <Row label="From" value="TMX Treasury · 0x9a1f…22be" mono />
+          <Row label="To" value={`${d.merchant} · 0x71be…8a0f`} mono />
+          <Row label="Beneficiary Bank" value="DBS Bank · ****4421" />
+          <Row label="Buyer" value="Global Imports Ltd" />
         </Card>
         <Card title="On-chain Activity">
           <ul className="text-sm space-y-2">
             <li className="flex justify-between"><span>Block</span><span className="font-mono">52,108,221</span></li>
-            <li className="flex justify-between"><span>Confirmations</span><span>128</span></li>
-            <li className="flex justify-between"><span>Gas</span><span>0.0021 MATIC</span></li>
+            <li className="flex justify-between"><span>Confirmations</span><span>128 / 128</span></li>
+            <li className="flex justify-between"><span>Gas used</span><span className="font-mono">63,210</span></li>
+            <li className="flex justify-between"><span>Network fee</span><span>0.0021 MATIC ($0.0019)</span></li>
+            <li className="flex justify-between"><span>Nonce</span><span className="font-mono">2,481</span></li>
           </ul>
           <button className="mt-3 text-xs text-primary hover:underline flex items-center gap-1"><ExternalLink className="size-3" /> View on explorer</button>
         </Card>
+        <Card title="AML & Travel Rule">
+          <ul className="space-y-2 text-sm">
+            {[
+              ["Wallet risk score (Chainalysis)","Low · 4/100"],
+              ["Sanctions screening","OFAC / UN / EU clear"],
+              ["Travel rule (TRP)","VASP-to-VASP packet sent"],
+              ["Source of funds","Verified — invoice receivable"],
+              ["Threshold check","Below $250K reporting trigger"],
+            ].map(([l,v]) => (
+              <li key={l as string} className="flex justify-between gap-3">
+                <span className="flex items-center gap-2 text-foreground/90"><CheckCircle2 className="size-4 text-success shrink-0" /> {l}</span>
+                <span className="text-xs text-muted-foreground text-right">{v}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Jurisdiction & Regulatory">
+          <Row label="Sender Jurisdiction" value="Singapore (MAS)" />
+          <Row label="Receiver Jurisdiction" value="United States (FinCEN)" />
+          <Row label="License" value="MAS PS-Major · TMX-2024-018" />
+          <Row label="Stablecoin Issuer" value="Circle (USDC) · MiCA-compliant" />
+          <Row label="Reporting" value="MAS STR thresholds applied" />
+        </Card>
+        <Card title="Lifecycle">
+          <Timeline items={[
+            { label: "Disbursement instructed", date: "Jun 02 · 10:14:02", done: true },
+            { label: "Compliance auto-approved", date: "Jun 02 · 10:14:08", done: true },
+            { label: "Tx broadcast to mempool", date: "Jun 02 · 10:14:21", done: true },
+            { label: "Confirmed on-chain", date: d.status === "Confirmed" ? "Jun 02 · 10:18:44" : "—", done: d.status === "Confirmed" },
+            { label: "Reconciled to ledger", date: d.status === "Confirmed" ? "Jun 02 · 10:19:02" : "—", done: d.status === "Confirmed" },
+          ]} />
+        </Card>
       </>
-    );
+      );
+    }
     case "alert": {
       const sev = d.severity;
       const playbook = sev === "High"
