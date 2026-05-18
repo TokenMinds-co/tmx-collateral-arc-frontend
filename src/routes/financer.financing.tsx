@@ -30,7 +30,7 @@ const rows: Row[] = [
   { ar: "AR-9921", merchant: "Atlas Trading", buyer: "Global Imports Ltd", invoice: 75000, eligible: 67500, funded: 67500, score: 94, escrow: "Released", funding: "Fully Funded", apr: "8.5%", tenor: "60d" },
   { ar: "AR-9924", merchant: "Stratos Retail", buyer: "Vertex Wholesale", invoice: 89000, eligible: 80100, funded: 56000, score: 88, escrow: "Locked", funding: "Partially Funded", apr: "9.0%", tenor: "75d" },
   { ar: "AR-9928", merchant: "Helios Logistics", buyer: "Apex Distribution", invoice: 128000, eligible: 115200, funded: 0, score: 86, escrow: "Locked", funding: "Not Funded", apr: "9.2%", tenor: "60d" },
-  { ar: "AR-9926", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", invoice: 64000, eligible: 54400, funded: 0, score: 83, escrow: "Pending Funding", apr: "10.1%", tenor: "45d" },
+  { ar: "AR-9926", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", invoice: 64000, eligible: 54400, funded: 0, score: 83, escrow: "Pending Funding", funding: "Not Funded", apr: "10.1%", tenor: "45d" },
   { ar: "AR-9931", merchant: "Marlin Exports", buyer: "Nova Retail LLC", invoice: 210000, eligible: 178500, funded: 178500, score: 91, escrow: "Completed", funding: "Fully Funded", apr: "8.2%", tenor: "90d" },
 ];
 
