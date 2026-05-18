@@ -1,0 +1,210 @@
+import { createFileRoute, Link, notFound, useNavigate, useRouter } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { SectionCard, StatusBadge } from "@/components/portal-shell";
+import { escrows } from "@/lib/mock-data";
+import { ArrowLeft, Lock, Hash, Network, ShieldCheck, Clock, Banknote, Building2, Users, FileCheck, ExternalLink, Wallet, ArrowRight, Scale, Globe2 } from "lucide-react";
+
+export const Route = createFileRoute("/financer/escrow/$escrowId")({
+  loader: ({ params }) => {
+    const e = escrows.find((x) => x.id === params.escrowId);
+    if (!e) throw notFound();
+    return { escrow: e };
+  },
+  component: EscrowDetail,
+  errorComponent: ({ error, reset }) => {
+    const router = useRouter();
+    return (
+      <div className="p-6 lg:p-10">
+        <div className="rounded-2xl border bg-card p-6 shadow-soft max-w-xl">
+          <h2 className="text-xl font-semibold mb-2">Could not load escrow</h2>
+          <p className="text-sm text-muted-foreground mb-4">{error.message}</p>
+          <Button onClick={() => { router.invalidate(); reset(); }}>Retry</Button>
+        </div>
+      </div>
+    );
+  },
+  notFoundComponent: () => {
+    const { escrowId } = Route.useParams();
+    return (
+      <div className="p-6 lg:p-10">
+        <div className="rounded-2xl border bg-card p-6 shadow-soft max-w-xl">
+          <h2 className="text-xl font-semibold">Escrow {escrowId} not found</h2>
+          <Link to="/financer/escrow" className="text-primary text-sm mt-2 inline-block">Back to escrow</Link>
+        </div>
+      </div>
+    );
+  },
+});
+
+function EscrowDetail() {
+  const { escrow } = Route.useLoaderData();
+  const navigate = useNavigate();
+  const principal = escrow.amount;
+  const interest = Math.round(principal * 0.018);
+  const fee = Math.round(principal * 0.004);
+  const merchantNet = principal - interest - fee;
+
+  return (
+    <div className="p-6 lg:p-10 max-w-[1500px] mx-auto">
+      <button onClick={() => navigate({ to: "/financer/escrow" })} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors">
+        <ArrowLeft className="size-4" /> Back to escrow
+      </button>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] mb-2 text-primary/80">Escrow Contract</div>
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight leading-[1.1]">{escrow.id}</h1>
+          <p className="mt-2 text-sm max-w-xl text-muted-foreground">Smart-contract lock holding ${principal.toLocaleString()} against {escrow.invoice} for {escrow.merchant}.</p>
+        </div>
+        <div className="flex gap-2">
+          <StatusBadge status={escrow.status} />
+          <Button variant="outline" size="sm"><ExternalLink className="size-3.5 mr-1.5" /> Block explorer</Button>
+          <Button size="sm" className="bg-brand-gradient text-primary-foreground"><Lock className="size-3.5 mr-1.5" /> Manage</Button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-4 mb-6">
+        <Kpi icon={<Banknote className="size-4" />} label="Locked Amount" value={`$${principal.toLocaleString()}`} hint="USDC · Polygon" />
+        <Kpi icon={<Clock className="size-4" />} label="Tenor" value="60 days" hint="Maturity Jun 18, 2026" />
+        <Kpi icon={<ShieldCheck className="size-4" />} label="Multisig" value="3 of 5" hint="Fireblocks vault" />
+        <Kpi icon={<Network className="size-4" />} label="Network" value="Polygon PoS" hint="Chain ID 137" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3 mb-8">
+        <div className="lg:col-span-2 space-y-6">
+          <SectionCard title="Settlement Waterfall" description="Order of release once the buyer repays into escrow.">
+            <ul className="space-y-3">
+              <Step icon={<Users className="size-4" />} label="Buyer repayment received" sub="Webhook from buyer ERP confirms wire/USDC transfer to escrow address." status="Pending" />
+              <Step icon={<Lock className="size-4" />} label="Escrow contract validates" sub="On-chain conditions: amount, asset, sender allowlist, maturity window." status="Auto" />
+              <Step icon={<Banknote className="size-4" />} label={`Principal → Financer ($${principal.toLocaleString()})`} sub="Released to financer treasury wallet." status="Locked" />
+              <Step icon={<Banknote className="size-4" />} label={`Interest payout ($${interest.toLocaleString()})`} sub="Accrued at 8.7% APR over 60 days." status="Locked" />
+              <Step icon={<Wallet className="size-4" />} label={`Merchant residual ($${merchantNet.toLocaleString()})`} sub={`Net of $${fee.toLocaleString()} platform fee.`} status="Locked" />
+            </ul>
+          </SectionCard>
+
+          <SectionCard title="On-Chain Anchors" description="Hashes and transactions recorded for audit.">
+            <div className="grid sm:grid-cols-2 gap-3 text-sm">
+              <Row k="Escrow contract" v="0x9aF2…c12bD" mono />
+              <Row k="Pledge tx" v="0x71be…8a0f" mono />
+              <Row k="Document hash" v="0x52ad…7c91" mono />
+              <Row k="Token" v="USDC (0x2791…0174)" mono />
+              <Row k="Funded block" v="#56,221,049" mono />
+              <Row k="Confirmations" v="412" />
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Lifecycle Timeline">
+            <ol className="relative border-l border-border ml-3 space-y-4">
+              <Time t="May 28, 2026 · 10:14 UTC" label="Escrow contract deployed" />
+              <Time t="May 28, 2026 · 10:16 UTC" label="Funds locked by financer (3-of-5 multisig)" />
+              <Time t="May 30, 2026 · 09:02 UTC" label="Compliance check passed (Chainalysis 4/100)" />
+              <Time t="Jun 18, 2026 · est." label="Maturity & buyer repayment expected" />
+              <Time t="Jun 18, 2026 · est." label="Auto-distribution to financer + merchant" />
+            </ol>
+          </SectionCard>
+        </div>
+
+        <div className="space-y-6">
+          <SectionCard title="Counterparties">
+            <div className="space-y-3 text-sm">
+              <Party icon={<Building2 className="size-4" />} role="Merchant" name={escrow.merchant} sub="KYB verified · Tier 1" />
+              <Party icon={<Users className="size-4" />} role="Buyer/Obligor" name="Global Imports Ltd" sub="A- rating · Singapore" />
+              <Party icon={<Wallet className="size-4" />} role="Financer wallet" name="0x4d12…aF09" sub="Fireblocks vault · MAS-regulated" />
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Compliance">
+            <ul className="space-y-2 text-sm">
+              <ComplianceRow icon={<ShieldCheck className="size-4" />} label="AML (Chainalysis)" val="4 / 100" tone="text-success" />
+              <ComplianceRow icon={<Globe2 className="size-4" />} label="Travel Rule (TRP)" val="Sent" tone="text-success" />
+              <ComplianceRow icon={<Scale className="size-4" />} label="Sanctions (OFAC/MAS)" val="Clear" tone="text-success" />
+              <ComplianceRow icon={<FileCheck className="size-4" />} label="Jurisdiction" val="MAS · SG" tone="text-foreground" />
+            </ul>
+          </SectionCard>
+
+          <SectionCard title="Linked Documents">
+            <ul className="space-y-2 text-sm">
+              <DocRow name="Pledge Agreement" id="CTR-2210" />
+              <DocRow name="Financing Agreement" id="CTR-2211" />
+              <DocRow name="Invoice" id={escrow.invoice} />
+              <DocRow name="Bill of Lading" id="BOL-44102" />
+            </ul>
+          </SectionCard>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint: string }) {
+  return (
+    <div className="rounded-2xl border bg-card p-5 shadow-soft">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</div>
+        <span className="size-8 rounded-lg bg-brand-gradient/10 text-primary grid place-items-center">{icon}</span>
+      </div>
+      <div className="mt-3 text-[22px] font-bold tracking-tight">{value}</div>
+      <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>
+    </div>
+  );
+}
+function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3 py-1.5 border-b border-border/60 last:border-0">
+      <span className="text-muted-foreground text-xs">{k}</span>
+      <span className={mono ? "font-mono text-xs" : "text-xs"}>{v}</span>
+    </div>
+  );
+}
+function Step({ icon, label, sub, status }: { icon: React.ReactNode; label: string; sub: string; status: string }) {
+  return (
+    <li className="flex gap-3 items-start">
+      <span className="size-8 rounded-lg bg-card-muted/60 grid place-items-center shrink-0">{icon}</span>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-medium">{label}</div>
+          <StatusBadge status={status} />
+        </div>
+        <div className="text-xs text-muted-foreground">{sub}</div>
+      </div>
+      <ArrowRight className="size-4 text-muted-foreground mt-2" />
+    </li>
+  );
+}
+function Time({ t, label }: { t: string; label: string }) {
+  return (
+    <li className="ml-4">
+      <div className="absolute -left-1.5 size-3 rounded-full bg-primary" />
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{t}</div>
+      <div className="text-sm">{label}</div>
+    </li>
+  );
+}
+function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string; name: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3 py-2 border-b border-border/60 last:border-0">
+      <span className="size-9 rounded-lg bg-card-muted/60 grid place-items-center shrink-0">{icon}</span>
+      <div>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{role}</div>
+        <div className="font-medium">{name}</div>
+        <div className="text-xs text-muted-foreground">{sub}</div>
+      </div>
+    </div>
+  );
+}
+function ComplianceRow({ icon, label, val, tone }: { icon: React.ReactNode; label: string; val: string; tone: string }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-1.5 border-b border-border/60 last:border-0">
+      <span className="flex items-center gap-2"><span className="text-primary">{icon}</span>{label}</span>
+      <span className={"font-semibold " + tone}>{val}</span>
+    </li>
+  );
+}
+function DocRow({ name, id }: { name: string; id: string }) {
+  return (
+    <li className="flex items-center justify-between py-1.5 border-b border-border/60 last:border-0">
+      <span>{name}</span>
+      <code className="text-xs text-muted-foreground">{id}</code>
+    </li>
+  );
+}

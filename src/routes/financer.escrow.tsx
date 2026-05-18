@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, StatusBadge, KpiCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ export const Route = createFileRoute("/financer/escrow")({
 
 function Escrow() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   const kpis = [
     { label: "Escrow Balance", value: "$1.92M", body: "Total stablecoin and fiat held in active escrow contracts pending buyer repayment.", stats: [["USDC","68%"],["USDT","21%"],["USD","11%"]], breakdown: [["Active contracts","42"],["Avg lock","58 days"],["Networks","Polygon · Base · ETH"],["Multisig","3-of-5"]] },
     { label: "Maturing in 30d", value: "$640K", body: "Escrowed funds scheduled for release within the next 30 days, subject to buyer repayment confirmation.", stats: [["≤7d","$120K"],["8–14d","$210K"],["15–30d","$310K"]], breakdown: [["Contracts","18"],["Avg size","$36K"],["At-risk","$24K"],["Auto-release","94%"]] },
@@ -59,7 +60,7 @@ function Escrow() {
       <DataTable
         data={escrows}
         searchKeys={["id", "merchant", "invoice"]}
-        onRowClick={(r) => open({ kind: "escrow", data: r })}
+        onRowClick={(r) => navigate({ to: "/financer/escrow/$escrowId", params: { escrowId: r.id } })}
         filters={[{
           key: "status", label: "Status",
           options: ["Funded","Locked","Released","Defaulted"].map(v => ({ label: v, value: v })),
@@ -70,7 +71,7 @@ function Escrow() {
           { key: "invoice", header: "Invoice" },
           { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); open({ kind: "escrow", data: r }); }}>Open →</Button> },
+          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/escrow/$escrowId", params: { escrowId: r.id } }); }}>Open →</Button> },
         ]}
       />
     </div>

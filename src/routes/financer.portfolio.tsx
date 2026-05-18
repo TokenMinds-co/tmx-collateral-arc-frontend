@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { financerMerchants, buyerProfiles, riskAlerts } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
 import { TrendingDown, Layers, Activity } from "lucide-react";
+import { positions } from "./financer.portfolio.$positionId";
 
 export const Route = createFileRoute("/financer/portfolio")({
   component: Portfolio,
@@ -31,6 +32,7 @@ const kpis = [
 
 function Portfolio() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   const maxM = Math.max(...financerMerchants.map(m => m.exposure));
   const maxB = Math.max(...buyerProfiles.map(b => b.exposure));
 
@@ -82,6 +84,7 @@ function Portfolio() {
           <DataTable
             data={positions}
             searchKeys={["id", "merchant", "buyer"]}
+            onRowClick={(r) => navigate({ to: "/financer/portfolio/$positionId", params: { positionId: r.id } })}
             filters={[
               { key: "repayment", label: "Repayment", options: ["On Track","Late","Overdue","Completed"].map(v => ({ label: v, value: v })) },
               { key: "escrow", label: "Escrow", options: ["Locked","Released","Completed"].map(v => ({ label: v, value: v })) },
@@ -172,19 +175,6 @@ function Health({ label, pct, tone }: { label: string; pct: number; tone: string
   );
 }
 
-type Position = {
-  id: string; merchant: string; buyer: string; collateral: number; funded: number; outstanding: number;
-  risk: number; escrow: "Locked" | "Released" | "Completed"; repayment: "On Track" | "Late" | "Overdue" | "Completed";
-  yield: string; tenor: string; maturity: string;
-};
-
-const positions: Position[] = [
-  { id: "POS-7701", merchant: "Atlas Trading", buyer: "Global Imports Ltd", collateral: 75000, funded: 67500, outstanding: 67500, risk: 92, escrow: "Released", repayment: "On Track", yield: "8.5%", tenor: "60d", maturity: "Jun 10, 2026" },
-  { id: "POS-7702", merchant: "Stratos Retail", buyer: "Vertex Wholesale", collateral: 89000, funded: 80100, outstanding: 56000, risk: 86, escrow: "Locked", repayment: "On Track", yield: "9.0%", tenor: "75d", maturity: "Jul 02, 2026" },
-  { id: "POS-7703", merchant: "Helios Logistics", buyer: "Apex Distribution", collateral: 128000, funded: 115200, outstanding: 115200, risk: 78, escrow: "Locked", repayment: "Late", yield: "9.2%", tenor: "60d", maturity: "Jun 18, 2026" },
-  { id: "POS-7704", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", collateral: 64000, funded: 54400, outstanding: 54400, risk: 58, escrow: "Locked", repayment: "Overdue", yield: "10.1%", tenor: "45d", maturity: "May 24, 2026" },
-  { id: "POS-7705", merchant: "Marlin Exports", buyer: "Nova Retail LLC", collateral: 210000, funded: 178500, outstanding: 0, risk: 94, escrow: "Completed", repayment: "Completed", yield: "8.2%", tenor: "90d", maturity: "Apr 30, 2026" },
-];
 
 function RiskTile({ icon, title, value, hint, desc, tone }: { icon: React.ReactNode; title: string; value: string; hint: string; desc: string; tone: "default" | "warning" | "destructive" }) {
   const toneCls = tone === "warning" ? "border-warning/30 bg-warning/5" : tone === "destructive" ? "border-destructive/30 bg-destructive/5" : "bg-card";

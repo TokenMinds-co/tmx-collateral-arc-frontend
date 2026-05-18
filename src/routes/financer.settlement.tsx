@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, StatusBadge, KpiCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ const compliance = [
 
 function SettlementPage() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader
@@ -94,7 +95,7 @@ function SettlementPage() {
       <DataTable
         data={settlements}
         searchKeys={["id", "merchant", "tx"]}
-        onRowClick={(r) => open({ kind: "settlement", data: r })}
+        onRowClick={(r) => navigate({ to: "/financer/settlement/$settlementId", params: { settlementId: r.id } })}
         filters={[
           { key: "asset", label: "Asset", options: ["USD","USDC","USDT"].map(v => ({ label: v, value: v })) },
           { key: "network", label: "Network", options: ["Ethereum","Polygon","Base","Wire"].map(v => ({ label: v, value: v })) },
@@ -108,7 +109,7 @@ function SettlementPage() {
           { key: "network", header: "Network" },
           { key: "tx", header: "Tx Hash", render: r => <code className="text-xs text-muted-foreground">{r.tx}</code> },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "act", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); open({ kind: "settlement", data: r }); }}>Track →</Button> },
+          { key: "act", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/settlement/$settlementId", params: { settlementId: r.id } }); }}>Track →</Button> },
         ]}
       />
     </div>
