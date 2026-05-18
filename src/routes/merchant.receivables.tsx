@@ -168,31 +168,160 @@ function Step2() {
     </div>
   );
 }
-function Step3() {
+function DocuSignBanner({ product }: { product: string }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Upload label="Registration Certificate" />
-      <Upload label="Tax ID" />
-      <div className="sm:col-span-2"><Upload label="Business License" /></div>
+    <div className="rounded-xl border border-[#FFCC22]/60 bg-gradient-to-r from-[#FFF7D6] to-[#FFFDF2] p-3 flex items-center gap-3">
+      <div className="size-9 rounded-lg bg-[#FFCC22] grid place-items-center text-[#1a1a1a] font-black text-sm shrink-0">DS</div>
+      <div className="min-w-0">
+        <div className="text-[13px] font-semibold text-foreground leading-tight">Powered by DocuSign {product}</div>
+        <div className="text-[11px] text-muted-foreground">Bank-grade, audit-logged, eIDAS &amp; ESIGN Act compliant.</div>
+      </div>
+      <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
     </div>
   );
 }
-function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => void }) {
+
+function Step3() {
+  const [stage, setStage] = useState<"intro" | "sending" | "verifying" | "done">("intro");
+
+  function start() {
+    setStage("sending");
+    setTimeout(() => setStage("verifying"), 900);
+    setTimeout(() => setStage("done"), 2400);
+  }
+
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card-muted/40 p-4 text-sm leading-relaxed text-foreground/80 max-h-48 overflow-y-auto">
-        <p className="font-semibold mb-2">Pledge Agreement — Receivable Assignment</p>
-        <p>
-          The Merchant hereby pledges and assigns to the Financer all rights, title and interest in the
-          identified receivable, together with all proceeds and underlying shipment documentation. Upon
-          financing disbursement, repayment proceeds from the Buyer shall be directed to the designated
-          escrow contract for distribution per the financing schedule.
-        </p>
+      <DocuSignBanner product="ID Verification" />
+
+      {stage === "intro" && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Legal Entity Name" placeholder="Acme Trading Pte Ltd" defaultValue="Acme Trading Pte Ltd" />
+            <Field label="Jurisdiction" placeholder="Singapore" defaultValue="Singapore" />
+            <Field label="Registration No." placeholder="201809123K" defaultValue="201809123K" />
+            <Field label="Authorized Signer" placeholder="Jane Tan" defaultValue="Jane Tan" />
+            <Field label="Signer Email" placeholder="jane@acme.com" defaultValue="jane@acme.com" />
+            <Field label="Signer Mobile" placeholder="+65 9123 4567" defaultValue="+65 9123 4567" />
+          </div>
+          <div className="rounded-lg bg-card-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Automated KYB pulled from ACRA / Companies House registry</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Government ID + biometric liveness via DocuSign IDV</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO &amp; sanctions screening (Chainalysis + ComplyAdvantage)</div>
+          </div>
+          <Button onClick={start} className="w-full bg-[#FFCC22] hover:bg-[#FFD84D] text-[#1a1a1a] font-semibold">
+            <Mail className="size-4 mr-1.5" /> Send DocuSign ID Verification request
+          </Button>
+        </>
+      )}
+
+      {stage === "sending" && (
+        <div className="py-10 text-center space-y-2">
+          <Loader2 className="size-10 mx-auto text-[#FFCC22] animate-spin" />
+          <div className="text-sm font-medium">Dispatching to jane@acme.com…</div>
+          <div className="text-xs text-muted-foreground">DocuSign envelope being created</div>
+        </div>
+      )}
+
+      {stage === "verifying" && (
+        <div className="py-8 space-y-3">
+          <div className="flex items-center gap-3 text-sm"><CheckCircle2 className="size-5 text-success shrink-0" /> Envelope delivered to signer</div>
+          <div className="flex items-center gap-3 text-sm"><Loader2 className="size-5 text-[#FFCC22] animate-spin shrink-0" /> Signer completing ID + liveness check…</div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground"><Smartphone className="size-5 shrink-0" /> SMS one-time passcode sent to +65 9123 4567</div>
+        </div>
+      )}
+
+      {stage === "done" && (
+        <div className="rounded-xl border bg-success/5 p-4 space-y-2">
+          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> Identity verified</div>
+          <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+            <div>Method <span className="text-foreground font-medium block">Gov ID + Biometric</span></div>
+            <div>Confidence <span className="text-foreground font-medium block">99.4%</span></div>
+            <div>KYB Status <span className="text-success font-medium block">Cleared</span></div>
+            <div>Sanctions <span className="text-success font-medium block">No hits</span></div>
+          </div>
+          <div className="text-[11px] text-muted-foreground pt-1 border-t">Envelope ID · ds-env-7f3a-9921 · Completed in 48s</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => void }) {
+  const [stage, setStage] = useState<"preview" | "sending" | "signed">("preview");
+
+  function send() {
+    setStage("sending");
+    setTimeout(() => setStage("signed"), 1800);
+  }
+
+  return (
+    <div className="space-y-4">
+      <DocuSignBanner product="eSignature" />
+
+      <div className="rounded-xl border bg-card overflow-hidden shadow-soft">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-card-muted/60 border-b">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <FileSignature className="size-3.5" /> Receivable_Assignment_INV-10027.pdf
+          </div>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">3 pages</span>
+        </div>
+        <div className="p-5 text-sm leading-relaxed text-foreground/85 max-h-56 overflow-y-auto space-y-3">
+          <div className="text-center pb-2 border-b">
+            <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Pledge &amp; Assignment Agreement</div>
+            <div className="font-semibold text-foreground mt-1">Receivable INV-10027 · TMX Collateral</div>
+          </div>
+          <p>This Agreement is executed between <b>Acme Trading Pte Ltd</b> ("Merchant") and <b>TMX Capital Partners</b> ("Financer") via DocuSign eSignature on behalf of the parties identified.</p>
+          <p>1. The Merchant hereby pledges, assigns and transfers to the Financer all rights, title and interest in the Receivable, together with all proceeds and underlying shipment documentation.</p>
+          <p>2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to escrow contract <span className="font-mono text-xs">ESC-3301</span> for distribution per the financing schedule.</p>
+          <p>3. The Merchant warrants the Receivable is free of encumbrance and not pledged elsewhere.</p>
+          <div className="grid grid-cols-2 gap-3 pt-3 border-t mt-3">
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground tracking-wider">Merchant Signer</div>
+              <div className="font-medium">Jane Tan · CFO</div>
+              <div className="text-[11px] text-muted-foreground">jane@acme.com</div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground tracking-wider">Counter-signer</div>
+              <div className="font-medium">TMX Operations</div>
+              <div className="text-[11px] text-muted-foreground">ops@tmx.collateral</div>
+            </div>
+          </div>
+        </div>
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
-        <span>I agree to pledge this receivable and accept the financing terms.</span>
-      </label>
+
+      {stage === "preview" && (
+        <>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
+            <span>I authorize DocuSign to route this envelope to the signers listed above and accept the financing terms.</span>
+          </label>
+          <Button onClick={send} disabled={!agree} className="w-full bg-[#FFCC22] hover:bg-[#FFD84D] text-[#1a1a1a] font-semibold">
+            <Mail className="size-4 mr-1.5" /> Send via DocuSign
+          </Button>
+        </>
+      )}
+
+      {stage === "sending" && (
+        <div className="py-6 text-center space-y-2">
+          <Loader2 className="size-9 mx-auto text-[#FFCC22] animate-spin" />
+          <div className="text-sm font-medium">Routing envelope to signers…</div>
+          <div className="text-xs text-muted-foreground">Sealing with audit certificate</div>
+        </div>
+      )}
+
+      {stage === "signed" && (
+        <div className="rounded-xl border bg-success/5 p-4 space-y-2">
+          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> All parties signed</div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div><span className="text-muted-foreground">Envelope ID</span><div className="font-mono text-foreground">ds-env-8b21-4477</div></div>
+            <div><span className="text-muted-foreground">Sealed at</span><div className="text-foreground">Just now · UTC</div></div>
+            <div><span className="text-muted-foreground">Hash (SHA-256)</span><div className="font-mono text-foreground text-[10px]">a4f9…21cd</div></div>
+            <div><span className="text-muted-foreground">Certificate</span><div className="text-success">Verified ✓</div></div>
+          </div>
+          <a className="inline-flex items-center gap-1 text-xs text-primary hover:underline pt-1" href="#"><ExternalLink className="size-3" /> Download executed PDF + audit trail</a>
+        </div>
+      )}
     </div>
   );
 }
