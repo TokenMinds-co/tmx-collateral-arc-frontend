@@ -106,7 +106,7 @@ function FinancerDashboard() {
 
         <div className="lg:col-span-2">
           <SectionCard title="Recent Pipeline" description="Latest submissions awaiting next step"
-            action={<Button asChild size="sm" variant="outline"><Link to="/financer/merchants">View all</Link></Button>}
+            action={<Button asChild size="sm" variant="outline"><Link to="/financer/ar-verification">View all</Link></Button>}
           >
             <DataTable
               data={financerPipeline}
