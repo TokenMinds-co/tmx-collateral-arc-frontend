@@ -20,6 +20,7 @@ const sections: { icon: ReactNode; title: string; items: string[]; body: string;
 
 function ARVerification() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
 
   const totals = {
     verified: arVerifications.filter(a => a.status === "Verified").length,
