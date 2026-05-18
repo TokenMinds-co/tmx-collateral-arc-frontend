@@ -70,7 +70,7 @@ function WalletPage() {
   }
 
   const wAmtNum = parseFloat(wAmount.replace(/[^0-9.]/g, "")) || 0;
-  const wFee = wAsset.asset === "USD" ? 12 : 0.5;
+  const wFee = 0.5;
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
