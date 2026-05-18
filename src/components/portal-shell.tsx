@@ -8,6 +8,7 @@ export interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
+  activePaths?: string[];
 }
 
 interface PortalShellProps {
@@ -45,7 +46,7 @@ export function PortalShell({ items, portalLabel, children }: PortalShellProps) 
         </div>
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto relative">
           {items.map((item) => {
-            const active = pathname === item.to || pathname.startsWith(item.to + "/");
+            const active = pathname === item.to || pathname.startsWith(item.to + "/") || item.activePaths?.some((path) => pathname === path || pathname.startsWith(path + "/"));
             return (
               <Link
                 key={item.to}

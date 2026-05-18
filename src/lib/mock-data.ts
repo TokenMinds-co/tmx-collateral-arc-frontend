@@ -53,6 +53,9 @@ export const arVerifications = [
   { id: "AR-9923", merchant: "Nimbus Goods", score: 62, status: "Flagged" },
   { id: "AR-9924", merchant: "Stratos Retail", score: 88, status: "Verified" },
   { id: "AR-9925", merchant: "Marlin Exports", score: 71, status: "Pending" },
+  { id: "AR-9926", merchant: "Pinnacle Industries", score: 83, status: "Pending" },
+  { id: "AR-9927", merchant: "Atlas Trading", score: 69, status: "Flagged" },
+  { id: "AR-9928", merchant: "Helios Logistics", score: 86, status: "Pending" },
 ];
 
 export const financingDecisions = [

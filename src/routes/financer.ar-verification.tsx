@@ -2,7 +2,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, StatusBadge, KpiCard, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { arVerifications } from "@/lib/mock-data";
-import { useDetailSheet } from "@/components/detail-sheet";
 import { Check, ShieldCheck, Building2, FileSignature, Truck, Lock, Users } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -19,7 +18,6 @@ const sections: { icon: ReactNode; title: string; items: string[]; body: string;
 ];
 
 function ARVerification() {
-  const { open } = useDetailSheet();
   const navigate = useNavigate();
 
   const totals = {
@@ -42,9 +40,7 @@ function ARVerification() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
         {sections.map((s) => (
-          <button key={s.title}
-            onClick={() => open({ kind: "info", data: { title: s.title, subtitle: "Verification pillar", body: s.body } })}
-            className="text-left rounded-2xl border bg-card shadow-soft p-5 hover:shadow-elevated hover:-translate-y-0.5 transition-all group">
+          <div key={s.title} className="rounded-2xl border bg-card shadow-soft p-5 hover:shadow-elevated hover:-translate-y-0.5 transition-all group">
             <div className="flex items-center justify-between mb-3">
               <div className="size-11 rounded-xl bg-brand-gradient text-white grid place-items-center">{s.icon}</div>
               <span className="text-xs text-muted-foreground font-mono">{s.pct}%</span>
@@ -60,7 +56,7 @@ function ARVerification() {
             <div className="mt-4 h-1 rounded-full bg-muted overflow-hidden">
               <div className="h-full bg-brand-gradient transition-all" style={{ width: `${s.pct}%` }} />
             </div>
-          </button>
+          </div>
         ))}
       </div>
 
@@ -68,7 +64,7 @@ function ARVerification() {
         <DataTable
           data={arVerifications}
           searchKeys={["id", "merchant"]}
-          onRowClick={(r) => navigate({ to: "/financer/ar-verification/$arId", params: { arId: r.id } })}
+          onRowClick={(r) => navigate({ to: "/ar-verification/$arId", params: { arId: r.id } })}
           rowClassName={(r) => r.status === "Flagged" ? "bg-destructive/5" : r.status === "Pending" ? "bg-warning/5" : ""}
           filters={[{
             key: "status", label: "Status",
