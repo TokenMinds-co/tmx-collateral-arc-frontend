@@ -28,7 +28,7 @@ import { Route as FinancerDashboardRouteImport } from './routes/financer.dashboa
 import { Route as FinancerComplianceRouteImport } from './routes/financer.compliance'
 import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
 import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
-import { Route as FinancerArVerificationArIdRouteImport } from './routes/financer.ar-verification.$arId'
+import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
 
 const MerchantRoute = MerchantRouteImport.update({
   id: '/merchant',
@@ -125,19 +125,19 @@ const FinancerArVerificationRoute = FinancerArVerificationRouteImport.update({
   path: '/ar-verification',
   getParentRoute: () => FinancerRoute,
 } as any)
-const FinancerArVerificationArIdRoute =
-  FinancerArVerificationArIdRouteImport.update({
-    id: '/$arId',
-    path: '/$arId',
-    getParentRoute: () => FinancerArVerificationRoute,
-  } as any)
+const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
+  id: '/ar-verification/$arId',
+  path: '/ar-verification/$arId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
-  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
+  '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRoute
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -152,14 +152,14 @@ export interface FileRoutesByFullPath {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
-  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
-  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
+  '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRoute
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -174,7 +174,6 @@ export interface FileRoutesByTo {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
-  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -182,7 +181,8 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
-  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
+  '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRoute
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -197,7 +197,6 @@ export interface FileRoutesById {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
-  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -206,6 +205,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/financer'
     | '/merchant'
+    | '/ar-verification/$arId'
     | '/financer/ar-verification'
     | '/financer/buyers'
     | '/financer/compliance'
@@ -221,13 +221,13 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
-    | '/financer/ar-verification/$arId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/financer'
     | '/merchant'
+    | '/ar-verification/$arId'
     | '/financer/ar-verification'
     | '/financer/buyers'
     | '/financer/compliance'
@@ -243,13 +243,13 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
-    | '/financer/ar-verification/$arId'
   id:
     | '__root__'
     | '/'
     | '/auth'
     | '/financer'
     | '/merchant'
+    | '/ar-verification/$arId'
     | '/financer/ar-verification'
     | '/financer/buyers'
     | '/financer/compliance'
@@ -265,7 +265,6 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
-    | '/financer/ar-verification/$arId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -273,6 +272,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   FinancerRoute: typeof FinancerRouteWithChildren
   MerchantRoute: typeof MerchantRouteWithChildren
+  ArVerificationArIdRoute: typeof ArVerificationArIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -410,32 +410,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinancerArVerificationRouteImport
       parentRoute: typeof FinancerRoute
     }
-    '/financer/ar-verification/$arId': {
-      id: '/financer/ar-verification/$arId'
-      path: '/$arId'
-      fullPath: '/financer/ar-verification/$arId'
-      preLoaderRoute: typeof FinancerArVerificationArIdRouteImport
-      parentRoute: typeof FinancerArVerificationRoute
+    '/ar-verification/$arId': {
+      id: '/ar-verification/$arId'
+      path: '/ar-verification/$arId'
+      fullPath: '/ar-verification/$arId'
+      preLoaderRoute: typeof ArVerificationArIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
 
-interface FinancerArVerificationRouteChildren {
-  FinancerArVerificationArIdRoute: typeof FinancerArVerificationArIdRoute
-}
-
-const FinancerArVerificationRouteChildren: FinancerArVerificationRouteChildren =
-  {
-    FinancerArVerificationArIdRoute: FinancerArVerificationArIdRoute,
-  }
-
-const FinancerArVerificationRouteWithChildren =
-  FinancerArVerificationRoute._addFileChildren(
-    FinancerArVerificationRouteChildren,
-  )
-
 interface FinancerRouteChildren {
-  FinancerArVerificationRoute: typeof FinancerArVerificationRouteWithChildren
+  FinancerArVerificationRoute: typeof FinancerArVerificationRoute
   FinancerBuyersRoute: typeof FinancerBuyersRoute
   FinancerComplianceRoute: typeof FinancerComplianceRoute
   FinancerDashboardRoute: typeof FinancerDashboardRoute
@@ -448,7 +434,7 @@ interface FinancerRouteChildren {
 }
 
 const FinancerRouteChildren: FinancerRouteChildren = {
-  FinancerArVerificationRoute: FinancerArVerificationRouteWithChildren,
+  FinancerArVerificationRoute: FinancerArVerificationRoute,
   FinancerBuyersRoute: FinancerBuyersRoute,
   FinancerComplianceRoute: FinancerComplianceRoute,
   FinancerDashboardRoute: FinancerDashboardRoute,
@@ -489,7 +475,18 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   FinancerRoute: FinancerRouteWithChildren,
   MerchantRoute: MerchantRouteWithChildren,
+  ArVerificationArIdRoute: ArVerificationArIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
