@@ -4,7 +4,7 @@ import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { financerMerchants, buyerProfiles, riskAlerts } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
-import { AlertTriangle, TrendingDown, Layers, Activity } from "lucide-react";
+import { TrendingDown, Layers, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/financer/portfolio")({
   component: Portfolio,
