@@ -12,6 +12,7 @@ export const Route = createFileRoute("/financer/escrow")({
 
 function Escrow() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   const kpis = [
     { label: "Escrow Balance", value: "$1.92M", body: "Total stablecoin and fiat held in active escrow contracts pending buyer repayment.", stats: [["USDC","68%"],["USDT","21%"],["USD","11%"]], breakdown: [["Active contracts","42"],["Avg lock","58 days"],["Networks","Polygon · Base · ETH"],["Multisig","3-of-5"]] },
     { label: "Maturing in 30d", value: "$640K", body: "Escrowed funds scheduled for release within the next 30 days, subject to buyer repayment confirmation.", stats: [["≤7d","$120K"],["8–14d","$210K"],["15–30d","$310K"]], breakdown: [["Contracts","18"],["Avg size","$36K"],["At-risk","$24K"],["Auto-release","94%"]] },
