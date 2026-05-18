@@ -19,18 +19,18 @@ import { Route as MerchantRepaymentsRouteImport } from './routes/merchant.repaym
 import { Route as MerchantReceivablesRouteImport } from './routes/merchant.receivables'
 import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
 import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
-import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
 import { Route as FinancerRiskRouteImport } from './routes/financer.risk'
-import { Route as FinancerPortfolioRouteImport } from './routes/financer.portfolio'
 import { Route as FinancerMerchantsRouteImport } from './routes/financer.merchants'
 import { Route as FinancerFinancingRouteImport } from './routes/financer.financing'
-import { Route as FinancerEscrowRouteImport } from './routes/financer.escrow'
 import { Route as FinancerDecisionsRouteImport } from './routes/financer.decisions'
 import { Route as FinancerDashboardRouteImport } from './routes/financer.dashboard'
 import { Route as FinancerComplianceRouteImport } from './routes/financer.compliance'
 import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
 import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
 import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
+import { Route as FinancerSettlementIndexRouteImport } from './routes/financer.settlement.index'
+import { Route as FinancerPortfolioIndexRouteImport } from './routes/financer.portfolio.index'
+import { Route as FinancerEscrowIndexRouteImport } from './routes/financer.escrow.index'
 import { Route as FinancerSettlementSettlementIdRouteImport } from './routes/financer.settlement.$settlementId'
 import { Route as FinancerPortfolioPositionIdRouteImport } from './routes/financer.portfolio.$positionId'
 import { Route as FinancerEscrowEscrowIdRouteImport } from './routes/financer.escrow.$escrowId'
@@ -86,19 +86,9 @@ const MerchantContractsRoute = MerchantContractsRouteImport.update({
   path: '/contracts',
   getParentRoute: () => MerchantRoute,
 } as any)
-const FinancerSettlementRoute = FinancerSettlementRouteImport.update({
-  id: '/settlement',
-  path: '/settlement',
-  getParentRoute: () => FinancerRoute,
-} as any)
 const FinancerRiskRoute = FinancerRiskRouteImport.update({
   id: '/risk',
   path: '/risk',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerPortfolioRoute = FinancerPortfolioRouteImport.update({
-  id: '/portfolio',
-  path: '/portfolio',
   getParentRoute: () => FinancerRoute,
 } as any)
 const FinancerMerchantsRoute = FinancerMerchantsRouteImport.update({
@@ -109,11 +99,6 @@ const FinancerMerchantsRoute = FinancerMerchantsRouteImport.update({
 const FinancerFinancingRoute = FinancerFinancingRouteImport.update({
   id: '/financing',
   path: '/financing',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerEscrowRoute = FinancerEscrowRouteImport.update({
-  id: '/escrow',
-  path: '/escrow',
   getParentRoute: () => FinancerRoute,
 } as any)
 const FinancerDecisionsRoute = FinancerDecisionsRouteImport.update({
@@ -146,22 +131,37 @@ const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
   path: '/$arId',
   getParentRoute: () => ArVerificationRoute,
 } as any)
+const FinancerSettlementIndexRoute = FinancerSettlementIndexRouteImport.update({
+  id: '/settlement/',
+  path: '/settlement/',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerPortfolioIndexRoute = FinancerPortfolioIndexRouteImport.update({
+  id: '/portfolio/',
+  path: '/portfolio/',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerEscrowIndexRoute = FinancerEscrowIndexRouteImport.update({
+  id: '/escrow/',
+  path: '/escrow/',
+  getParentRoute: () => FinancerRoute,
+} as any)
 const FinancerSettlementSettlementIdRoute =
   FinancerSettlementSettlementIdRouteImport.update({
-    id: '/$settlementId',
-    path: '/$settlementId',
-    getParentRoute: () => FinancerSettlementRoute,
+    id: '/settlement/$settlementId',
+    path: '/settlement/$settlementId',
+    getParentRoute: () => FinancerRoute,
   } as any)
 const FinancerPortfolioPositionIdRoute =
   FinancerPortfolioPositionIdRouteImport.update({
-    id: '/$positionId',
-    path: '/$positionId',
-    getParentRoute: () => FinancerPortfolioRoute,
+    id: '/portfolio/$positionId',
+    path: '/portfolio/$positionId',
+    getParentRoute: () => FinancerRoute,
   } as any)
 const FinancerEscrowEscrowIdRoute = FinancerEscrowEscrowIdRouteImport.update({
-  id: '/$escrowId',
-  path: '/$escrowId',
-  getParentRoute: () => FinancerEscrowRoute,
+  id: '/escrow/$escrowId',
+  path: '/escrow/$escrowId',
+  getParentRoute: () => FinancerRoute,
 } as any)
 const FinancerArVerificationArIdRoute =
   FinancerArVerificationArIdRouteImport.update({
@@ -182,12 +182,9 @@ export interface FileRoutesByFullPath {
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
   '/financer/decisions': typeof FinancerDecisionsRoute
-  '/financer/escrow': typeof FinancerEscrowRouteWithChildren
   '/financer/financing': typeof FinancerFinancingRoute
   '/financer/merchants': typeof FinancerMerchantsRoute
-  '/financer/portfolio': typeof FinancerPortfolioRouteWithChildren
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -197,6 +194,9 @@ export interface FileRoutesByFullPath {
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/portfolio/$positionId': typeof FinancerPortfolioPositionIdRoute
   '/financer/settlement/$settlementId': typeof FinancerSettlementSettlementIdRoute
+  '/financer/escrow/': typeof FinancerEscrowIndexRoute
+  '/financer/portfolio/': typeof FinancerPortfolioIndexRoute
+  '/financer/settlement/': typeof FinancerSettlementIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -210,12 +210,9 @@ export interface FileRoutesByTo {
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
   '/financer/decisions': typeof FinancerDecisionsRoute
-  '/financer/escrow': typeof FinancerEscrowRouteWithChildren
   '/financer/financing': typeof FinancerFinancingRoute
   '/financer/merchants': typeof FinancerMerchantsRoute
-  '/financer/portfolio': typeof FinancerPortfolioRouteWithChildren
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -225,6 +222,9 @@ export interface FileRoutesByTo {
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/portfolio/$positionId': typeof FinancerPortfolioPositionIdRoute
   '/financer/settlement/$settlementId': typeof FinancerSettlementSettlementIdRoute
+  '/financer/escrow': typeof FinancerEscrowIndexRoute
+  '/financer/portfolio': typeof FinancerPortfolioIndexRoute
+  '/financer/settlement': typeof FinancerSettlementIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -239,12 +239,9 @@ export interface FileRoutesById {
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
   '/financer/decisions': typeof FinancerDecisionsRoute
-  '/financer/escrow': typeof FinancerEscrowRouteWithChildren
   '/financer/financing': typeof FinancerFinancingRoute
   '/financer/merchants': typeof FinancerMerchantsRoute
-  '/financer/portfolio': typeof FinancerPortfolioRouteWithChildren
   '/financer/risk': typeof FinancerRiskRoute
-  '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -254,6 +251,9 @@ export interface FileRoutesById {
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/portfolio/$positionId': typeof FinancerPortfolioPositionIdRoute
   '/financer/settlement/$settlementId': typeof FinancerSettlementSettlementIdRoute
+  '/financer/escrow/': typeof FinancerEscrowIndexRoute
+  '/financer/portfolio/': typeof FinancerPortfolioIndexRoute
+  '/financer/settlement/': typeof FinancerSettlementIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -269,12 +269,9 @@ export interface FileRouteTypes {
     | '/financer/compliance'
     | '/financer/dashboard'
     | '/financer/decisions'
-    | '/financer/escrow'
     | '/financer/financing'
     | '/financer/merchants'
-    | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
@@ -284,6 +281,9 @@ export interface FileRouteTypes {
     | '/financer/escrow/$escrowId'
     | '/financer/portfolio/$positionId'
     | '/financer/settlement/$settlementId'
+    | '/financer/escrow/'
+    | '/financer/portfolio/'
+    | '/financer/settlement/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -297,12 +297,9 @@ export interface FileRouteTypes {
     | '/financer/compliance'
     | '/financer/dashboard'
     | '/financer/decisions'
-    | '/financer/escrow'
     | '/financer/financing'
     | '/financer/merchants'
-    | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
@@ -312,6 +309,9 @@ export interface FileRouteTypes {
     | '/financer/escrow/$escrowId'
     | '/financer/portfolio/$positionId'
     | '/financer/settlement/$settlementId'
+    | '/financer/escrow'
+    | '/financer/portfolio'
+    | '/financer/settlement'
   id:
     | '__root__'
     | '/'
@@ -325,12 +325,9 @@ export interface FileRouteTypes {
     | '/financer/compliance'
     | '/financer/dashboard'
     | '/financer/decisions'
-    | '/financer/escrow'
     | '/financer/financing'
     | '/financer/merchants'
-    | '/financer/portfolio'
     | '/financer/risk'
-    | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/receivables'
@@ -340,6 +337,9 @@ export interface FileRouteTypes {
     | '/financer/escrow/$escrowId'
     | '/financer/portfolio/$positionId'
     | '/financer/settlement/$settlementId'
+    | '/financer/escrow/'
+    | '/financer/portfolio/'
+    | '/financer/settlement/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -422,25 +422,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantContractsRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/financer/settlement': {
-      id: '/financer/settlement'
-      path: '/settlement'
-      fullPath: '/financer/settlement'
-      preLoaderRoute: typeof FinancerSettlementRouteImport
-      parentRoute: typeof FinancerRoute
-    }
     '/financer/risk': {
       id: '/financer/risk'
       path: '/risk'
       fullPath: '/financer/risk'
       preLoaderRoute: typeof FinancerRiskRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/portfolio': {
-      id: '/financer/portfolio'
-      path: '/portfolio'
-      fullPath: '/financer/portfolio'
-      preLoaderRoute: typeof FinancerPortfolioRouteImport
       parentRoute: typeof FinancerRoute
     }
     '/financer/merchants': {
@@ -455,13 +441,6 @@ declare module '@tanstack/react-router' {
       path: '/financing'
       fullPath: '/financer/financing'
       preLoaderRoute: typeof FinancerFinancingRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/escrow': {
-      id: '/financer/escrow'
-      path: '/escrow'
-      fullPath: '/financer/escrow'
-      preLoaderRoute: typeof FinancerEscrowRouteImport
       parentRoute: typeof FinancerRoute
     }
     '/financer/decisions': {
@@ -506,26 +485,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArVerificationArIdRouteImport
       parentRoute: typeof ArVerificationRoute
     }
+    '/financer/settlement/': {
+      id: '/financer/settlement/'
+      path: '/settlement'
+      fullPath: '/financer/settlement/'
+      preLoaderRoute: typeof FinancerSettlementIndexRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/portfolio/': {
+      id: '/financer/portfolio/'
+      path: '/portfolio'
+      fullPath: '/financer/portfolio/'
+      preLoaderRoute: typeof FinancerPortfolioIndexRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/escrow/': {
+      id: '/financer/escrow/'
+      path: '/escrow'
+      fullPath: '/financer/escrow/'
+      preLoaderRoute: typeof FinancerEscrowIndexRouteImport
+      parentRoute: typeof FinancerRoute
+    }
     '/financer/settlement/$settlementId': {
       id: '/financer/settlement/$settlementId'
-      path: '/$settlementId'
+      path: '/settlement/$settlementId'
       fullPath: '/financer/settlement/$settlementId'
       preLoaderRoute: typeof FinancerSettlementSettlementIdRouteImport
-      parentRoute: typeof FinancerSettlementRoute
+      parentRoute: typeof FinancerRoute
     }
     '/financer/portfolio/$positionId': {
       id: '/financer/portfolio/$positionId'
-      path: '/$positionId'
+      path: '/portfolio/$positionId'
       fullPath: '/financer/portfolio/$positionId'
       preLoaderRoute: typeof FinancerPortfolioPositionIdRouteImport
-      parentRoute: typeof FinancerPortfolioRoute
+      parentRoute: typeof FinancerRoute
     }
     '/financer/escrow/$escrowId': {
       id: '/financer/escrow/$escrowId'
-      path: '/$escrowId'
+      path: '/escrow/$escrowId'
       fullPath: '/financer/escrow/$escrowId'
       preLoaderRoute: typeof FinancerEscrowEscrowIdRouteImport
-      parentRoute: typeof FinancerEscrowRoute
+      parentRoute: typeof FinancerRoute
     }
     '/financer/ar-verification/$arId': {
       id: '/financer/ar-verification/$arId'
@@ -563,52 +563,21 @@ const FinancerArVerificationRouteWithChildren =
     FinancerArVerificationRouteChildren,
   )
 
-interface FinancerEscrowRouteChildren {
-  FinancerEscrowEscrowIdRoute: typeof FinancerEscrowEscrowIdRoute
-}
-
-const FinancerEscrowRouteChildren: FinancerEscrowRouteChildren = {
-  FinancerEscrowEscrowIdRoute: FinancerEscrowEscrowIdRoute,
-}
-
-const FinancerEscrowRouteWithChildren = FinancerEscrowRoute._addFileChildren(
-  FinancerEscrowRouteChildren,
-)
-
-interface FinancerPortfolioRouteChildren {
-  FinancerPortfolioPositionIdRoute: typeof FinancerPortfolioPositionIdRoute
-}
-
-const FinancerPortfolioRouteChildren: FinancerPortfolioRouteChildren = {
-  FinancerPortfolioPositionIdRoute: FinancerPortfolioPositionIdRoute,
-}
-
-const FinancerPortfolioRouteWithChildren =
-  FinancerPortfolioRoute._addFileChildren(FinancerPortfolioRouteChildren)
-
-interface FinancerSettlementRouteChildren {
-  FinancerSettlementSettlementIdRoute: typeof FinancerSettlementSettlementIdRoute
-}
-
-const FinancerSettlementRouteChildren: FinancerSettlementRouteChildren = {
-  FinancerSettlementSettlementIdRoute: FinancerSettlementSettlementIdRoute,
-}
-
-const FinancerSettlementRouteWithChildren =
-  FinancerSettlementRoute._addFileChildren(FinancerSettlementRouteChildren)
-
 interface FinancerRouteChildren {
   FinancerArVerificationRoute: typeof FinancerArVerificationRouteWithChildren
   FinancerBuyersRoute: typeof FinancerBuyersRoute
   FinancerComplianceRoute: typeof FinancerComplianceRoute
   FinancerDashboardRoute: typeof FinancerDashboardRoute
   FinancerDecisionsRoute: typeof FinancerDecisionsRoute
-  FinancerEscrowRoute: typeof FinancerEscrowRouteWithChildren
   FinancerFinancingRoute: typeof FinancerFinancingRoute
   FinancerMerchantsRoute: typeof FinancerMerchantsRoute
-  FinancerPortfolioRoute: typeof FinancerPortfolioRouteWithChildren
   FinancerRiskRoute: typeof FinancerRiskRoute
-  FinancerSettlementRoute: typeof FinancerSettlementRouteWithChildren
+  FinancerEscrowEscrowIdRoute: typeof FinancerEscrowEscrowIdRoute
+  FinancerPortfolioPositionIdRoute: typeof FinancerPortfolioPositionIdRoute
+  FinancerSettlementSettlementIdRoute: typeof FinancerSettlementSettlementIdRoute
+  FinancerEscrowIndexRoute: typeof FinancerEscrowIndexRoute
+  FinancerPortfolioIndexRoute: typeof FinancerPortfolioIndexRoute
+  FinancerSettlementIndexRoute: typeof FinancerSettlementIndexRoute
 }
 
 const FinancerRouteChildren: FinancerRouteChildren = {
@@ -617,12 +586,15 @@ const FinancerRouteChildren: FinancerRouteChildren = {
   FinancerComplianceRoute: FinancerComplianceRoute,
   FinancerDashboardRoute: FinancerDashboardRoute,
   FinancerDecisionsRoute: FinancerDecisionsRoute,
-  FinancerEscrowRoute: FinancerEscrowRouteWithChildren,
   FinancerFinancingRoute: FinancerFinancingRoute,
   FinancerMerchantsRoute: FinancerMerchantsRoute,
-  FinancerPortfolioRoute: FinancerPortfolioRouteWithChildren,
   FinancerRiskRoute: FinancerRiskRoute,
-  FinancerSettlementRoute: FinancerSettlementRouteWithChildren,
+  FinancerEscrowEscrowIdRoute: FinancerEscrowEscrowIdRoute,
+  FinancerPortfolioPositionIdRoute: FinancerPortfolioPositionIdRoute,
+  FinancerSettlementSettlementIdRoute: FinancerSettlementSettlementIdRoute,
+  FinancerEscrowIndexRoute: FinancerEscrowIndexRoute,
+  FinancerPortfolioIndexRoute: FinancerPortfolioIndexRoute,
+  FinancerSettlementIndexRoute: FinancerSettlementIndexRoute,
 }
 
 const FinancerRouteWithChildren = FinancerRoute._addFileChildren(
@@ -659,3 +631,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

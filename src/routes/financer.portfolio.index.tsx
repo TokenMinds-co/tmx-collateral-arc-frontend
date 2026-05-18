@@ -7,7 +7,7 @@ import { useDetailSheet } from "@/components/detail-sheet";
 import { TrendingDown, Layers, Activity } from "lucide-react";
 import { positions } from "./financer.portfolio.$positionId";
 
-export const Route = createFileRoute("/financer/portfolio")({
+export const Route = createFileRoute("/financer/portfolio/")({
   component: Portfolio,
 });
 

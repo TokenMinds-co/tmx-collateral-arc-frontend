@@ -6,7 +6,7 @@ import { escrows } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
 import { ArrowRight } from "lucide-react";
 
-export const Route = createFileRoute("/financer/escrow")({
+export const Route = createFileRoute("/financer/escrow/")({
   component: Escrow,
 });
 

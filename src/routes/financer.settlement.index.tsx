@@ -6,7 +6,7 @@ import { settlements } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
 import { Globe, ShieldCheck, Building2, Scale, Users } from "lucide-react";
 
-export const Route = createFileRoute("/financer/settlement")({
+export const Route = createFileRoute("/financer/settlement/")({
   component: SettlementPage,
 });
 
