@@ -115,11 +115,15 @@ function FinancerDashboard() {
                 { key: "invoice", header: "Invoice" },
                 { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
                 { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-                { key: "act", header: "", render: r => (
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/ar-verification" }); }}>
-                    Open AR <ArrowRight className="size-3 ml-1" />
-                  </Button>
-                )},
+                { key: "act", header: "", render: r => {
+                  const pending = ["AR-9922","AR-9923","AR-9925"];
+                  const arId = pending[Math.abs(r.invoice.charCodeAt(r.invoice.length-1)) % pending.length];
+                  return (
+                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/ar-verification/$arId", params: { arId } }); }}>
+                      Open AR <ArrowRight className="size-3 ml-1" />
+                    </Button>
+                  );
+                }},
               ]}
             />
           </SectionCard>

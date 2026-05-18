@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, StatusBadge, KpiCard, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { arVerifications } from "@/lib/mock-data";
@@ -20,6 +20,7 @@ const sections: { icon: ReactNode; title: string; items: string[]; body: string;
 
 function ARVerification() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
 
   const totals = {
     verified: arVerifications.filter(a => a.status === "Verified").length,
@@ -67,7 +68,7 @@ function ARVerification() {
         <DataTable
           data={arVerifications}
           searchKeys={["id", "merchant"]}
-          onRowClick={(r) => open({ kind: "ar", data: r })}
+          onRowClick={(r) => navigate({ to: "/financer/ar-verification/$arId", params: { arId: r.id } })}
           rowClassName={(r) => r.status === "Flagged" ? "bg-destructive/5" : r.status === "Pending" ? "bg-warning/5" : ""}
           filters={[{
             key: "status", label: "Status",
