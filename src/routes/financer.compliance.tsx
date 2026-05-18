@@ -1,123 +1,254 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
-import { useDetailSheet } from "@/components/detail-sheet";
-import { ShieldCheck, UserCheck, Globe2, Eye, Scale, AlertTriangle, FileCheck, Building2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import { PageHeader, SectionCard } from "@/components/portal-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { ShieldCheck, ListChecks, Users, Ban, Plus, X, FileCheck, Globe2, Eye } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/financer/compliance")({
   component: Compliance,
 });
 
-const sections: { icon: ReactNode; title: string; desc: string; body: string; status: string; coverage: number }[] = [
-  { icon: <UserCheck className="size-5" />, title: "Merchant KYC/KYB", desc: "Identity, beneficial ownership, registration.", body: "Captures incorporation documents, ultimate beneficial owners (>25%), and verifies registry filings against trusted data providers.", status: "Active", coverage: 100 },
-  { icon: <Building2 className="size-5" />, title: "Buyer Verification", desc: "Counterparty due diligence and credit screening.", body: "Validates buyer entity, credit standing, and aggregates trade-payment history from prior receivables.", status: "Active", coverage: 96 },
-  { icon: <Globe2 className="size-5" />, title: "Sanctions Screening", desc: "OFAC, UN, EU, and HMT watchlist checks.", body: "Continuous screening against international sanctions, PEP, and adverse media databases.", status: "Active", coverage: 100 },
-  { icon: <Eye className="size-5" />, title: "AML Monitoring", desc: "Continuous transaction monitoring and SAR triggers.", body: "Detects unusual patterns in disbursements and repayments. Auto-files suspicious activity reports per jurisdiction rules.", status: "Active", coverage: 92 },
-  { icon: <Scale className="size-5" />, title: "Jurisdiction Rules", desc: "Country eligibility and lending restrictions.", body: "Enforces country eligibility, maximum exposure, and licensing rules for each financing pair.", status: "Active", coverage: 100 },
-  { icon: <FileCheck className="size-5" />, title: "Audit Trail", desc: "Immutable record of every approval and override.", body: "Every credit decision, override, and document is hashed and stored with timestamp for regulator review.", status: "Active", coverage: 100 },
+type PolicyType = "Transfer Limit" | "Address Whitelist" | "Address Blacklist" | "Multi-Approval";
+type Policy = {
+  id: string; name: string; type: PolicyType; summary: string; wallets: string[];
+  status: "Active" | "Suspended"; threshold?: string; approvers?: string; blocks?: number;
+};
+
+const initialPolicies: Policy[] = [
+  { id: "POL-001", name: "High-Value Transfer Approval", type: "Multi-Approval", summary: "2-of-3 approval for tx > $50,000", wallets: ["Bank Alpha Treasury", "Gulf Finance", "Noor Digital Bank"], status: "Active", approvers: "2 of 3", threshold: "$50,000" },
+  { id: "POL-002", name: "Daily Outbound Cap", type: "Transfer Limit", summary: "Transfer Limit · Max $2,000,000 daily", wallets: ["Bank Alpha Treasury", "Gulf Finance", "Noor Digital Bank", "Cedar Capital", "Levant Trust", "Atlas MENA Bank"], status: "Active", threshold: "$2,000,000 / day" },
+  { id: "POL-003", name: "Sanctions Blacklist", type: "Address Blacklist", summary: "Address Blacklist · Block 3 address(es)", wallets: ["Bank Alpha Treasury", "Gulf Finance", "Noor Digital Bank", "Cedar Capital", "Levant Trust", "Atlas MENA Bank"], status: "Active", blocks: 3 },
+  { id: "POL-004", name: "Whitelisted Counterparties — Cedar", type: "Address Whitelist", summary: "Address Whitelist · Allow only 2 address(es)", wallets: ["Cedar Capital"], status: "Suspended" },
 ];
 
-const cases = [
-  { id: "CMP-441", entity: "Pinnacle Industries", type: "Sanctions hit (false positive)", severity: "Medium", opened: "2 days ago" },
-  { id: "CMP-440", entity: "Marlin Exports", type: "Beneficial owner update required", severity: "Low", opened: "5 days ago" },
-  { id: "CMP-438", entity: "Nimbus Goods", type: "KYB document expired", severity: "High", opened: "1 day ago" },
-];
+const walletPool = ["Bank Alpha Treasury", "Gulf Finance", "Noor Digital Bank", "Cedar Capital", "Levant Trust", "Atlas MENA Bank"];
 
-const kpis = [
-  { label: "Flagged Merchants", value: "2", body: "Merchants with one or more open compliance issues blocking new financings." },
-  { label: "Blocked Buyers", value: "1", body: "Buyers blocked due to sanctions or adverse media." },
-  { label: "Pending Reviews", value: "5", body: "Open compliance reviews awaiting analyst sign-off." },
-  { label: "Avg Review Time", value: "2.4d", body: "Average time to close a compliance case." },
-];
+const typeMeta: Record<PolicyType, { icon: React.ReactNode; tone: string }> = {
+  "Transfer Limit": { icon: <ListChecks className="size-4" />, tone: "bg-primary/10 text-primary" },
+  "Address Whitelist": { icon: <ShieldCheck className="size-4" />, tone: "bg-success/10 text-success" },
+  "Address Blacklist": { icon: <Ban className="size-4" />, tone: "bg-destructive/10 text-destructive" },
+  "Multi-Approval": { icon: <Users className="size-4" />, tone: "bg-warning/15 text-warning-foreground" },
+};
 
 function Compliance() {
-  const { open } = useDetailSheet();
+  const [policies, setPolicies] = useState<Policy[]>(initialPolicies);
+  const [selectedId, setSelectedId] = useState(policies[0].id);
+  const [open, setOpen] = useState(false);
+  const [newType, setNewType] = useState<PolicyType>("Transfer Limit");
+  const selected = policies.find(p => p.id === selectedId) ?? policies[0];
+
+  const kpis = [
+    { label: "Total Policies", value: policies.length, icon: <ShieldCheck className="size-4" />, tone: "bg-muted text-foreground" },
+    { label: "Active", value: policies.filter(p => p.status === "Active").length, icon: <FileCheck className="size-4" />, tone: "bg-success/10 text-success" },
+    { label: "Multi-Approval", value: policies.filter(p => p.type === "Multi-Approval").length, icon: <Users className="size-4" />, tone: "bg-primary/10 text-primary" },
+    { label: "Blacklists Enforced", value: policies.filter(p => p.type === "Address Blacklist").length, icon: <Ban className="size-4" />, tone: "bg-destructive/10 text-destructive" },
+  ];
+
+  const toggleStatus = () => {
+    setPolicies(prev => prev.map(p => p.id === selected.id ? { ...p, status: p.status === "Active" ? "Suspended" : "Active" } : p));
+  };
+  const removeWallet = (w: string) => {
+    setPolicies(prev => prev.map(p => p.id === selected.id ? { ...p, wallets: p.wallets.filter(x => x !== w) } : p));
+  };
+  const addWallet = (w: string) => {
+    setPolicies(prev => prev.map(p => p.id === selected.id ? { ...p, wallets: [...p.wallets, w] } : p));
+  };
+
+  const createPolicy = () => {
+    const id = `POL-${String(policies.length + 1).padStart(3, "0")}`;
+    setPolicies(prev => [...prev, { id, name: "New Policy", type: newType, summary: `${newType} · pending configuration`, wallets: [], status: "Active" }]);
+    setOpen(false);
+    setSelectedId(id);
+  };
+
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <PageHeader eyebrow="Risk & Compliance" title="Compliance Center" subtitle="Identity verification, screening, monitoring, and jurisdictional controls — all in one operations view." />
-
-      <div className="rounded-3xl bg-mesh text-white p-6 lg:p-8 mb-8 shadow-elevated relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:24px_24px]" />
-        <div className="relative grid sm:grid-cols-3 gap-6 items-center">
-          <div className="sm:col-span-2">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-white/70 mb-2">
-              <ShieldCheck className="size-4" /> Compliance Health
-            </div>
-            <div className="text-4xl font-bold tracking-tight">98.2% Coverage</div>
-            <p className="text-white/70 text-sm mt-2 max-w-md">All controls operational. 5 open reviews pending across the portfolio. No critical findings in the last 30 days.</p>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat tone="success" v="0" l="Critical" />
-            <Stat tone="warning" v="3" l="Open" />
-            <Stat tone="white" v="142" l="Resolved" />
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Compliance"
+        title="Policy & Risk Controls"
+        subtitle="Define transfer limits, address allow/deny lists, and multi-approval workflows. Assign policies to wallets to enforce them across stablecoin transactions."
+        actions={
+          <Button className="bg-brand-gradient text-white shadow-glow" onClick={() => setOpen(true)}>
+            <Plus className="size-4 mr-1" /> New Policy
+          </Button>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: { title: k.label, subtitle: k.value, body: k.body } })} className="text-left">
-            <KpiCard label={k.label} value={k.value} />
-          </button>
+          <div key={k.label} className="rounded-2xl border bg-card p-5 shadow-soft">
+            <div className={cn("size-10 rounded-xl grid place-items-center", k.tone)}>{k.icon}</div>
+            <div className="mt-4 text-3xl font-bold tracking-tight text-foreground">{k.value}</div>
+            <div className="text-xs text-muted-foreground mt-1">{k.label}</div>
+          </div>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3 mb-8">
-        {sections.map((s) => (
-          <button key={s.title}
-            onClick={() => open({ kind: "info", data: { title: s.title, subtitle: s.desc, body: s.body } })}
-            className="group text-left rounded-2xl border bg-card shadow-soft p-5 hover:shadow-elevated hover:-translate-y-0.5 transition-all relative overflow-hidden">
-            <div className="flex items-start justify-between">
-              <div className="size-11 rounded-xl bg-brand-gradient text-white grid place-items-center shadow-soft">{s.icon}</div>
-              <StatusBadge status={s.status} />
+      <div className="grid gap-6 lg:grid-cols-2 mb-8">
+        <SectionCard title="Policy List" description="LIBRARY" action={<span className="text-xs text-muted-foreground">{policies.length} policies</span>}>
+          <div className="divide-y divide-border -mx-2">
+            {policies.map(p => (
+              <button key={p.id} onClick={() => setSelectedId(p.id)}
+                className={cn("w-full flex items-start gap-3 px-3 py-3 text-left transition rounded-lg hover:bg-accent/40",
+                  selectedId === p.id && "bg-primary/5 ring-1 ring-primary/20")}>
+                <div className={cn("size-9 rounded-lg grid place-items-center shrink-0", typeMeta[p.type].tone)}>{typeMeta[p.type].icon}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <div className="font-semibold text-foreground truncate">{p.name}</div>
+                    <span className="text-[10px] font-mono text-muted-foreground">{p.id}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5 truncate">{p.summary}</div>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-[10px] text-muted-foreground">{p.wallets.length} wallets</span>
+                  <span className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full",
+                    p.status === "Active" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}>
+                    <span className={cn("size-1.5 rounded-full", p.status === "Active" ? "bg-success" : "bg-destructive")} />
+                    {p.status}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </SectionCard>
+
+        <SectionCard title={selected.name}
+          description={selected.type.toUpperCase()}
+          action={<span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
+            selected.status === "Active" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}>
+            <span className={cn("size-1.5 rounded-full", selected.status === "Active" ? "bg-success" : "bg-destructive")} />
+            {selected.status}
+          </span>}>
+          <div className="space-y-5">
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Rule Summary</Label>
+              <div className="mt-1.5 rounded-lg bg-muted/50 px-3 py-2.5 text-sm text-foreground">{selected.summary}</div>
             </div>
-            <h3 className="font-semibold text-foreground mt-4">{s.title}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{s.desc}</p>
-            <div className="mt-4">
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-muted-foreground uppercase tracking-wider">Coverage</span>
-                <span className="font-semibold text-foreground">{s.coverage}%</span>
+
+            {(selected.threshold || selected.approvers) && (
+              <div className="grid grid-cols-2 gap-3">
+                {selected.approvers && (
+                  <div className="rounded-lg bg-muted/40 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Required approvers</div>
+                    <div className="font-semibold text-foreground mt-0.5">{selected.approvers}</div>
+                  </div>
+                )}
+                {selected.threshold && (
+                  <div className="rounded-lg bg-muted/40 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Trigger threshold</div>
+                    <div className="font-semibold text-foreground mt-0.5">{selected.threshold}</div>
+                  </div>
+                )}
               </div>
-              <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                <div className="h-full bg-brand-gradient" style={{ width: `${s.coverage}%` }} />
+            )}
+
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Assigned Wallets</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {selected.wallets.length === 0 && <span className="text-xs text-muted-foreground italic">No wallets assigned</span>}
+                {selected.wallets.map(w => (
+                  <span key={w} className="inline-flex items-center gap-1.5 text-xs rounded-full bg-primary/10 text-primary px-2.5 py-1">
+                    {w}
+                    <button onClick={() => removeWallet(w)} className="hover:text-destructive transition"><X className="size-3" /></button>
+                  </span>
+                ))}
               </div>
             </div>
-          </button>
-        ))}
+
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Assign Wallet</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {walletPool.filter(w => !selected.wallets.includes(w)).map(w => (
+                  <button key={w} onClick={() => addWallet(w)} className="inline-flex items-center gap-1 text-xs rounded-full border border-dashed border-border hover:border-primary hover:bg-primary/5 px-2.5 py-1 text-foreground/70 hover:text-primary transition">
+                    <Plus className="size-3" /> {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t">
+              <Button size="sm" variant="outline" onClick={toggleStatus}>
+                {selected.status === "Active" ? "Deactivate" : "Activate"}
+              </Button>
+              <Button size="sm" variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10"
+                onClick={() => { setPolicies(prev => prev.filter(p => p.id !== selected.id)); setSelectedId(policies[0]?.id); }}>
+                Delete
+              </Button>
+            </div>
+          </div>
+        </SectionCard>
       </div>
 
-      <SectionCard title="Open Compliance Cases" description="Active reviews requiring analyst attention">
-        <div className="divide-y divide-border">
-          {cases.map(c => (
-            <button key={c.id} onClick={() => open({ kind: "alert", data: { alert: c.type, merchant: c.entity, severity: c.severity } })}
-              className="w-full flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0 text-left hover:bg-accent/30 -mx-2 px-2 rounded-md transition">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="size-9 rounded-lg bg-warning/15 text-warning-foreground grid place-items-center shrink-0">
-                  <AlertTriangle className="size-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-medium text-foreground truncate">{c.type}</div>
-                  <div className="text-xs text-muted-foreground">{c.entity} · opened {c.opened}</div>
-                </div>
+      <SectionCard title="Continuous Monitoring" description="Active compliance controls across the financing lifecycle.">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            { icon: <Eye className="size-4" />, t: "AML / Transaction Monitoring", d: "Real-time pattern detection. Auto SAR triggers per jurisdiction.", v: "92%" },
+            { icon: <Globe2 className="size-4" />, t: "Sanctions Screening", d: "OFAC, UN, EU, HMT continuous screening on every counterparty.", v: "100%" },
+            { icon: <FileCheck className="size-4" />, t: "Audit Trail", d: "Immutable record of every approval, override and document.", v: "100%" },
+          ].map(c => (
+            <div key={c.t} className="rounded-xl border bg-card-muted/40 p-4">
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+                <span className="size-7 rounded-md bg-brand-gradient text-white grid place-items-center">{c.icon}</span>
+                {c.t}
               </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="text-xs font-mono text-muted-foreground">{c.id}</span>
-                <StatusBadge status={c.severity} />
+              <p className="text-xs text-foreground/70 mt-3 leading-relaxed">{c.d}</p>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Coverage</span>
+                <span className="text-sm font-semibold text-foreground">{c.v}</span>
               </div>
-            </button>
+              <div className="mt-1.5 h-1 rounded-full bg-muted overflow-hidden">
+                <div className="h-full bg-brand-gradient" style={{ width: c.v }} />
+              </div>
+            </div>
           ))}
         </div>
       </SectionCard>
-    </div>
-  );
-}
 
-function Stat({ v, l, tone }: { v: string; l: string; tone: "success" | "warning" | "white" }) {
-  const cls = tone === "success" ? "bg-success/20 text-success" : tone === "warning" ? "bg-warning/20 text-warning-foreground" : "bg-white/10 text-white";
-  return (
-    <div className={`rounded-xl ${cls} p-3 text-center backdrop-blur`}>
-      <div className="text-2xl font-bold">{v}</div>
-      <div className="text-[10px] uppercase tracking-wider opacity-80">{l}</div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>New Compliance Policy</DialogTitle>
+            <DialogDescription>BUILDER · configure a policy and assign it to wallets.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase tracking-wider">Policy Name</Label>
+              <Input placeholder="e.g. High-Value Wires Approval" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[10px] uppercase tracking-wider">Policy Type</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(typeMeta) as PolicyType[]).map(t => (
+                  <button key={t} onClick={() => setNewType(t)}
+                    className={cn("flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm text-left transition",
+                      newType === t ? "border-primary bg-primary/5 text-foreground" : "hover:border-primary/40 text-foreground/80")}>
+                    <span className={cn("size-7 rounded-md grid place-items-center", typeMeta[t].tone)}>{typeMeta[t].icon}</span>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase tracking-wider">Max Amount (USD)</Label>
+                <Input defaultValue="100000" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase tracking-wider">Period</Label>
+                <Input defaultValue="Daily" />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button className="bg-brand-gradient text-white" onClick={createPolicy}>Create Policy</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
