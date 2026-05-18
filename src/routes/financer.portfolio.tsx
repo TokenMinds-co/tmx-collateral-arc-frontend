@@ -171,3 +171,33 @@ function Health({ label, pct, tone }: { label: string; pct: number; tone: string
     </div>
   );
 }
+
+type Position = {
+  id: string; merchant: string; buyer: string; collateral: number; funded: number; outstanding: number;
+  risk: number; escrow: "Locked" | "Released" | "Completed"; repayment: "On Track" | "Late" | "Overdue" | "Completed";
+  yield: string; tenor: string; maturity: string;
+};
+
+const positions: Position[] = [
+  { id: "POS-7701", merchant: "Atlas Trading", buyer: "Global Imports Ltd", collateral: 75000, funded: 67500, outstanding: 67500, risk: 92, escrow: "Released", repayment: "On Track", yield: "8.5%", tenor: "60d", maturity: "Jun 10, 2026" },
+  { id: "POS-7702", merchant: "Stratos Retail", buyer: "Vertex Wholesale", collateral: 89000, funded: 80100, outstanding: 56000, risk: 86, escrow: "Locked", repayment: "On Track", yield: "9.0%", tenor: "75d", maturity: "Jul 02, 2026" },
+  { id: "POS-7703", merchant: "Helios Logistics", buyer: "Apex Distribution", collateral: 128000, funded: 115200, outstanding: 115200, risk: 78, escrow: "Locked", repayment: "Late", yield: "9.2%", tenor: "60d", maturity: "Jun 18, 2026" },
+  { id: "POS-7704", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", collateral: 64000, funded: 54400, outstanding: 54400, risk: 58, escrow: "Locked", repayment: "Overdue", yield: "10.1%", tenor: "45d", maturity: "May 24, 2026" },
+  { id: "POS-7705", merchant: "Marlin Exports", buyer: "Nova Retail LLC", collateral: 210000, funded: 178500, outstanding: 0, risk: 94, escrow: "Completed", repayment: "Completed", yield: "8.2%", tenor: "90d", maturity: "Apr 30, 2026" },
+];
+
+function RiskTile({ icon, title, value, hint, desc, tone }: { icon: React.ReactNode; title: string; value: string; hint: string; desc: string; tone: "default" | "warning" | "destructive" }) {
+  const toneCls = tone === "warning" ? "border-warning/30 bg-warning/5" : tone === "destructive" ? "border-destructive/30 bg-destructive/5" : "bg-card";
+  return (
+    <div className={`rounded-2xl border ${toneCls} p-5 shadow-soft`}>
+      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+        <span className="size-7 rounded-lg bg-brand-gradient/10 text-primary grid place-items-center">{icon}</span>
+        {title}
+      </div>
+      <div className="mt-3 text-2xl font-bold tracking-tight text-foreground">{value}</div>
+      <div className="text-xs text-muted-foreground mt-0.5">{hint}</div>
+      <p className="text-xs text-foreground/70 mt-3 leading-relaxed">{desc}</p>
+    </div>
+  );
+}
+
