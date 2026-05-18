@@ -60,7 +60,7 @@ function Escrow() {
       <DataTable
         data={escrows}
         searchKeys={["id", "merchant", "invoice"]}
-        onRowClick={(r) => open({ kind: "escrow", data: r })}
+        onRowClick={(r) => navigate({ to: "/financer/escrow/$escrowId", params: { escrowId: r.id } })}
         filters={[{
           key: "status", label: "Status",
           options: ["Funded","Locked","Released","Defaulted"].map(v => ({ label: v, value: v })),
@@ -71,7 +71,7 @@ function Escrow() {
           { key: "invoice", header: "Invoice" },
           { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); open({ kind: "escrow", data: r }); }}>Open →</Button> },
+          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/escrow/$escrowId", params: { escrowId: r.id } }); }}>Open →</Button> },
         ]}
       />
     </div>
