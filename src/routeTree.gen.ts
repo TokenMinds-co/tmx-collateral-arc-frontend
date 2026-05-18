@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as MerchantRouteImport } from './routes/merchant'
 import { Route as FinancerRouteImport } from './routes/financer'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ArVerificationRouteImport } from './routes/ar-verification'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MerchantWalletRouteImport } from './routes/merchant.wallet'
 import { Route as MerchantRepaymentsRouteImport } from './routes/merchant.repayments'
@@ -43,6 +44,11 @@ const FinancerRoute = FinancerRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArVerificationRoute = ArVerificationRouteImport.update({
+  id: '/ar-verification',
+  path: '/ar-verification',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -126,13 +132,14 @@ const FinancerArVerificationRoute = FinancerArVerificationRouteImport.update({
   getParentRoute: () => FinancerRoute,
 } as any)
 const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
-  id: '/ar-verification/$arId',
-  path: '/ar-verification/$arId',
-  getParentRoute: () => rootRouteImport,
+  id: '/$arId',
+  path: '/$arId',
+  getParentRoute: () => ArVerificationRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ar-verification': typeof ArVerificationRouteWithChildren
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
@@ -155,6 +162,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ar-verification': typeof ArVerificationRouteWithChildren
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
@@ -178,6 +186,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ar-verification': typeof ArVerificationRouteWithChildren
   '/auth': typeof AuthRoute
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ar-verification'
     | '/auth'
     | '/financer'
     | '/merchant'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ar-verification'
     | '/auth'
     | '/financer'
     | '/merchant'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ar-verification'
     | '/auth'
     | '/financer'
     | '/merchant'
@@ -269,10 +281,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ArVerificationRoute: typeof ArVerificationRouteWithChildren
   AuthRoute: typeof AuthRoute
   FinancerRoute: typeof FinancerRouteWithChildren
   MerchantRoute: typeof MerchantRouteWithChildren
-  ArVerificationArIdRoute: typeof ArVerificationArIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -296,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ar-verification': {
+      id: '/ar-verification'
+      path: '/ar-verification'
+      fullPath: '/ar-verification'
+      preLoaderRoute: typeof ArVerificationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -412,13 +431,25 @@ declare module '@tanstack/react-router' {
     }
     '/ar-verification/$arId': {
       id: '/ar-verification/$arId'
-      path: '/ar-verification/$arId'
+      path: '/$arId'
       fullPath: '/ar-verification/$arId'
       preLoaderRoute: typeof ArVerificationArIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ArVerificationRoute
     }
   }
 }
+
+interface ArVerificationRouteChildren {
+  ArVerificationArIdRoute: typeof ArVerificationArIdRoute
+}
+
+const ArVerificationRouteChildren: ArVerificationRouteChildren = {
+  ArVerificationArIdRoute: ArVerificationArIdRoute,
+}
+
+const ArVerificationRouteWithChildren = ArVerificationRoute._addFileChildren(
+  ArVerificationRouteChildren,
+)
 
 interface FinancerRouteChildren {
   FinancerArVerificationRoute: typeof FinancerArVerificationRoute
@@ -472,11 +503,21 @@ const MerchantRouteWithChildren = MerchantRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ArVerificationRoute: ArVerificationRouteWithChildren,
   AuthRoute: AuthRoute,
   FinancerRoute: FinancerRouteWithChildren,
   MerchantRoute: MerchantRouteWithChildren,
-  ArVerificationArIdRoute: ArVerificationArIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
