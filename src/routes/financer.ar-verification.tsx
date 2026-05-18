@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, StatusBadge, KpiCard, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { arVerifications } from "@/lib/mock-data";
