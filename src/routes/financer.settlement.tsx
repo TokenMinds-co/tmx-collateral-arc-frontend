@@ -33,6 +33,7 @@ const compliance = [
 
 function SettlementPage() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader
