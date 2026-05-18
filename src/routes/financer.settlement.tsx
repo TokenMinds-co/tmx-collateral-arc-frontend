@@ -109,7 +109,7 @@ function SettlementPage() {
           { key: "network", header: "Network" },
           { key: "tx", header: "Tx Hash", render: r => <code className="text-xs text-muted-foreground">{r.tx}</code> },
           { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "act", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); open({ kind: "settlement", data: r }); }}>Track →</Button> },
+          { key: "act", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/settlement/$settlementId", params: { settlementId: r.id } }); }}>Track →</Button> },
         ]}
       />
     </div>
