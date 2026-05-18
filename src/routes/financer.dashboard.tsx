@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
-import { financerPipeline } from "@/lib/mock-data";
+import { arVerifications, financerPipeline } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
 import { ShieldCheck, LineChart, AlertCircle, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
 
@@ -22,10 +22,12 @@ const kpis = [
 ];
 
 const actions = [
-  { icon: <FileSearch className="size-4" />, label: "ARs awaiting verification", count: 8, to: "/financer/ar-verification" as const },
+  { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, arId: "AR-9922" },
   { icon: <ShieldCheck className="size-4" />, label: "Financing approvals pending", count: 3, to: "/financer/decisions" as const },
   { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2, to: "/financer/risk" as const },
 ];
+
+const pipelineArIds = ["AR-9922", "AR-9923", "AR-9925", "AR-9926", "AR-9928"];
 
 function FinancerDashboard() {
   const { open } = useDetailSheet();
@@ -81,7 +83,7 @@ function FinancerDashboard() {
             {actions.map(a => (
               <li key={a.label}>
                 <button
-                  onClick={() => navigate({ to: a.to })}
+                  onClick={() => a.arId ? navigate({ to: "/ar-verification/$arId", params: { arId: a.arId } }) : navigate({ to: a.to })}
                   className="w-full flex items-center justify-between rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition group"
                 >
                   <div className="flex items-center gap-3 text-foreground/90">
@@ -109,17 +111,16 @@ function FinancerDashboard() {
             <DataTable
               data={financerPipeline}
               searchKeys={["merchant", "invoice"]}
-              onRowClick={(r) => open({ kind: "pipeline", data: r })}
+              onRowClick={(r) => navigate({ to: "/ar-verification/$arId", params: { arId: pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922" } })}
               columns={[
                 { key: "merchant", header: "Merchant" },
                 { key: "invoice", header: "Invoice" },
                 { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
                 { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
                 { key: "act", header: "", render: r => {
-                  const pending = ["AR-9922","AR-9923","AR-9925"];
-                  const arId = pending[Math.abs(r.invoice.charCodeAt(r.invoice.length-1)) % pending.length];
+                  const arId = pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922";
                   return (
-                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/ar-verification/$arId", params: { arId } }); }}>
+                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/ar-verification/$arId", params: { arId } }); }}>
                       Open AR <ArrowRight className="size-3 ml-1" />
                     </Button>
                   );
