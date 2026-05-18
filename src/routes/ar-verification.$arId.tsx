@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { useState } from "react";
 
-export const Route = createFileRoute("/financer/ar-verification/$arId")({
+export const Route = createFileRoute("/ar-verification/$arId")({
   loader: ({ params }) => {
     const ar = arVerifications.find((a) => a.id === params.arId);
     if (!ar) throw notFound();
