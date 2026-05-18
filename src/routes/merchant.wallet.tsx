@@ -165,9 +165,9 @@ function WalletPage() {
 
       <SectionCard title="Settlement Rails" description="How disbursements arrive">
         <div className="grid sm:grid-cols-3 gap-4 text-sm">
-          <RailCard title="Stablecoin (USDC)" detail="Polygon · ~3 seconds · ~$0.01 gas" />
-          <RailCard title="Stablecoin (USDT)" detail="Ethereum · ~30 seconds · variable gas" />
-          <RailCard title="Wire / ACH (USD)" detail="Settlement partner · 1–2 business days" />
+          <RailCard title="USDC · Polygon" detail="~3 seconds · ~$0.01 gas · primary rail" />
+          <RailCard title="USDC · Base" detail="~2 seconds · ~$0.001 gas · low-cost L2" />
+          <RailCard title="USDT · Ethereum" detail="~30 seconds · variable gas · deep liquidity" />
         </div>
       </SectionCard>
 
