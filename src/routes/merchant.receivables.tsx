@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { merchantReceivables } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
-import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2 } from "lucide-react";
+import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2, Loader2, Mail, Smartphone, BadgeCheck, Lock, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/merchant/receivables")({
   component: MerchantReceivables,
@@ -19,8 +19,8 @@ function fmt(n: number) { return "$" + n.toLocaleString(); }
 const STEPS = [
   { id: 1, title: "Invoice Details", icon: FileUp },
   { id: 2, title: "Shipment Docs", icon: FileUp },
-  { id: 3, title: "KYC / KYB", icon: ShieldCheck },
-  { id: 4, title: "Pledge Agreement", icon: FileSignature },
+  { id: 3, title: "ID Verification", icon: ShieldCheck },
+  { id: 4, title: "e-Sign Agreement", icon: FileSignature },
 ];
 
 function MerchantReceivables() {
