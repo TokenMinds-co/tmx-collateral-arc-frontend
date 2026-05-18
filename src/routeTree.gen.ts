@@ -30,6 +30,7 @@ import { Route as FinancerComplianceRouteImport } from './routes/financer.compli
 import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
 import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
 import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
+import { Route as FinancerArVerificationArIdRouteImport } from './routes/financer.ar-verification.$arId'
 
 const MerchantRoute = MerchantRouteImport.update({
   id: '/merchant',
@@ -136,6 +137,12 @@ const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
   path: '/$arId',
   getParentRoute: () => ArVerificationRoute,
 } as any)
+const FinancerArVerificationArIdRoute =
+  FinancerArVerificationArIdRouteImport.update({
+    id: '/$arId',
+    path: '/$arId',
+    getParentRoute: () => FinancerArVerificationRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -144,7 +151,7 @@ export interface FileRoutesByFullPath {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
-  '/financer/ar-verification': typeof FinancerArVerificationRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -167,7 +175,7 @@ export interface FileRoutesByTo {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
-  '/financer/ar-verification': typeof FinancerArVerificationRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -182,6 +190,7 @@ export interface FileRoutesByTo {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -191,7 +200,7 @@ export interface FileRoutesById {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
-  '/financer/ar-verification': typeof FinancerArVerificationRoute
+  '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/buyers': typeof FinancerBuyersRoute
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -206,6 +215,7 @@ export interface FileRoutesById {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/repayments': typeof MerchantRepaymentsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
+    | '/financer/ar-verification/$arId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
+    | '/financer/ar-verification/$arId'
   id:
     | '__root__'
     | '/'
@@ -277,6 +289,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/repayments'
     | '/merchant/wallet'
+    | '/financer/ar-verification/$arId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -436,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArVerificationArIdRouteImport
       parentRoute: typeof ArVerificationRoute
     }
+    '/financer/ar-verification/$arId': {
+      id: '/financer/ar-verification/$arId'
+      path: '/$arId'
+      fullPath: '/financer/ar-verification/$arId'
+      preLoaderRoute: typeof FinancerArVerificationArIdRouteImport
+      parentRoute: typeof FinancerArVerificationRoute
+    }
   }
 }
 
@@ -451,8 +471,22 @@ const ArVerificationRouteWithChildren = ArVerificationRoute._addFileChildren(
   ArVerificationRouteChildren,
 )
 
+interface FinancerArVerificationRouteChildren {
+  FinancerArVerificationArIdRoute: typeof FinancerArVerificationArIdRoute
+}
+
+const FinancerArVerificationRouteChildren: FinancerArVerificationRouteChildren =
+  {
+    FinancerArVerificationArIdRoute: FinancerArVerificationArIdRoute,
+  }
+
+const FinancerArVerificationRouteWithChildren =
+  FinancerArVerificationRoute._addFileChildren(
+    FinancerArVerificationRouteChildren,
+  )
+
 interface FinancerRouteChildren {
-  FinancerArVerificationRoute: typeof FinancerArVerificationRoute
+  FinancerArVerificationRoute: typeof FinancerArVerificationRouteWithChildren
   FinancerBuyersRoute: typeof FinancerBuyersRoute
   FinancerComplianceRoute: typeof FinancerComplianceRoute
   FinancerDashboardRoute: typeof FinancerDashboardRoute
@@ -465,7 +499,7 @@ interface FinancerRouteChildren {
 }
 
 const FinancerRouteChildren: FinancerRouteChildren = {
-  FinancerArVerificationRoute: FinancerArVerificationRoute,
+  FinancerArVerificationRoute: FinancerArVerificationRouteWithChildren,
   FinancerBuyersRoute: FinancerBuyersRoute,
   FinancerComplianceRoute: FinancerComplianceRoute,
   FinancerDashboardRoute: FinancerDashboardRoute,
