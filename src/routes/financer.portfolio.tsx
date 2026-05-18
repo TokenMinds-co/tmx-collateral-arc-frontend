@@ -84,6 +84,7 @@ function Portfolio() {
           <DataTable
             data={positions}
             searchKeys={["id", "merchant", "buyer"]}
+            onRowClick={(r) => navigate({ to: "/financer/portfolio/$positionId", params: { positionId: r.id } })}
             filters={[
               { key: "repayment", label: "Repayment", options: ["On Track","Late","Overdue","Completed"].map(v => ({ label: v, value: v })) },
               { key: "escrow", label: "Escrow", options: ["Locked","Released","Completed"].map(v => ({ label: v, value: v })) },
