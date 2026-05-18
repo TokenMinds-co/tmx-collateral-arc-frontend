@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, KpiCard } from "@/components/portal-shell";
-import { financerMerchants, buyerProfiles } from "@/lib/mock-data";
+import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
+import { DataTable } from "@/components/data-table";
+import { Button } from "@/components/ui/button";
+import { financerMerchants, buyerProfiles, riskAlerts } from "@/lib/mock-data";
 import { useDetailSheet } from "@/components/detail-sheet";
+import { AlertTriangle, TrendingDown, Layers, Activity } from "lucide-react";
 
 export const Route = createFileRoute("/financer/portfolio")({
   component: Portfolio,
