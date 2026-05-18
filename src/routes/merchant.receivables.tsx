@@ -181,6 +181,19 @@ function DocuSignBanner({ product }: { product: string }) {
   );
 }
 
+function SumsubBanner({ product }: { product: string }) {
+  return (
+    <div className="rounded-xl border border-[#1E62F0]/30 bg-gradient-to-r from-[#EAF1FE] to-[#F6F9FF] p-3 flex items-center gap-3">
+      <div className="size-9 rounded-lg bg-[#1E62F0] grid place-items-center text-white font-black text-sm shrink-0">S</div>
+      <div className="min-w-0">
+        <div className="text-[13px] font-semibold text-foreground leading-tight">Powered by Sumsub {product}</div>
+        <div className="text-[11px] text-muted-foreground">FATF-aligned KYC/AML, 220+ jurisdictions, perpetual monitoring.</div>
+      </div>
+      <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
+    </div>
+  );
+}
+
 function Step3() {
   const [stage, setStage] = useState<"intro" | "sending" | "verifying" | "done">("intro");
 
@@ -192,7 +205,7 @@ function Step3() {
 
   return (
     <div className="space-y-4">
-      <DocuSignBanner product="ID Verification" />
+      <SumsubBanner product="KYC / AML" />
 
       {stage === "intro" && (
         <>
@@ -206,41 +219,45 @@ function Step3() {
           </div>
           <div className="rounded-lg bg-card-muted/50 p-3 text-xs text-muted-foreground space-y-1">
             <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Automated KYB pulled from ACRA / Companies House registry</div>
-            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Government ID + biometric liveness via DocuSign IDV</div>
-            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO &amp; sanctions screening (Chainalysis + ComplyAdvantage)</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Government ID + biometric liveness via Sumsub WebSDK</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO, PEP, adverse media &amp; sanctions screening (Sumsub AML)</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Ongoing transaction monitoring &amp; travel-rule (Sumsub Crypto)</div>
           </div>
-          <Button onClick={start} className="w-full bg-[#FFCC22] hover:bg-[#FFD84D] text-[#1a1a1a] font-semibold">
-            <Mail className="size-4 mr-1.5" /> Send DocuSign ID Verification request
+          <Button onClick={start} className="w-full bg-[#1E62F0] hover:bg-[#1a55d4] text-white font-semibold">
+            <Mail className="size-4 mr-1.5" /> Send Sumsub KYC / AML request
           </Button>
         </>
       )}
 
       {stage === "sending" && (
         <div className="py-10 text-center space-y-2">
-          <Loader2 className="size-10 mx-auto text-[#FFCC22] animate-spin" />
+          <Loader2 className="size-10 mx-auto text-[#1E62F0] animate-spin" />
           <div className="text-sm font-medium">Dispatching to jane@acme.com…</div>
-          <div className="text-xs text-muted-foreground">DocuSign envelope being created</div>
+          <div className="text-xs text-muted-foreground">Sumsub applicant created · WebSDK link generated</div>
         </div>
       )}
 
       {stage === "verifying" && (
         <div className="py-8 space-y-3">
-          <div className="flex items-center gap-3 text-sm"><CheckCircle2 className="size-5 text-success shrink-0" /> Envelope delivered to signer</div>
-          <div className="flex items-center gap-3 text-sm"><Loader2 className="size-5 text-[#FFCC22] animate-spin shrink-0" /> Signer completing ID + liveness check…</div>
-          <div className="flex items-center gap-3 text-sm text-muted-foreground"><Smartphone className="size-5 shrink-0" /> SMS one-time passcode sent to +65 9123 4567</div>
+          <div className="flex items-center gap-3 text-sm"><CheckCircle2 className="size-5 text-success shrink-0" /> Applicant created in Sumsub dashboard</div>
+          <div className="flex items-center gap-3 text-sm"><Loader2 className="size-5 text-[#1E62F0] animate-spin shrink-0" /> Signer completing ID + biometric liveness in Sumsub WebSDK…</div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground"><Smartphone className="size-5 shrink-0" /> SMS deep-link sent to +65 9123 4567</div>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground"><ShieldCheck className="size-5 shrink-0" /> AML screening running: PEP · Sanctions · Adverse media</div>
         </div>
       )}
 
       {stage === "done" && (
         <div className="rounded-xl border bg-success/5 p-4 space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> Identity verified</div>
+          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> KYC / AML cleared by Sumsub</div>
           <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-            <div>Method <span className="text-foreground font-medium block">Gov ID + Biometric</span></div>
-            <div>Confidence <span className="text-foreground font-medium block">99.4%</span></div>
-            <div>KYB Status <span className="text-success font-medium block">Cleared</span></div>
-            <div>Sanctions <span className="text-success font-medium block">No hits</span></div>
+            <div>Method <span className="text-foreground font-medium block">Gov ID + Biometric Liveness</span></div>
+            <div>Match confidence <span className="text-foreground font-medium block">99.4%</span></div>
+            <div>KYB <span className="text-success font-medium block">Cleared</span></div>
+            <div>PEP / Sanctions <span className="text-success font-medium block">No hits</span></div>
+            <div>Adverse media <span className="text-success font-medium block">No hits</span></div>
+            <div>Risk score <span className="text-foreground font-medium block">Low (12 / 100)</span></div>
           </div>
-          <div className="text-[11px] text-muted-foreground pt-1 border-t">Envelope ID · ds-env-7f3a-9921 · Completed in 48s</div>
+          <div className="text-[11px] text-muted-foreground pt-1 border-t">Applicant ID · sbx-app-7f3a9921 · Review completed in 48s · Perpetual monitoring enabled</div>
         </div>
       )}
     </div>
