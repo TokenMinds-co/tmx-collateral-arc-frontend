@@ -157,7 +157,7 @@ function ARReviewPage() {
                     </div>
                     <StatusBadge status={p.status} />
                   </div>
-                  <ul className="space-y-1 mt-2 ml-10.5 pl-0.5">
+                  <ul className="space-y-1 mt-2 ml-11">
                     {p.items.map((it) => (
                       <li key={it} className="flex items-center gap-2 text-xs text-foreground/80">
                         <Check className="size-3 text-success shrink-0" /> {it}
