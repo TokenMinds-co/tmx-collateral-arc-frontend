@@ -186,7 +186,7 @@ function WalletPage() {
               </div>
               <div className="space-y-1.5"><Label>Destination</Label>
                 <select value={wDest} onChange={(e) => setWDest(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                  {linkedAccounts.filter(a => wAsset.asset === "USD" ? a.kind === "Bank" : a.kind === "Wallet").map(a => <option key={a.label}>{a.label}</option>)}
+                  {linkedAccounts.map(a => <option key={a.label}>{a.label}</option>)}
                 </select>
               </div>
               <div className="rounded-lg bg-card-muted/50 p-3 text-xs space-y-1.5">
