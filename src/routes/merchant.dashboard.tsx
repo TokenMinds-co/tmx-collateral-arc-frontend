@@ -18,7 +18,7 @@ function MerchantDashboard() {
     { label: "Total Receivables", value: "$420,000", hint: "Across 6 invoices", body: "Sum of all submitted, approved, funded and repaid invoices currently in your portfolio.",
       stats: [["Submitted","$120K"],["Approved","$85K"],["Funded","$215K"]], breakdown: [["Top buyer","Global Imports"],["Avg invoice","$70K"],["Avg tenor","60d"]] },
     { label: "Active Financing", value: "$280,000", hint: "2 funded receivables", body: "Outstanding principal disbursed against funded receivables.",
-      stats: [["USDC","$160K"],["USDT","$80K"],["USD","$40K"]], breakdown: [["Avg APR","8.6%"],["Next due","Jun 14"],["Largest","$180K"]] },
+      stats: [["USDC","$180K"],["USDT","$100K"],["Base","$45K"]], breakdown: [["Avg APR","8.6%"],["Next due","Jun 14"],["Largest","$180K"]] },
     { label: "Pending Reviews", value: "3", hint: "Awaiting financer action", body: "Receivables currently under verification or financing decision.",
       stats: [["AR Verify","2"],["Decision","1"],["Compliance","0"]], breakdown: [["Oldest","2d"],["Avg wait","18h"],["SLA","48h"]] },
     { label: "Outstanding Repayments", value: "$91,000", hint: "2 due in 30 days", body: "Total principal + interest due across active financings within 30 days.",
