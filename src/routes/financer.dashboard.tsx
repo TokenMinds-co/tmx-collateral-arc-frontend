@@ -22,9 +22,9 @@ const kpis = [
 ];
 
 const actions = [
-  { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, arId: "AR-9922" },
-  { icon: <ShieldCheck className="size-4" />, label: "Financing approvals pending", count: 3, to: "/financer/decisions" as const },
-  { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2, to: "/financer/risk" as const },
+  { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, to: "/financer/ar-verification" as const },
+  { icon: <ShieldCheck className="size-4" />, label: "Approved collateral awaiting funding", count: 3, to: "/financer/financing" as const },
+  { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2, to: "/financer/portfolio" as const },
 ];
 
 const pipelineArIds = ["AR-9922", "AR-9923", "AR-9925", "AR-9926", "AR-9928"];
@@ -34,7 +34,7 @@ function FinancerDashboard() {
   const navigate = useNavigate();
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-3xl bg-mesh p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
+      <div className="rounded-3xl bg-hero p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
         <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
         <div className="relative">
           <PageHeader
@@ -83,18 +83,12 @@ function FinancerDashboard() {
             {actions.map(a => (
               <li key={a.label}>
                 <button
-                  onClick={() => {
-                    if ("arId" in a && a.arId) {
-                      navigate({ to: "/ar-verification/$arId", params: { arId: a.arId } });
-                    } else if ("to" in a) {
-                      navigate({ to: a.to });
-                    }
-                  }}
+                  onClick={() => navigate({ to: a.to })}
                   className="w-full flex items-center justify-between rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition group"
                 >
                   <div className="flex items-center gap-3 text-foreground/90">
                     <div className="size-9 rounded-lg bg-brand-gradient text-white grid place-items-center shadow-soft">{a.icon}</div>
-                    <span className="font-medium">{a.label}</span>
+                    <span className="font-medium text-left">{a.label}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-bold text-primary">{a.count}</span>
