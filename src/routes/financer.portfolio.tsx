@@ -36,7 +36,7 @@ function Portfolio() {
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <PageHeader title="Portfolio Monitoring" subtitle="Live exposure, repayment health, and concentration." />
+      <PageHeader title="Portfolio & Risk" subtitle="Funded positions, collateral exposure, repayment tracking, and concentration risk — single institutional view." />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {kpis.map(k => (
@@ -76,6 +76,65 @@ function Portfolio() {
           </button>
         </div>
       </ChartCard>
+
+      <div className="mt-8">
+        <SectionCard title="Funded Positions" description="All live financed collateral with risk, escrow and repayment state.">
+          <DataTable
+            data={positions}
+            searchKeys={["id", "merchant", "buyer"]}
+            filters={[
+              { key: "repayment", label: "Repayment", options: ["On Track","Late","Overdue","Completed"].map(v => ({ label: v, value: v })) },
+              { key: "escrow", label: "Escrow", options: ["Locked","Released","Completed"].map(v => ({ label: v, value: v })) },
+            ]}
+            columns={[
+              { key: "id", header: "Position" },
+              { key: "merchant", header: "Merchant" },
+              { key: "buyer", header: "Buyer" },
+              { key: "collateral", header: "Collateral", render: r => `$${r.collateral.toLocaleString()}`, sortValue: r => r.collateral },
+              { key: "funded", header: "Funded", render: r => `$${r.funded.toLocaleString()}`, sortValue: r => r.funded },
+              { key: "outstanding", header: "Outstanding", render: r => `$${r.outstanding.toLocaleString()}`, sortValue: r => r.outstanding },
+              { key: "risk", header: "Risk", render: r => (
+                <div className="flex items-center gap-2">
+                  <div className="h-1.5 w-16 rounded-full bg-muted overflow-hidden"><div className={`h-full ${r.risk >= 80 ? "bg-success" : r.risk >= 65 ? "bg-warning" : "bg-destructive"}`} style={{ width: `${r.risk}%` }} /></div>
+                  <span className="text-xs font-mono text-muted-foreground">{r.risk}</span>
+                </div>
+              ), sortValue: r => r.risk },
+              { key: "escrow", header: "Escrow", render: r => <StatusBadge status={r.escrow} /> },
+              { key: "repayment", header: "Repayment", render: r => <StatusBadge status={r.repayment} /> },
+              { key: "yield", header: "Yield" },
+              { key: "tenor", header: "Tenor" },
+              { key: "maturity", header: "Maturity" },
+            ]}
+          />
+        </SectionCard>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        <RiskTile icon={<Layers className="size-4" />} title="Collateral Concentration" value="38%" hint="Top 3 merchants" tone="warning"
+          desc="Exposure to top 3 merchants. HHI 0.09 — within institutional band (<0.15)." />
+        <RiskTile icon={<Activity className="size-4" />} title="Funding Exposure" value="$8.4M" hint="Net at-risk" tone="default"
+          desc="Total deployed principal across all active positions; 1.42x collateral coverage." />
+        <RiskTile icon={<TrendingDown className="size-4" />} title="Liquidation Risk" value="$92K" hint="Net of insurance" tone="destructive"
+          desc="Positions where outstanding > 90% of collateral value after haircut." />
+      </div>
+
+      <div className="mt-8">
+        <SectionCard title="Risk Alerts" description="Overdue repayments, buyer downgrades, and concentration triggers — routed for analyst action."
+          action={<Button size="sm" variant="outline" onClick={() => open({ kind: "info", data: { title: "Risk policy", body: "Triggers reviewed daily. Auto-escalation at severity High >24h." } })}>Risk policy</Button>}>
+          <DataTable
+            data={riskAlerts}
+            searchKeys={["alert", "merchant"]}
+            onRowClick={(r) => open({ kind: "alert", data: r })}
+            filters={[{ key: "severity", label: "Severity", options: ["High","Medium","Low"].map(v => ({ label: v, value: v })) }]}
+            columns={[
+              { key: "alert", header: "Alert" },
+              { key: "merchant", header: "Counterparty" },
+              { key: "severity", header: "Severity", render: r => <StatusBadge status={r.severity} /> },
+              { key: "act", header: "", render: r => <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); open({ kind: "alert", data: r }); }}>Take Action</Button> },
+            ]}
+          />
+        </SectionCard>
+      </div>
     </div>
   );
 }
