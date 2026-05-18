@@ -18,7 +18,7 @@ function MerchantDashboard() {
     { label: "Total Receivables", value: "$420,000", hint: "Across 6 invoices", body: "Sum of all submitted, approved, funded and repaid invoices currently in your portfolio.",
       stats: [["Submitted","$120K"],["Approved","$85K"],["Funded","$215K"]], breakdown: [["Top buyer","Global Imports"],["Avg invoice","$70K"],["Avg tenor","60d"]] },
     { label: "Active Financing", value: "$280,000", hint: "2 funded receivables", body: "Outstanding principal disbursed against funded receivables.",
-      stats: [["USDC","$160K"],["USDT","$80K"],["USD","$40K"]], breakdown: [["Avg APR","8.6%"],["Next due","Jun 14"],["Largest","$180K"]] },
+      stats: [["USDC","$180K"],["USDT","$100K"],["Base","$45K"]], breakdown: [["Avg APR","8.6%"],["Next due","Jun 14"],["Largest","$180K"]] },
     { label: "Pending Reviews", value: "3", hint: "Awaiting financer action", body: "Receivables currently under verification or financing decision.",
       stats: [["AR Verify","2"],["Decision","1"],["Compliance","0"]], breakdown: [["Oldest","2d"],["Avg wait","18h"],["SLA","48h"]] },
     { label: "Outstanding Repayments", value: "$91,000", hint: "2 due in 30 days", body: "Total principal + interest due across active financings within 30 days.",
@@ -27,8 +27,10 @@ function MerchantDashboard() {
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-3xl bg-mesh p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
+      <div className="rounded-3xl bg-brand-gradient p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
+        <div className="absolute -top-24 -right-24 size-72 rounded-full bg-white/20 blur-3xl" />
+        <div className="absolute -bottom-32 -left-16 size-80 rounded-full bg-[#D92DFF]/40 blur-3xl" />
+        <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
         <div className="relative">
           <PageHeader
             tone="dark"

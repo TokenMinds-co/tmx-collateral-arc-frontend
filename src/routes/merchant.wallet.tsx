@@ -14,16 +14,16 @@ export const Route = createFileRoute("/merchant/wallet")({
 });
 
 const balances = [
-  { asset: "USD", amount: 10000, network: "Wire / ACH", color: "from-emerald-400 to-emerald-600", body: "Fiat balance held with our settlement partner.", gas: "—", time: "1-2 days" },
   { asset: "USDC", amount: 45000, network: "Polygon", color: "from-sky-400 to-sky-600", body: "USDC on Polygon. Instant settlement, ~$0.01 gas per transfer.", gas: "$0.01", time: "~3s" },
   { asset: "USDT", amount: 28000, network: "Ethereum", color: "from-teal-400 to-teal-600", body: "USDT on Ethereum mainnet. ~30s confirmation, gas variable.", gas: "$2.40", time: "~30s" },
+  { asset: "USDC", amount: 18500, network: "Base", color: "from-indigo-400 to-indigo-600", body: "USDC on Base. Sub-3s settlement with minimal gas overhead.", gas: "$0.001", time: "~2s" },
 ];
 
 const transactions = [
   { id: "TX-9921", type: "Inbound", desc: "Disbursement · INV-10025", amount: 110000, asset: "USDC", network: "Polygon", date: "Jun 02, 2026 · 09:14", status: "Confirmed" },
   { id: "TX-9920", type: "Outbound", desc: "Repayment · FIN-770", amount: -40950, asset: "USDC", network: "Polygon", date: "May 22, 2026 · 14:02", status: "Confirmed" },
   { id: "TX-9918", type: "Inbound", desc: "Disbursement · INV-10021", amount: 75000, asset: "USDC", network: "Polygon", date: "May 30, 2026 · 11:32", status: "Confirmed" },
-  { id: "TX-9917", type: "Outbound", desc: "Withdraw to bank", amount: -25000, asset: "USD", network: "Wire", date: "May 27, 2026 · 16:18", status: "Pending" },
+  { id: "TX-9917", type: "Outbound", desc: "Swap USDT → USDC", amount: -25000, asset: "USDT", network: "Ethereum", date: "May 27, 2026 · 16:18", status: "Confirmed" },
   { id: "TX-9914", type: "Inbound", desc: "Disbursement · INV-10026", amount: 40000, asset: "USDT", network: "Ethereum", date: "Apr 18, 2026 · 08:55", status: "Confirmed" },
 ];
 
@@ -31,13 +31,12 @@ const networks = [
   { name: "Polygon", asset: "USDC", status: "Operational", gas: "0.0021 MATIC", time: "~3s" },
   { name: "Ethereum", asset: "USDT", status: "Operational", gas: "12 gwei", time: "~30s" },
   { name: "Base", asset: "USDC", status: "Operational", gas: "0.0001 ETH", time: "~2s" },
-  { name: "Wire/ACH", asset: "USD", status: "Operational", gas: "—", time: "1-2 days" },
 ];
 
 const linkedAccounts = [
-  { kind: "Bank", label: "DBS Singapore", ref: "··3421" },
-  { kind: "Wallet", label: "USDC Wallet", ref: "0x4f2a…91cd" },
-  { kind: "Wallet", label: "USDT Wallet", ref: "0x71be…8a0f" },
+  { kind: "Wallet", label: "USDC Wallet (Polygon)", ref: "0x4f2a…91cd" },
+  { kind: "Wallet", label: "USDT Wallet (Ethereum)", ref: "0x71be…8a0f" },
+  { kind: "Wallet", label: "USDC Wallet (Base)", ref: "0x9c1d…4e22" },
 ];
 
 function fmt(n: number) { return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(); }
@@ -71,7 +70,7 @@ function WalletPage() {
   }
 
   const wAmtNum = parseFloat(wAmount.replace(/[^0-9.]/g, "")) || 0;
-  const wFee = wAsset.asset === "USD" ? 12 : 0.5;
+  const wFee = 0.5;
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -166,9 +165,9 @@ function WalletPage() {
 
       <SectionCard title="Settlement Rails" description="How disbursements arrive">
         <div className="grid sm:grid-cols-3 gap-4 text-sm">
-          <RailCard title="Stablecoin (USDC)" detail="Polygon · ~3 seconds · ~$0.01 gas" />
-          <RailCard title="Stablecoin (USDT)" detail="Ethereum · ~30 seconds · variable gas" />
-          <RailCard title="Wire / ACH (USD)" detail="Settlement partner · 1–2 business days" />
+          <RailCard title="USDC · Polygon" detail="~3 seconds · ~$0.01 gas · primary rail" />
+          <RailCard title="USDC · Base" detail="~2 seconds · ~$0.001 gas · low-cost L2" />
+          <RailCard title="USDT · Ethereum" detail="~30 seconds · variable gas · deep liquidity" />
         </div>
       </SectionCard>
 
@@ -187,7 +186,7 @@ function WalletPage() {
               </div>
               <div className="space-y-1.5"><Label>Destination</Label>
                 <select value={wDest} onChange={(e) => setWDest(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                  {linkedAccounts.filter(a => wAsset.asset === "USD" ? a.kind === "Bank" : a.kind === "Wallet").map(a => <option key={a.label}>{a.label}</option>)}
+                  {linkedAccounts.map(a => <option key={a.label}>{a.label}</option>)}
                 </select>
               </div>
               <div className="rounded-lg bg-card-muted/50 p-3 text-xs space-y-1.5">
