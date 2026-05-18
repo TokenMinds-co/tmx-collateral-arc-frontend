@@ -95,7 +95,7 @@ function SettlementPage() {
       <DataTable
         data={settlements}
         searchKeys={["id", "merchant", "tx"]}
-        onRowClick={(r) => open({ kind: "settlement", data: r })}
+        onRowClick={(r) => navigate({ to: "/financer/settlement/$settlementId", params: { settlementId: r.id } })}
         filters={[
           { key: "asset", label: "Asset", options: ["USD","USDC","USDT"].map(v => ({ label: v, value: v })) },
           { key: "network", label: "Network", options: ["Ethereum","Polygon","Base","Wire"].map(v => ({ label: v, value: v })) },
