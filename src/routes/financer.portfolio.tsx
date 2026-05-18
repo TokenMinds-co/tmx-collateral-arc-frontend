@@ -32,6 +32,7 @@ const kpis = [
 
 function Portfolio() {
   const { open } = useDetailSheet();
+  const navigate = useNavigate();
   const maxM = Math.max(...financerMerchants.map(m => m.exposure));
   const maxB = Math.max(...buyerProfiles.map(b => b.exposure));
 
