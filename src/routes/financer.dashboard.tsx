@@ -83,7 +83,13 @@ function FinancerDashboard() {
             {actions.map(a => (
               <li key={a.label}>
                 <button
-                  onClick={() => a.arId ? navigate({ to: "/ar-verification/$arId", params: { arId: a.arId } }) : navigate({ to: a.to })}
+                  onClick={() => {
+                    if ("arId" in a && a.arId) {
+                      navigate({ to: "/ar-verification/$arId", params: { arId: a.arId } });
+                    } else if ("to" in a) {
+                      navigate({ to: a.to });
+                    }
+                  }}
                   className="w-full flex items-center justify-between rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition group"
                 >
                   <div className="flex items-center gap-3 text-foreground/90">
