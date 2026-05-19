@@ -12,6 +12,9 @@ export const Route = createFileRoute("/financer/financing")({
   component: Financing,
 });
 
+type EscrowStatus = "Pending Funding" | "Locked" | "Funded" | "Released" | "Closed";
+type FundingStatus = "Not Funded" | "Funded";
+
 type Row = {
   ar: string;
   merchant: string;
@@ -20,18 +23,17 @@ type Row = {
   eligible: number;
   funded: number;
   score: number;
-  escrow: "Locked" | "Pending Funding" | "Released" | "Completed";
-  funding: "Not Funded" | "Partially Funded" | "Fully Funded";
+  escrow: EscrowStatus;
+  funding: FundingStatus;
   apr: string;
-  tenor: string;
 };
 
 const rows: Row[] = [
-  { ar: "AR-9921", merchant: "Atlas Trading", buyer: "Global Imports Ltd", invoice: 75000, eligible: 67500, funded: 67500, score: 94, escrow: "Released", funding: "Fully Funded", apr: "8.5%", tenor: "60d" },
-  { ar: "AR-9924", merchant: "Stratos Retail", buyer: "Vertex Wholesale", invoice: 89000, eligible: 80100, funded: 56000, score: 88, escrow: "Locked", funding: "Partially Funded", apr: "9.0%", tenor: "75d" },
-  { ar: "AR-9928", merchant: "Helios Logistics", buyer: "Apex Distribution", invoice: 128000, eligible: 115200, funded: 0, score: 86, escrow: "Locked", funding: "Not Funded", apr: "9.2%", tenor: "60d" },
-  { ar: "AR-9926", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", invoice: 64000, eligible: 54400, funded: 0, score: 83, escrow: "Pending Funding", funding: "Not Funded", apr: "10.1%", tenor: "45d" },
-  { ar: "AR-9931", merchant: "Marlin Exports", buyer: "Nova Retail LLC", invoice: 210000, eligible: 178500, funded: 178500, score: 91, escrow: "Completed", funding: "Fully Funded", apr: "8.2%", tenor: "90d" },
+  { ar: "AR-9921", merchant: "Atlas Trading", buyer: "Global Imports Ltd", invoice: 75000, eligible: 67500, funded: 67500, score: 94, escrow: "Released", funding: "Funded", apr: "8.5%" },
+  { ar: "AR-9924", merchant: "Stratos Retail", buyer: "Vertex Wholesale", invoice: 89000, eligible: 80100, funded: 80100, score: 88, escrow: "Locked", funding: "Funded", apr: "9.0%" },
+  { ar: "AR-9928", merchant: "Helios Logistics", buyer: "Apex Distribution", invoice: 128000, eligible: 115200, funded: 0, score: 86, escrow: "Locked", funding: "Not Funded", apr: "9.2%" },
+  { ar: "AR-9926", merchant: "Pinnacle Industries", buyer: "Helix Trading Co", invoice: 64000, eligible: 54400, funded: 0, score: 83, escrow: "Pending Funding", funding: "Not Funded", apr: "10.1%" },
+  { ar: "AR-9931", merchant: "Marlin Exports", buyer: "Nova Retail LLC", invoice: 210000, eligible: 178500, funded: 178500, score: 91, escrow: "Closed", funding: "Funded", apr: "8.2%" },
 ];
 
 function Financing() {
@@ -43,7 +45,7 @@ function Financing() {
   const start = (r: Row, m: "fund" | "release") => { setActive(r); setMode(m); setOpen(true); };
 
   const totals = {
-    queue: rows.filter(r => r.funding !== "Fully Funded").length,
+    queue: rows.filter(r => r.funding === "Not Funded").length,
     eligible: rows.reduce((s, r) => s + r.eligible, 0),
     deployed: rows.reduce((s, r) => s + r.funded, 0),
     avgApr: (rows.reduce((s, r) => s + parseFloat(r.apr), 0) / rows.length).toFixed(2) + "%",
@@ -79,36 +81,33 @@ function Financing() {
           searchKeys={["ar", "merchant", "buyer"]}
           onRowClick={(r) => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}
           filters={[
-            { key: "funding", label: "Funding", options: ["Not Funded", "Partially Funded", "Fully Funded"].map(v => ({ label: v, value: v })) },
-            { key: "escrow", label: "Escrow", options: ["Locked", "Pending Funding", "Released", "Completed"].map(v => ({ label: v, value: v })) },
+            { key: "funding", label: "Funding", options: ["Not Funded", "Funded"].map(v => ({ label: v, value: v })) },
+            { key: "escrow", label: "Escrow", options: ["Pending Funding", "Locked", "Funded", "Released", "Closed"].map(v => ({ label: v, value: v })) },
           ]}
           columns={[
             { key: "ar", header: "AR ID" },
             { key: "merchant", header: "Merchant" },
             { key: "buyer", header: "Buyer" },
             { key: "invoice", header: "Invoice", render: r => `$${r.invoice.toLocaleString()}`, sortValue: r => r.invoice },
-            { key: "eligible", header: "Eligible", render: r => `$${r.eligible.toLocaleString()}`, sortValue: r => r.eligible },
-            { key: "score", header: "Score", render: r => (
-              <div className="flex items-center gap-2">
-                <div className="h-1.5 w-20 rounded-full bg-muted overflow-hidden">
-                  <div className={`h-full ${r.score >= 90 ? "bg-success" : r.score >= 80 ? "bg-warning" : "bg-destructive"}`} style={{ width: `${r.score}%` }} />
-                </div>
-                <span className="text-xs font-mono text-muted-foreground">{r.score}</span>
-              </div>
-            ), sortValue: r => r.score },
+            { key: "eligible", header: "Advance", render: r => `$${r.eligible.toLocaleString()}`, sortValue: r => r.eligible },
+            { key: "apr", header: "APR" },
             { key: "escrow", header: "Escrow", render: r => <StatusBadge status={r.escrow} /> },
             { key: "funding", header: "Funding", render: r => <StatusBadge status={r.funding} /> },
-            { key: "act", header: "", render: r => (
-              <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                {r.funding !== "Fully Funded" && (
-                  <Button size="sm" className="bg-brand-gradient text-white" onClick={() => start(r, "fund")}>Fund</Button>
-                )}
-                {r.escrow === "Locked" && r.funding === "Fully Funded" && (
-                  <Button size="sm" variant="outline" onClick={() => start(r, "release")}>Release</Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}>Details</Button>
-              </div>
-            ) },
+            { key: "act", header: "Action", render: r => {
+              const canFund = r.escrow === "Locked" && r.funding === "Not Funded";
+              return (
+                <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <Button
+                    size="sm"
+                    className="bg-brand-gradient text-white"
+                    disabled={!canFund}
+                    title={!canFund ? "Escrow must be Locked before funding" : undefined}
+                    onClick={() => start(r, "fund")}
+                  >Fund</Button>
+                  <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}>View Details</Button>
+                </div>
+              );
+            } },
           ]}
         />
       </SectionCard>
@@ -132,10 +131,7 @@ function Financing() {
                 <div className="rounded-lg bg-muted/40 p-2.5"><div className="text-muted-foreground uppercase tracking-wider text-[10px]">Invoice</div><div className="font-medium text-foreground mt-0.5">${active.invoice.toLocaleString()}</div></div>
               </div>
               <div className="space-y-1.5"><Label>{mode === "fund" ? "Funding Amount (USDC)" : "Release Amount (USDC)"}</Label><Input defaultValue={`${(active.eligible - active.funded).toLocaleString()}`} /></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>APR</Label><Input defaultValue={active.apr} /></div>
-                <div className="space-y-1.5"><Label>Tenor</Label><Input defaultValue={active.tenor} /></div>
-              </div>
+              <div className="space-y-1.5"><Label>APR</Label><Input defaultValue={active.apr} /></div>
               <div className="space-y-1.5"><Label>Settlement Network</Label><Input defaultValue="Polygon · USDC" /></div>
             </div>
           )}

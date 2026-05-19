@@ -9,6 +9,7 @@ export interface NavItem {
   label: string;
   icon: ReactNode;
   activePaths?: string[];
+  indent?: boolean;
 }
 
 interface PortalShellProps {
@@ -53,6 +54,7 @@ export function PortalShell({ items, portalLabel, children }: PortalShellProps) 
                 to={item.to}
                 className={cn(
                   "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all relative",
+                  item.indent && "ml-4 text-[13px]",
                   active
                     ? "bg-white/10 text-white font-medium ring-1 ring-white/15"
                     : "text-white/70 hover:bg-white/5 hover:text-white",
