@@ -6,17 +6,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useDetailSheet } from "@/components/detail-sheet";
-import { merchantRepayments } from "@/lib/mock-data";
-import { ArrowDownToLine, Repeat, ArrowUpRight, ArrowDownLeft, ExternalLink, Wallet as WalletIcon, Zap, Globe, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
+import { ArrowDownToLine, Repeat, ArrowUpRight, ArrowDownLeft, ExternalLink, Wallet as WalletIcon, Zap, Globe, CheckCircle2, Loader2, AlertTriangle, Plus, ArrowLeftRight, TrendingUp, Copy, Check } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/merchant/wallet")({
   component: WalletPage,
 });
 
 const balances = [
-  { asset: "USDC", amount: 45000, network: "Polygon", color: "from-sky-400 to-sky-600", body: "USDC on Polygon. Instant settlement, ~$0.01 gas per transfer.", gas: "$0.01", time: "~3s" },
-  { asset: "USDT", amount: 28000, network: "Ethereum", color: "from-teal-400 to-teal-600", body: "USDT on Ethereum mainnet. ~30s confirmation, gas variable.", gas: "$2.40", time: "~30s" },
-  { asset: "USDC", amount: 18500, network: "Base", color: "from-indigo-400 to-indigo-600", body: "USDC on Base. Sub-3s settlement with minimal gas overhead.", gas: "$0.001", time: "~2s" },
+  { asset: "USDC", amount: 45000, network: "Polygon", color: "from-sky-400 to-sky-600", body: "USDC on Polygon. Instant settlement, ~$0.01 gas per transfer.", gas: "$0.01", time: "~3s", address: "0x4f2a8c91Bc70Ad1F5b3eC81fEac0aB28fa7E791cd" },
+  { asset: "USDT", amount: 28000, network: "Ethereum", color: "from-teal-400 to-teal-600", body: "USDT on Ethereum mainnet. ~30s confirmation, gas variable.", gas: "$2.40", time: "~30s", address: "0x71beA0f8B12c7e3a3aF03b8C3B1c6f6F2a4a8a0f" },
+  { asset: "USDC", amount: 18500, network: "Base", color: "from-indigo-400 to-indigo-600", body: "USDC on Base. Sub-3s settlement with minimal gas overhead.", gas: "$0.001", time: "~2s", address: "0x9c1d31ab8e9C84cC11ce0b1A4d5C1eA7E2C94e22" },
 ];
 
 const transactions = [
@@ -33,58 +33,84 @@ const networks = [
   { name: "Base", asset: "USDC", status: "Operational", gas: "0.0001 ETH", time: "~2s" },
 ];
 
-const linkedAccounts = [
-  { kind: "Wallet", label: "USDC Wallet (Polygon)", ref: "0x4f2a…91cd" },
-  { kind: "Wallet", label: "USDT Wallet (Ethereum)", ref: "0x71be…8a0f" },
-  { kind: "Wallet", label: "USDC Wallet (Base)", ref: "0x9c1d…4e22" },
-];
-
 function fmt(n: number) { return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(); }
 
 type FlowStage = "form" | "review" | "processing" | "done";
+type Asset = typeof balances[number];
 
 function WalletPage() {
   const { open } = useDetailSheet();
   const total = balances.reduce((s, b) => s + b.amount, 0);
 
-  // Withdraw state
+  // Withdraw
   const [wOpen, setWOpen] = useState(false);
-  const [wAsset, setWAsset] = useState(balances[1]);
+  const [wAsset, setWAsset] = useState<Asset>(balances[0]);
   const [wAmount, setWAmount] = useState("10000");
-  const [wDest, setWDest] = useState(linkedAccounts[0].label);
+  const [wAddress, setWAddress] = useState("");
   const [wStage, setWStage] = useState<FlowStage>("form");
 
-  // Repay state
-  const [rOpen, setROpen] = useState(false);
-  const [rAsset, setRAsset] = useState(balances[1]);
-  const [rFin, setRFin] = useState(merchantRepayments.find(x => x.status !== "Completed")?.id ?? merchantRepayments[0].id);
-  const [rStage, setRStage] = useState<FlowStage>("form");
-  const finObj = merchantRepayments.find(x => x.id === rFin)!;
+  // Add Balance (deposit)
+  const [aOpen, setAOpen] = useState(false);
+  const [aAsset, setAAsset] = useState<Asset>(balances[0]);
+  const [copied, setCopied] = useState(false);
 
-  function startWithdraw(asset: typeof balances[number]) { setWAsset(asset); setWAmount(String(Math.min(asset.amount, 10000))); setWStage("form"); setWOpen(true); }
-  function startRepay(asset: typeof balances[number]) { setRAsset(asset); setRStage("form"); setROpen(true); }
+  // Transfer (between own networks)
+  const [tOpen, setTOpen] = useState(false);
+  const [tFrom, setTFrom] = useState<Asset>(balances[0]);
+  const [tTo, setTTo] = useState<Asset>(balances[2]);
+  const [tAmount, setTAmount] = useState("5000");
+  const [tStage, setTStage] = useState<FlowStage>("form");
 
-  function advance(stage: FlowStage, setter: (s: FlowStage) => void) {
-    setter(stage);
-    if (stage === "processing") setTimeout(() => setter("done"), 1400);
+  // Swap / Convert
+  const [sOpen, setSOpen] = useState(false);
+  const [sFrom, setSFrom] = useState<Asset>(balances[1]);
+  const [sTo, setSTo] = useState<Asset>(balances[0]);
+  const [sAmount, setSAmount] = useState("5000");
+  const [sStage, setSStage] = useState<FlowStage>("form");
+
+  // Yield
+  const [yOpen, setYOpen] = useState(false);
+
+  function startWithdraw(asset: Asset) {
+    setWAsset(asset);
+    setWAmount(String(Math.min(asset.amount, 10000)));
+    setWAddress("");
+    setWStage("form");
+    setWOpen(true);
+  }
+  function startSwap(asset: Asset) {
+    setSFrom(asset);
+    setSTo(balances.find(b => b.asset !== asset.asset || b.network !== asset.network) ?? balances[0]);
+    setSStage("form");
+    setSOpen(true);
+  }
+  function startAdd(asset: Asset) { setAAsset(asset); setAOpen(true); }
+  function copyAddr(addr: string) { navigator.clipboard?.writeText(addr); setCopied(true); setTimeout(() => setCopied(false), 1500); toast.success("Address copied"); }
+
+  function advance(setter: (s: FlowStage) => void) {
+    setter("processing");
+    setTimeout(() => setter("done"), 1400);
   }
 
   const wAmtNum = parseFloat(wAmount.replace(/[^0-9.]/g, "")) || 0;
   const wFee = 0.5;
+  const tAmtNum = parseFloat(tAmount.replace(/[^0-9.]/g, "")) || 0;
+  const sAmtNum = parseFloat(sAmount.replace(/[^0-9.]/g, "")) || 0;
+  const addrValid = /^0x[a-fA-F0-9]{40}$/.test(wAddress.trim());
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader
         eyebrow="Treasury"
         title="Wallet"
-        subtitle="MPC treasury wallet: receive, send, fund escrow, withdraw, transfer, and earn yield on idle balances."
+        subtitle="MPC treasury wallet: receive, send, swap between stablecoins, withdraw to external addresses, and earn yield on idle balances."
         actions={
           <>
-            <Button size="sm" className="bg-brand-gradient text-primary-foreground"><ArrowDownLeft className="size-4 mr-1" /> Add Balance</Button>
+            <Button size="sm" className="bg-brand-gradient text-primary-foreground" onClick={() => startAdd(balances[0])}><Plus className="size-4 mr-1" /> Add Balance</Button>
             <Button size="sm" variant="outline" onClick={() => startWithdraw(balances[0])}><ArrowUpRight className="size-4 mr-1" /> Withdraw</Button>
-            <Button size="sm" variant="outline"><Repeat className="size-4 mr-1" /> Transfer</Button>
-            <Button size="sm" variant="outline"><Zap className="size-4 mr-1" /> Fund Escrow</Button>
-            <Button size="sm" variant="outline"><Globe className="size-4 mr-1" /> Yield</Button>
+            <Button size="sm" variant="outline" onClick={() => { setTStage("form"); setTOpen(true); }}><Repeat className="size-4 mr-1" /> Transfer</Button>
+            <Button size="sm" variant="outline" onClick={() => startSwap(balances[1])}><ArrowLeftRight className="size-4 mr-1" /> Swap / Convert</Button>
+            <Button size="sm" variant="outline" onClick={() => setYOpen(true)}><TrendingUp className="size-4 mr-1" /> Yield</Button>
           </>
         }
       />
@@ -98,7 +124,7 @@ function WalletPage() {
 
       <div className="grid gap-4 sm:grid-cols-3 mb-8">
         {balances.map(b => (
-          <div key={b.asset} className="rounded-2xl bg-card border shadow-soft overflow-hidden hover:shadow-elevated transition-shadow">
+          <div key={b.asset + b.network} className="rounded-2xl bg-card border shadow-soft overflow-hidden hover:shadow-elevated transition-shadow">
             <div className={`h-1.5 bg-gradient-to-r ${b.color}`} />
             <button onClick={() => open({ kind: "info", data: { title: `${b.asset} Wallet`, subtitle: `${fmt(b.amount)} on ${b.network}`, body: b.body } })}
               className="w-full text-left p-5 hover:bg-accent/20 transition">
@@ -115,8 +141,8 @@ function WalletPage() {
               <Button size="sm" variant="outline" className="flex-1" onClick={() => startWithdraw(b)}>
                 <ArrowDownToLine className="size-4 mr-1" /> Withdraw
               </Button>
-              <Button size="sm" className="flex-1 bg-brand-gradient text-primary-foreground" onClick={() => startRepay(b)}>
-                <Repeat className="size-4 mr-1" /> Repay
+              <Button size="sm" className="flex-1 bg-brand-gradient text-primary-foreground" onClick={() => startSwap(b)}>
+                <ArrowLeftRight className="size-4 mr-1" /> Swap
               </Button>
             </div>
           </div>
@@ -165,13 +191,20 @@ function WalletPage() {
             </ul>
           </SectionCard>
 
-          <SectionCard title="Linked Accounts">
+          <SectionCard title="My Wallet Addresses">
             <ul className="space-y-2 text-sm">
-              {linkedAccounts.map(a => (
-                <li key={a.label} className="flex justify-between"><span className="text-foreground/90">{a.kind} · {a.label}</span><span className="text-muted-foreground font-mono">{a.ref}</span></li>
+              {balances.map(b => (
+                <li key={b.address} className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-foreground/90 text-xs">{b.asset} · {b.network}</div>
+                    <div className="text-[10px] text-muted-foreground font-mono truncate">{b.address.slice(0, 14)}…{b.address.slice(-6)}</div>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => copyAddr(b.address)}>
+                    <Copy className="size-3 mr-1" /> Copy
+                  </Button>
+                </li>
               ))}
             </ul>
-            <Button size="sm" variant="outline" className="w-full mt-3">Manage Accounts</Button>
           </SectionCard>
         </div>
       </div>
@@ -184,23 +217,34 @@ function WalletPage() {
         </div>
       </SectionCard>
 
-      {/* WITHDRAW DIALOG */}
+      {/* WITHDRAW DIALOG — now collects external wallet address */}
       <Dialog open={wOpen} onOpenChange={(o) => { setWOpen(o); if (!o) setWStage("form"); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Withdraw {wAsset.asset}</DialogTitle>
-            <DialogDescription>{wStage === "form" && `Available: ${fmt(wAsset.amount)} on ${wAsset.network}`}{wStage === "review" && "Review and confirm"}{wStage === "processing" && "Submitting transaction…"}{wStage === "done" && "Withdrawal initiated"}</DialogDescription>
+            <DialogDescription>
+              {wStage === "form" && `Available: ${fmt(wAsset.amount)} on ${wAsset.network}`}
+              {wStage === "review" && "Review and confirm"}
+              {wStage === "processing" && "Submitting transaction…"}
+              {wStage === "done" && "Withdrawal initiated"}
+            </DialogDescription>
           </DialogHeader>
 
           {wStage === "form" && (
             <div className="grid gap-3 py-1">
+              <div className="space-y-1.5"><Label>Asset</Label>
+                <select value={`${wAsset.asset}-${wAsset.network}`} onChange={(e) => {
+                  const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setWAsset(f);
+                }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                  {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network} — {fmt(b.amount)}</option>)}
+                </select>
+              </div>
               <div className="space-y-1.5"><Label>Amount ({wAsset.asset})</Label>
                 <div className="relative"><Input value={wAmount} onChange={(e) => setWAmount(e.target.value)} /><button type="button" onClick={() => setWAmount(String(wAsset.amount))} className="absolute right-2 top-1.5 text-[11px] font-semibold text-primary px-1.5 py-0.5 rounded hover:bg-primary/10">MAX</button></div>
               </div>
-              <div className="space-y-1.5"><Label>Destination</Label>
-                <select value={wDest} onChange={(e) => setWDest(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                  {linkedAccounts.map(a => <option key={a.label}>{a.label}</option>)}
-                </select>
+              <div className="space-y-1.5"><Label>Destination Wallet Address</Label>
+                <Input value={wAddress} onChange={(e) => setWAddress(e.target.value)} placeholder="0x… (must be on the same network)" className="font-mono text-xs" />
+                <div className="text-[10px] text-muted-foreground">Sending on {wAsset.network}. Double-check the address — on-chain transfers are irreversible.</div>
               </div>
               <div className="rounded-lg bg-card-muted/50 p-3 text-xs space-y-1.5">
                 <div className="flex justify-between"><span className="text-muted-foreground">Network fee</span><span className="font-medium">{fmt(wFee)}</span></div>
@@ -208,6 +252,7 @@ function WalletPage() {
                 <div className="flex justify-between"><span className="text-muted-foreground">ETA</span><span className="font-medium">{wAsset.time}</span></div>
               </div>
               {wAmtNum > wAsset.amount && <div className="text-xs text-destructive flex items-center gap-1"><AlertTriangle className="size-3" /> Exceeds available balance</div>}
+              {wAddress.length > 0 && !addrValid && <div className="text-xs text-destructive flex items-center gap-1"><AlertTriangle className="size-3" /> Invalid wallet address format</div>}
             </div>
           )}
 
@@ -215,7 +260,7 @@ function WalletPage() {
             <div className="rounded-lg border bg-card p-4 space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold">{fmt(wAmtNum)} {wAsset.asset}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">From</span><span>{wAsset.network} wallet</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">To</span><span>{wDest}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted-foreground">To</span><span className="font-mono text-[11px] text-right break-all">{wAddress}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Fee</span><span>{fmt(wFee)}</span></div>
               <div className="flex justify-between border-t pt-2 mt-2"><span className="text-muted-foreground">You receive</span><span className="font-semibold">{fmt(wAmtNum - wFee)}</span></div>
             </div>
@@ -226,72 +271,156 @@ function WalletPage() {
             <div className="py-6 text-center space-y-2">
               <CheckCircle2 className="size-12 mx-auto text-success" />
               <div className="font-semibold">Withdrawal submitted</div>
-              <div className="text-xs text-muted-foreground">Tx 0x{Math.random().toString(16).slice(2,10)}…{Math.random().toString(16).slice(2,6)}</div>
+              <div className="text-xs text-muted-foreground font-mono">Tx 0x{Math.random().toString(16).slice(2,10)}…{Math.random().toString(16).slice(2,6)}</div>
               <div className="text-xs text-muted-foreground">{fmt(wAmtNum - wFee)} arriving in {wAsset.time}</div>
             </div>
           )}
 
           <DialogFooter>
-            {wStage === "form" && (<><Button variant="outline" onClick={() => setWOpen(false)}>Cancel</Button><Button disabled={wAmtNum <= 0 || wAmtNum > wAsset.amount} className="bg-brand-gradient text-primary-foreground" onClick={() => setWStage("review")}>Continue</Button></>)}
-            {wStage === "review" && (<><Button variant="outline" onClick={() => setWStage("form")}>Back</Button><Button className="bg-brand-gradient text-primary-foreground" onClick={() => advance("processing", setWStage)}>Confirm Withdrawal</Button></>)}
+            {wStage === "form" && (<><Button variant="outline" onClick={() => setWOpen(false)}>Cancel</Button><Button disabled={wAmtNum <= 0 || wAmtNum > wAsset.amount || !addrValid} className="bg-brand-gradient text-primary-foreground" onClick={() => setWStage("review")}>Continue</Button></>)}
+            {wStage === "review" && (<><Button variant="outline" onClick={() => setWStage("form")}>Back</Button><Button className="bg-brand-gradient text-primary-foreground" onClick={() => advance(setWStage)}>Confirm Withdrawal</Button></>)}
             {wStage === "done" && <Button className="bg-brand-gradient text-primary-foreground" onClick={() => setWOpen(false)}>Done</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* REPAY DIALOG */}
-      <Dialog open={rOpen} onOpenChange={(o) => { setROpen(o); if (!o) setRStage("form"); }}>
+      {/* ADD BALANCE (deposit) — show address + QR-ish info */}
+      <Dialog open={aOpen} onOpenChange={setAOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Repay using {rAsset.asset}</DialogTitle>
-            <DialogDescription>{rStage === "form" && "Apply this balance to an outstanding financing"}{rStage === "review" && "Review allocation"}{rStage === "processing" && "Settling on escrow contract…"}{rStage === "done" && "Repayment confirmed"}</DialogDescription>
+            <DialogTitle>Add Balance</DialogTitle>
+            <DialogDescription>Send {aAsset.asset} on {aAsset.network} to your wallet address below.</DialogDescription>
           </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5"><Label>Asset</Label>
+              <select value={`${aAsset.asset}-${aAsset.network}`} onChange={(e) => {
+                const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setAAsset(f);
+              }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network}</option>)}
+              </select>
+            </div>
+            <div className="rounded-lg bg-card-muted/50 p-3 space-y-2">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Your deposit address</div>
+              <div className="font-mono text-xs break-all text-foreground">{aAsset.address}</div>
+              <Button size="sm" variant="outline" className="w-full" onClick={() => copyAddr(aAsset.address)}>
+                {copied ? <><Check className="size-3 mr-1" /> Copied</> : <><Copy className="size-3 mr-1" /> Copy Address</>}
+              </Button>
+            </div>
+            <div className="text-[11px] text-muted-foreground flex items-start gap-1.5"><AlertTriangle className="size-3 mt-0.5 shrink-0" /> Only send {aAsset.asset} on {aAsset.network}. Sending another asset or wrong network will result in permanent loss.</div>
+          </div>
+          <DialogFooter><Button className="bg-brand-gradient text-primary-foreground" onClick={() => setAOpen(false)}>Done</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-          {rStage === "form" && (
-            <div className="grid gap-3 py-1">
-              <div className="space-y-1.5"><Label>Financing</Label>
-                <select value={rFin} onChange={(e) => setRFin(e.target.value)} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                  {merchantRepayments.filter(r => r.status !== "Completed").map(r => <option key={r.id} value={r.id}>{r.id} · {fmt(r.total)} · due {r.due}</option>)}
+      {/* TRANSFER between own networks */}
+      <Dialog open={tOpen} onOpenChange={(o) => { setTOpen(o); if (!o) setTStage("form"); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Transfer between Networks</DialogTitle>
+            <DialogDescription>
+              {tStage === "form" && "Bridge your balance between your wallets on different networks."}
+              {tStage === "processing" && "Bridging…"}
+              {tStage === "done" && "Bridge complete"}
+            </DialogDescription>
+          </DialogHeader>
+          {tStage === "form" && (
+            <div className="grid gap-3">
+              <div className="space-y-1.5"><Label>From</Label>
+                <select value={`${tFrom.asset}-${tFrom.network}`} onChange={(e) => { const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setTFrom(f); }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                  {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network} — {fmt(b.amount)}</option>)}
                 </select>
               </div>
+              <div className="space-y-1.5"><Label>To</Label>
+                <select value={`${tTo.asset}-${tTo.network}`} onChange={(e) => { const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setTTo(f); }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                  {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5"><Label>Amount</Label><Input value={tAmount} onChange={(e) => setTAmount(e.target.value)} /></div>
               <div className="rounded-lg bg-card-muted/50 p-3 text-xs space-y-1.5">
-                <div className="flex justify-between"><span className="text-muted-foreground">Principal</span><span className="font-medium">{fmt(finObj.principal)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Interest</span><span className="font-medium">{fmt(finObj.interest)}</span></div>
-                <div className="flex justify-between border-t pt-1.5 mt-1"><span className="text-muted-foreground">Total due</span><span className="font-semibold">{fmt(finObj.total)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Paying with</span><span className="font-medium">{rAsset.asset} · {rAsset.network}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Bridge fee</span><span>$0.80</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">ETA</span><span>~45s</span></div>
               </div>
-              {finObj.total > rAsset.amount && <div className="text-xs text-warning flex items-center gap-1"><AlertTriangle className="size-3" /> Wallet balance below total — partial repayment will be applied</div>}
+              {tAmtNum > tFrom.amount && <div className="text-xs text-destructive flex items-center gap-1"><AlertTriangle className="size-3" /> Exceeds available balance</div>}
             </div>
           )}
-
-          {rStage === "review" && (
-            <div className="rounded-lg border bg-card p-4 space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Financing</span><span className="font-mono">{finObj.id}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">→ Principal</span><span>{fmt(finObj.principal)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">→ Interest</span><span>{fmt(finObj.interest)}</span></div>
-              <div className="flex justify-between border-t pt-2 mt-2"><span className="text-muted-foreground">Total</span><span className="font-semibold">{fmt(finObj.total)} {rAsset.asset}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Route</span><span className="text-xs">Wallet → Escrow ESC-3301 → Financer</span></div>
-            </div>
-          )}
-
-          {rStage === "processing" && <div className="py-8 text-center"><Loader2 className="size-10 mx-auto text-primary animate-spin mb-3" /><div className="text-sm font-medium">Settling via escrow contract…</div></div>}
-          {rStage === "done" && (
-            <div className="py-6 text-center space-y-3">
-              <CheckCircle2 className="size-12 mx-auto text-success" />
-              <div className="font-semibold">Repayment confirmed</div>
-              <div className="text-xs text-muted-foreground">Tx 0x{Math.random().toString(16).slice(2,10)}…{Math.random().toString(16).slice(2,6)}</div>
-              <div className="grid grid-cols-2 gap-2 text-left mt-2">
-                <div className="rounded-md bg-card-muted/40 p-3"><div className="text-[10px] uppercase text-muted-foreground">Principal</div><div className="font-semibold mt-0.5">{fmt(finObj.principal)}</div></div>
-                <div className="rounded-md bg-card-muted/40 p-3"><div className="text-[10px] uppercase text-muted-foreground">Interest</div><div className="font-semibold mt-0.5">{fmt(finObj.interest)}</div></div>
-              </div>
-            </div>
-          )}
-
+          {tStage === "processing" && <div className="py-8 text-center"><Loader2 className="size-10 mx-auto text-primary animate-spin mb-3" /><div className="text-sm font-medium">Bridging from {tFrom.network} → {tTo.network}…</div></div>}
+          {tStage === "done" && <div className="py-6 text-center space-y-2"><CheckCircle2 className="size-12 mx-auto text-success" /><div className="font-semibold">Transfer complete</div><div className="text-xs text-muted-foreground">{fmt(tAmtNum)} now on {tTo.network}</div></div>}
           <DialogFooter>
-            {rStage === "form" && (<><Button variant="outline" onClick={() => setROpen(false)}>Cancel</Button><Button className="bg-brand-gradient text-primary-foreground" onClick={() => setRStage("review")}>Continue</Button></>)}
-            {rStage === "review" && (<><Button variant="outline" onClick={() => setRStage("form")}>Back</Button><Button className="bg-brand-gradient text-primary-foreground" onClick={() => advance("processing", setRStage)}>Confirm Repayment</Button></>)}
-            {rStage === "done" && <Button className="bg-brand-gradient text-primary-foreground" onClick={() => setROpen(false)}>Done</Button>}
+            {tStage === "form" && (<><Button variant="outline" onClick={() => setTOpen(false)}>Cancel</Button><Button disabled={tAmtNum <= 0 || tAmtNum > tFrom.amount} className="bg-brand-gradient text-primary-foreground" onClick={() => advance(setTStage)}>Confirm Transfer</Button></>)}
+            {tStage === "done" && <Button className="bg-brand-gradient text-primary-foreground" onClick={() => setTOpen(false)}>Done</Button>}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* SWAP / CONVERT */}
+      <Dialog open={sOpen} onOpenChange={(o) => { setSOpen(o); if (!o) setSStage("form"); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Swap / Convert</DialogTitle>
+            <DialogDescription>
+              {sStage === "form" && "Convert between stablecoins at on-chain market rate."}
+              {sStage === "processing" && "Executing swap…"}
+              {sStage === "done" && "Swap confirmed"}
+            </DialogDescription>
+          </DialogHeader>
+          {sStage === "form" && (
+            <div className="grid gap-3">
+              <div className="space-y-1.5"><Label>From</Label>
+                <select value={`${sFrom.asset}-${sFrom.network}`} onChange={(e) => { const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setSFrom(f); }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                  {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network} — {fmt(b.amount)}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5"><Label>To</Label>
+                <select value={`${sTo.asset}-${sTo.network}`} onChange={(e) => { const f = balances.find(b => `${b.asset}-${b.network}` === e.target.value); if (f) setSTo(f); }} className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                  {balances.map(b => <option key={`${b.asset}-${b.network}`} value={`${b.asset}-${b.network}`}>{b.asset} · {b.network}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5"><Label>Amount ({sFrom.asset})</Label>
+                <div className="relative"><Input value={sAmount} onChange={(e) => setSAmount(e.target.value)} /><button type="button" onClick={() => setSAmount(String(sFrom.amount))} className="absolute right-2 top-1.5 text-[11px] font-semibold text-primary px-1.5 py-0.5 rounded hover:bg-primary/10">MAX</button></div>
+              </div>
+              <div className="rounded-lg bg-card-muted/50 p-3 text-xs space-y-1.5">
+                <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span>1 {sFrom.asset} = 0.9998 {sTo.asset}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Slippage</span><span>0.05%</span></div>
+                <div className="flex justify-between border-t pt-1.5"><span className="text-muted-foreground">You receive</span><span className="font-semibold">{fmt(Math.max(0, sAmtNum * 0.9998))} {sTo.asset}</span></div>
+              </div>
+              {sAmtNum > sFrom.amount && <div className="text-xs text-destructive flex items-center gap-1"><AlertTriangle className="size-3" /> Exceeds available balance</div>}
+            </div>
+          )}
+          {sStage === "processing" && <div className="py-8 text-center"><Loader2 className="size-10 mx-auto text-primary animate-spin mb-3" /><div className="text-sm font-medium">Routing swap on-chain…</div></div>}
+          {sStage === "done" && <div className="py-6 text-center space-y-2"><CheckCircle2 className="size-12 mx-auto text-success" /><div className="font-semibold">Swap confirmed</div><div className="text-xs text-muted-foreground">Received {fmt(sAmtNum * 0.9998)} {sTo.asset}</div></div>}
+          <DialogFooter>
+            {sStage === "form" && (<><Button variant="outline" onClick={() => setSOpen(false)}>Cancel</Button><Button disabled={sAmtNum <= 0 || sAmtNum > sFrom.amount} className="bg-brand-gradient text-primary-foreground" onClick={() => advance(setSStage)}>Confirm Swap</Button></>)}
+            {sStage === "done" && <Button className="bg-brand-gradient text-primary-foreground" onClick={() => setSOpen(false)}>Done</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* YIELD */}
+      <Dialog open={yOpen} onOpenChange={setYOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Earn Yield on Idle Balance</DialogTitle>
+            <DialogDescription>Auto-allocate idle stablecoins to vetted DeFi vaults.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {[
+              { vault: "Aave v3 · USDC", apy: "4.85%", risk: "Low" },
+              { vault: "Morpho Blue · USDC", apy: "5.62%", risk: "Low" },
+              { vault: "Pendle PT-USDT", apy: "6.40%", risk: "Medium" },
+            ].map(v => (
+              <div key={v.vault} className="flex items-center justify-between rounded-lg border bg-card-muted/40 p-3">
+                <div>
+                  <div className="text-sm font-semibold">{v.vault}</div>
+                  <div className="text-[11px] text-muted-foreground">Risk: {v.risk}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-sm font-semibold text-success">{v.apy}</div>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs mt-1" onClick={() => { toast.success(`Allocated to ${v.vault}`); setYOpen(false); }}>Allocate</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setYOpen(false)}>Close</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
