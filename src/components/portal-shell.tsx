@@ -9,6 +9,7 @@ export interface NavItem {
   label: string;
   icon: ReactNode;
   activePaths?: string[];
+  indent?: boolean;
 }
 
 interface PortalShellProps {
