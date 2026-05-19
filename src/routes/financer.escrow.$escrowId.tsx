@@ -175,6 +175,63 @@ function EscrowDetail() {
           </SectionCard>
         </div>
       </div>
+
+      <Dialog open={action !== null} onOpenChange={(o) => { if (!o) { setAction(null); setStage("form"); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {action === "fund" && `Fund Escrow — ${escrow.id}`}
+              {action === "release" && `Release Payment — ${escrow.id}`}
+              {action === "cancel" && `Cancel Escrow — ${escrow.id}`}
+            </DialogTitle>
+            <DialogDescription>
+              {stage === "form" && "On-chain signing required via your MPC wallet."}
+              {stage === "sign" && "Awaiting wallet confirmation on-chain…"}
+              {stage === "done" && "Transaction confirmed."}
+            </DialogDescription>
+          </DialogHeader>
+          {stage === "form" && action && (
+            <div className="grid gap-2 py-1 text-sm">
+              <Row k="Wallet" v={`${escrow.wallet.slice(0, 10)}…${escrow.wallet.slice(-6)}`} mono />
+              <Row k="Network" v={`${escrow.network} · ${escrow.asset}`} />
+              {action === "release" ? (
+                <>
+                  <Row k="Settlement amount" v={`$${principal.toLocaleString()}`} />
+                  <Row k="– Interest (auto)" v={`$${interest.toLocaleString()}`} />
+                  <Row k="– Platform fee" v={`$${fee.toLocaleString()}`} />
+                  <Row k="→ Financer payout" v={`$${(principal - merchantNet).toLocaleString()}`} />
+                  <Row k="→ Merchant payout" v={`$${merchantNet.toLocaleString()}`} bold />
+                </>
+              ) : action === "fund" ? (
+                <Row k="Amount to lock" v={`$${principal.toLocaleString()}`} bold />
+              ) : (
+                <div className="text-xs text-muted-foreground">Cancelling will close the contract and refund locked balance to the financier treasury.</div>
+              )}
+            </div>
+          )}
+          {stage === "sign" && (
+            <div className="py-10 text-center">
+              <Loader2 className="size-10 mx-auto text-primary animate-spin mb-3" />
+              <div className="text-sm font-medium">Broadcasting on {escrow.network}…</div>
+              <div className="text-xs text-muted-foreground mt-1">Awaiting MPC signature ({escrow.multisig})</div>
+            </div>
+          )}
+          {stage === "done" && (
+            <div className="py-6 text-center space-y-2">
+              <div className="mx-auto size-12 rounded-full bg-success/15 grid place-items-center"><Check className="size-6 text-success" /></div>
+              <div className="font-semibold">Confirmed on-chain</div>
+              <div className="text-xs text-muted-foreground">Tx 0x{Math.random().toString(16).slice(2, 10)}…{Math.random().toString(16).slice(2, 6)}</div>
+            </div>
+          )}
+          <DialogFooter>
+            {stage === "form" && (<>
+              <Button variant="outline" onClick={() => setAction(null)}>Cancel</Button>
+              <Button className="bg-brand-gradient text-primary-foreground" onClick={confirm}>Sign with Wallet</Button>
+            </>)}
+            {stage === "done" && <Button className="bg-brand-gradient text-primary-foreground" onClick={() => setAction(null)}>Close</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
