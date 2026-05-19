@@ -248,7 +248,7 @@ function Kpi({ icon, label, value, hint }: { icon: React.ReactNode; label: strin
     </div>
   );
 }
-function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+function Row({ k, v, mono, bold }: { k: string; v: string; mono?: boolean; bold?: boolean }) {
   return (
     <div className="flex justify-between gap-3 py-1.5 border-b border-border/60 last:border-0">
       <span className="text-muted-foreground text-xs">{k}</span>
