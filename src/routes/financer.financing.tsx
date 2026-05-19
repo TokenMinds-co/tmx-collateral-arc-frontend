@@ -45,7 +45,7 @@ function Financing() {
   const start = (r: Row, m: "fund" | "release") => { setActive(r); setMode(m); setOpen(true); };
 
   const totals = {
-    queue: rows.filter(r => r.funding !== "Fully Funded").length,
+    queue: rows.filter(r => r.funding === "Not Funded").length,
     eligible: rows.reduce((s, r) => s + r.eligible, 0),
     deployed: rows.reduce((s, r) => s + r.funded, 0),
     avgApr: (rows.reduce((s, r) => s + parseFloat(r.apr), 0) / rows.length).toFixed(2) + "%",
