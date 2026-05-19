@@ -19,6 +19,7 @@ import { Route as MerchantRepaymentsRouteImport } from './routes/merchant.repaym
 import { Route as MerchantReceivablesRouteImport } from './routes/merchant.receivables'
 import { Route as MerchantPositionsRouteImport } from './routes/merchant.positions'
 import { Route as MerchantEscrowRouteImport } from './routes/merchant.escrow'
+import { Route as MerchantDocumentsRouteImport } from './routes/merchant.documents'
 import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
 import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
 import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
@@ -89,6 +90,11 @@ const MerchantPositionsRoute = MerchantPositionsRouteImport.update({
 const MerchantEscrowRoute = MerchantEscrowRouteImport.update({
   id: '/escrow',
   path: '/escrow',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantDocumentsRoute = MerchantDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
   getParentRoute: () => MerchantRoute,
 } as any)
 const MerchantDashboardRoute = MerchantDashboardRouteImport.update({
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
+  '/merchant/documents': typeof MerchantDocumentsRoute
   '/merchant/escrow': typeof MerchantEscrowRoute
   '/merchant/positions': typeof MerchantPositionsRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/financer/risk': typeof FinancerRiskRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
+  '/merchant/documents': typeof MerchantDocumentsRoute
   '/merchant/escrow': typeof MerchantEscrowRoute
   '/merchant/positions': typeof MerchantPositionsRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -284,6 +292,7 @@ export interface FileRoutesById {
   '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
+  '/merchant/documents': typeof MerchantDocumentsRoute
   '/merchant/escrow': typeof MerchantEscrowRoute
   '/merchant/positions': typeof MerchantPositionsRoute
   '/merchant/receivables': typeof MerchantReceivablesRoute
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
+    | '/merchant/documents'
     | '/merchant/escrow'
     | '/merchant/positions'
     | '/merchant/receivables'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/financer/risk'
     | '/merchant/contracts'
     | '/merchant/dashboard'
+    | '/merchant/documents'
     | '/merchant/escrow'
     | '/merchant/positions'
     | '/merchant/receivables'
@@ -382,6 +393,7 @@ export interface FileRouteTypes {
     | '/financer/settlement'
     | '/merchant/contracts'
     | '/merchant/dashboard'
+    | '/merchant/documents'
     | '/merchant/escrow'
     | '/merchant/positions'
     | '/merchant/receivables'
@@ -474,6 +486,13 @@ declare module '@tanstack/react-router' {
       path: '/escrow'
       fullPath: '/merchant/escrow'
       preLoaderRoute: typeof MerchantEscrowRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/documents': {
+      id: '/merchant/documents'
+      path: '/documents'
+      fullPath: '/merchant/documents'
+      preLoaderRoute: typeof MerchantDocumentsRouteImport
       parentRoute: typeof MerchantRoute
     }
     '/merchant/dashboard': {
@@ -727,6 +746,7 @@ const FinancerRouteWithChildren = FinancerRoute._addFileChildren(
 interface MerchantRouteChildren {
   MerchantContractsRoute: typeof MerchantContractsRoute
   MerchantDashboardRoute: typeof MerchantDashboardRoute
+  MerchantDocumentsRoute: typeof MerchantDocumentsRoute
   MerchantEscrowRoute: typeof MerchantEscrowRoute
   MerchantPositionsRoute: typeof MerchantPositionsRoute
   MerchantReceivablesRoute: typeof MerchantReceivablesRoute
@@ -737,6 +757,7 @@ interface MerchantRouteChildren {
 const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantContractsRoute: MerchantContractsRoute,
   MerchantDashboardRoute: MerchantDashboardRoute,
+  MerchantDocumentsRoute: MerchantDocumentsRoute,
   MerchantEscrowRoute: MerchantEscrowRoute,
   MerchantPositionsRoute: MerchantPositionsRoute,
   MerchantReceivablesRoute: MerchantReceivablesRoute,
