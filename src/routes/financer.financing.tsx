@@ -81,36 +81,33 @@ function Financing() {
           searchKeys={["ar", "merchant", "buyer"]}
           onRowClick={(r) => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}
           filters={[
-            { key: "funding", label: "Funding", options: ["Not Funded", "Partially Funded", "Fully Funded"].map(v => ({ label: v, value: v })) },
-            { key: "escrow", label: "Escrow", options: ["Locked", "Pending Funding", "Released", "Completed"].map(v => ({ label: v, value: v })) },
+            { key: "funding", label: "Funding", options: ["Not Funded", "Funded"].map(v => ({ label: v, value: v })) },
+            { key: "escrow", label: "Escrow", options: ["Pending Funding", "Locked", "Funded", "Released", "Closed"].map(v => ({ label: v, value: v })) },
           ]}
           columns={[
             { key: "ar", header: "AR ID" },
             { key: "merchant", header: "Merchant" },
             { key: "buyer", header: "Buyer" },
             { key: "invoice", header: "Invoice", render: r => `$${r.invoice.toLocaleString()}`, sortValue: r => r.invoice },
-            { key: "eligible", header: "Eligible", render: r => `$${r.eligible.toLocaleString()}`, sortValue: r => r.eligible },
-            { key: "score", header: "Score", render: r => (
-              <div className="flex items-center gap-2">
-                <div className="h-1.5 w-20 rounded-full bg-muted overflow-hidden">
-                  <div className={`h-full ${r.score >= 90 ? "bg-success" : r.score >= 80 ? "bg-warning" : "bg-destructive"}`} style={{ width: `${r.score}%` }} />
-                </div>
-                <span className="text-xs font-mono text-muted-foreground">{r.score}</span>
-              </div>
-            ), sortValue: r => r.score },
+            { key: "eligible", header: "Advance", render: r => `$${r.eligible.toLocaleString()}`, sortValue: r => r.eligible },
+            { key: "apr", header: "APR" },
             { key: "escrow", header: "Escrow", render: r => <StatusBadge status={r.escrow} /> },
             { key: "funding", header: "Funding", render: r => <StatusBadge status={r.funding} /> },
-            { key: "act", header: "", render: r => (
-              <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                {r.funding !== "Fully Funded" && (
-                  <Button size="sm" className="bg-brand-gradient text-white" onClick={() => start(r, "fund")}>Fund</Button>
-                )}
-                {r.escrow === "Locked" && r.funding === "Fully Funded" && (
-                  <Button size="sm" variant="outline" onClick={() => start(r, "release")}>Release</Button>
-                )}
-                <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}>Details</Button>
-              </div>
-            ) },
+            { key: "act", header: "Action", render: r => {
+              const canFund = r.escrow === "Locked" && r.funding === "Not Funded";
+              return (
+                <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <Button
+                    size="sm"
+                    className="bg-brand-gradient text-white"
+                    disabled={!canFund}
+                    title={!canFund ? "Escrow must be Locked before funding" : undefined}
+                    onClick={() => start(r, "fund")}
+                  >Fund</Button>
+                  <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/ar-verification/$arId", params: { arId: r.ar } })}>View Details</Button>
+                </div>
+              );
+            } },
           ]}
         />
       </SectionCard>
