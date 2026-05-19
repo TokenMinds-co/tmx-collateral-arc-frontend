@@ -131,10 +131,7 @@ function Financing() {
                 <div className="rounded-lg bg-muted/40 p-2.5"><div className="text-muted-foreground uppercase tracking-wider text-[10px]">Invoice</div><div className="font-medium text-foreground mt-0.5">${active.invoice.toLocaleString()}</div></div>
               </div>
               <div className="space-y-1.5"><Label>{mode === "fund" ? "Funding Amount (USDC)" : "Release Amount (USDC)"}</Label><Input defaultValue={`${(active.eligible - active.funded).toLocaleString()}`} /></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>APR</Label><Input defaultValue={active.apr} /></div>
-                <div className="space-y-1.5"><Label>Tenor</Label><Input defaultValue={active.tenor} /></div>
-              </div>
+              <div className="space-y-1.5"><Label>APR</Label><Input defaultValue={active.apr} /></div>
               <div className="space-y-1.5"><Label>Settlement Network</Label><Input defaultValue="Polygon · USDC" /></div>
             </div>
           )}
