@@ -45,6 +45,26 @@ function EscrowDetail() {
   const interest = Math.round(principal * 0.018);
   const fee = Math.round(principal * 0.004);
   const merchantNet = principal - interest - fee;
+  const [action, setAction] = useState<"fund" | "release" | "cancel" | null>(null);
+  const [stage, setStage] = useState<"form" | "sign" | "done">("form");
+  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState(escrow.status);
+
+  function copyAddr() { navigator.clipboard?.writeText(escrow.wallet); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+  function exportRecord() {
+    const csv = `id,merchant,buyer,invoice,amount,asset,network,wallet,status\n${escrow.id},${escrow.merchant},${escrow.buyer},${escrow.invoice},${escrow.amount},${escrow.asset},${escrow.network},${escrow.wallet},${status}`;
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${escrow.id}.csv`; a.click(); URL.revokeObjectURL(url);
+  }
+  function confirm() {
+    setStage("sign");
+    setTimeout(() => {
+      setStage("done");
+      if (action === "fund") setStatus("Funded");
+      if (action === "release") setStatus("Released");
+      if (action === "cancel") setStatus("Closed");
+    }, 1200);
+  }
 
   return (
     <div className="p-6 lg:p-10 max-w-[1500px] mx-auto">
@@ -52,24 +72,45 @@ function EscrowDetail() {
         <ArrowLeft className="size-4" /> Back to escrow
       </button>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-[0.18em] mb-2 text-primary/80">Escrow Contract</div>
           <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight leading-[1.1]">{escrow.id}</h1>
           <p className="mt-2 text-sm max-w-xl text-muted-foreground">Smart-contract lock holding ${principal.toLocaleString()} against {escrow.invoice} for {escrow.merchant}.</p>
         </div>
+        <div className="flex gap-2 flex-wrap">
+          <StatusBadge status={status} />
+          <Button variant="outline" size="sm" onClick={exportRecord}><Download className="size-3.5 mr-1.5" /> Export</Button>
+          <Button variant="outline" size="sm"><ExternalLink className="size-3.5 mr-1.5" /> Explorer</Button>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border bg-card shadow-soft p-4 mb-6 flex flex-wrap items-center gap-3">
+        <div className="flex-1 min-w-[260px]">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Escrow Wallet · share with buyer</div>
+          <button onClick={copyAddr} className="inline-flex items-center gap-2 font-mono text-xs text-foreground hover:text-primary">
+            {escrow.wallet}
+            {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+          </button>
+        </div>
         <div className="flex gap-2">
-          <StatusBadge status={escrow.status} />
-          <Button variant="outline" size="sm"><ExternalLink className="size-3.5 mr-1.5" /> Block explorer</Button>
-          <Button size="sm" className="bg-brand-gradient text-primary-foreground"><Lock className="size-3.5 mr-1.5" /> Manage</Button>
+          {(status === "Smart Contract Created" || status === "Waiting for Funding" || status === "Draft") && (
+            <Button size="sm" className="bg-brand-gradient text-primary-foreground" onClick={() => { setAction("fund"); setStage("form"); }}><Banknote className="size-3.5 mr-1" /> Fund Escrow</Button>
+          )}
+          {(status === "Payment Received" || status === "Funded" || status === "Awaiting Payment") && (
+            <Button size="sm" className="bg-brand-gradient text-primary-foreground" onClick={() => { setAction("release"); setStage("form"); }}><Send className="size-3.5 mr-1" /> Release Payment</Button>
+          )}
+          {status !== "Closed" && status !== "Released" && (
+            <Button size="sm" variant="outline" className="text-destructive" onClick={() => { setAction("cancel"); setStage("form"); }}><XCircle className="size-3.5 mr-1" /> Cancel</Button>
+          )}
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-4 mb-6">
-        <Kpi icon={<Banknote className="size-4" />} label="Locked Amount" value={`$${principal.toLocaleString()}`} hint="USDC · Polygon" />
-        <Kpi icon={<Clock className="size-4" />} label="Tenor" value="60 days" hint="Maturity Jun 18, 2026" />
-        <Kpi icon={<ShieldCheck className="size-4" />} label="Multisig" value="3 of 5" hint="Fireblocks vault" />
-        <Kpi icon={<Network className="size-4" />} label="Network" value="Polygon PoS" hint="Chain ID 137" />
+        <Kpi icon={<Banknote className="size-4" />} label="Locked Amount" value={`$${principal.toLocaleString()}`} hint={`${escrow.asset} · ${escrow.network}`} />
+        <Kpi icon={<Clock className="size-4" />} label="Maturity" value={escrow.maturity} hint={`Created ${escrow.created}`} />
+        <Kpi icon={<ShieldCheck className="size-4" />} label="Multisig" value={escrow.multisig} hint="MPC vault" />
+        <Kpi icon={<Network className="size-4" />} label="Interest Rate" value={escrow.interestRate} hint="APR · accruing" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
