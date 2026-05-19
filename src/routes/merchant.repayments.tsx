@@ -13,7 +13,7 @@ function RepaymentsPage() {
   const { open } = useDetailSheet();
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <PageHeader title="Repayments" subtitle="Track upcoming, due, and completed financing repayments." />
+      <PageHeader eyebrow="Settle Early" title="Early Repayment" subtitle="Repay financings ahead of maturity. Supports partial and full repayment." />
       <DataTable
         data={merchantRepayments}
         searchKeys={["id"]}
