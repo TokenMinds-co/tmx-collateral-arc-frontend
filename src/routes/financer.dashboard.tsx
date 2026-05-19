@@ -24,7 +24,7 @@ const kpis = [
 const actions = [
   { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, to: "/financer/ar-verification" as const },
   { icon: <ShieldCheck className="size-4" />, label: "Approved collateral awaiting funding", count: 3, to: "/financer/financing" as const },
-  { icon: <AlertCircle className="size-4" />, label: "Overdue repayments", count: 2, to: "/financer/portfolio" as const },
+  { icon: <AlertCircle className="size-4" />, label: "Escrows awaiting buyer payment", count: 2, to: "/financer/escrow" as const },
 ];
 
 const pipelineArIds = ["AR-9922", "AR-9923", "AR-9925", "AR-9926", "AR-9928"];
