@@ -252,7 +252,7 @@ function Row({ k, v, mono, bold }: { k: string; v: string; mono?: boolean; bold?
   return (
     <div className="flex justify-between gap-3 py-1.5 border-b border-border/60 last:border-0">
       <span className="text-muted-foreground text-xs">{k}</span>
-      <span className={mono ? "font-mono text-xs" : "text-xs"}>{v}</span>
+      <span className={`${mono ? "font-mono " : ""}${bold ? "font-semibold " : ""}text-xs`}>{v}</span>
     </div>
   );
 }
