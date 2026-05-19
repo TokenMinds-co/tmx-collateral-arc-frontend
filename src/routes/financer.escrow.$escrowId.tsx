@@ -151,7 +151,7 @@ function EscrowDetail() {
           <SectionCard title="Counterparties">
             <div className="space-y-3 text-sm">
               <Party icon={<Building2 className="size-4" />} role="Merchant" name={escrow.merchant} sub="KYB verified · Tier 1" />
-              <Party icon={<Users className="size-4" />} role="Buyer/Obligor" name="Global Imports Ltd" sub="A- rating · Singapore" />
+              <Party icon={<Users className="size-4" />} role="Buyer/Obligor" name={escrow.buyer} sub="Funds escrow wallet directly" />
               <Party icon={<Wallet className="size-4" />} role="Financer wallet" name="0x4d12…aF09" sub="Fireblocks vault · MAS-regulated" />
             </div>
           </SectionCard>
