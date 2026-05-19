@@ -1,8 +1,10 @@
 import { createFileRoute, Link, notFound, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { escrows } from "@/lib/mock-data";
-import { ArrowLeft, Lock, Hash, Network, ShieldCheck, Clock, Banknote, Building2, Users, FileCheck, ExternalLink, Wallet, ArrowRight, Scale, Globe2 } from "lucide-react";
+import { ArrowLeft, Lock, Network, ShieldCheck, Clock, Banknote, Building2, Users, FileCheck, ExternalLink, Wallet, ArrowRight, Scale, Globe2, Send, XCircle, Download, Copy, Check, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/financer/escrow/$escrowId")({
   loader: ({ params }) => {
