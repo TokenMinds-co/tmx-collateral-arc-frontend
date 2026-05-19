@@ -74,7 +74,20 @@ function WalletPage() {
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <PageHeader eyebrow="Treasury" title="Wallet" subtitle="Balances, network status, and transaction history across fiat and stablecoin rails." />
+      <PageHeader
+        eyebrow="Treasury"
+        title="Wallet"
+        subtitle="MPC treasury wallet: receive, send, fund escrow, withdraw, transfer, and earn yield on idle balances."
+        actions={
+          <>
+            <Button size="sm" className="bg-brand-gradient text-primary-foreground"><ArrowDownLeft className="size-4 mr-1" /> Add Balance</Button>
+            <Button size="sm" variant="outline" onClick={() => startWithdraw(balances[0])}><ArrowUpRight className="size-4 mr-1" /> Withdraw</Button>
+            <Button size="sm" variant="outline"><Repeat className="size-4 mr-1" /> Transfer</Button>
+            <Button size="sm" variant="outline"><Zap className="size-4 mr-1" /> Fund Escrow</Button>
+            <Button size="sm" variant="outline"><Globe className="size-4 mr-1" /> Yield</Button>
+          </>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <KpiCard label="Total Liquidity" value={fmt(total)} hint="Across 3 assets" icon={<WalletIcon className="size-4" />} trend={{ value: "8.2%", positive: true }} />
