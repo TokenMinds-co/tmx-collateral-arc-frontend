@@ -71,15 +71,11 @@ function Escrow() {
   return (
     <div className="p-6 lg:p-10 max-w-[1500px] mx-auto">
       <PageHeader
-        eyebrow="On-chain Settlement"
+        eyebrow="On-chain Monitoring"
         title="Escrow Management"
-        subtitle="Create, fund, and release smart-contract escrows backing every financed receivable."
-        actions={
-          <Button className="bg-brand-gradient text-primary-foreground" onClick={() => openAction(null, "create")}>
-            <Plus className="size-4 mr-1" /> Create Escrow
-          </Button>
-        }
+        subtitle="Audit, monitor, and manually release smart-contract escrows. Escrow creation happens in the AR Pipeline."
       />
+
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-6">
         <KpiCard label="Annual Escrow Volume" value={`$${(totalYtd / 1_000_000).toFixed(2)}M`} hint="YTD across all contracts" icon={<Coins className="size-4" />} trend={{ value: "12.4%", positive: true }} />
