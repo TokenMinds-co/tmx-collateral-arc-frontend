@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
-import { transactions } from "@/lib/mock-data";
+import { transactions, type TxnRecord } from "@/lib/mock-data";
 import { ArrowLeft, Copy, ExternalLink, ArrowDownLeft, ArrowUpRight, ShieldCheck, CheckCircle2, AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
 
