@@ -8,9 +8,29 @@ import { ArrowLeft, Lock, Network, ShieldCheck, Clock, Banknote, Building2, User
 
 export const Route = createFileRoute("/financer/escrow/$escrowId")({
   loader: ({ params }) => {
-    const e = escrows.find((x) => x.id === params.escrowId);
-    if (!e) throw notFound();
-    return { escrow: e };
+    const found = escrows.find((x) => x.id === params.escrowId);
+    if (found) return { escrow: found };
+    // Synthesize a stub escrow for IDs created on-the-fly via the AR pipeline
+    // (instance-only — info disappears on reload, which is expected).
+    const seed = params.escrowId;
+    const stub = {
+      id: seed,
+      merchant: "Helios Logistics",
+      buyer: "Apex Distribution",
+      invoice: "INV-" + (10000 + (parseInt(seed.replace(/\D/g, "")) % 999)),
+      amount: 115200,
+      asset: "USDC",
+      network: "Polygon",
+      wallet: "0x" + seed.replace(/\D/g, "").padEnd(8, "0") + "Ae07Fd1eA1aE7C2C97e6e89cDa8be1A8F" .slice(0, 32),
+      contract: "0xNEW…" + seed.slice(-4),
+      multisig: "3-of-5",
+      status: "Smart Contract Created" as const,
+      created: "Jun 09, 2026",
+      maturity: "Aug 30, 2026",
+      interestRate: "9.2%",
+      ytdContribution: 0,
+    };
+    return { escrow: stub };
   },
   component: EscrowDetail,
   errorComponent: ({ error, reset }) => {
