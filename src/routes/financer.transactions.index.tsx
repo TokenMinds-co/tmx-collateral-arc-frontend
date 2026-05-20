@@ -6,7 +6,7 @@ import { transactions, type TxnKind } from "@/lib/mock-data";
 import { ArrowDownLeft, ArrowUpRight, Activity, AlertTriangle, CheckCircle2, Copy } from "lucide-react";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/financer/transactions")({
+export const Route = createFileRoute("/financer/transactions/")({
   component: TransactionsPage,
 });
 
