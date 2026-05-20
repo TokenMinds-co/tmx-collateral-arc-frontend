@@ -281,6 +281,7 @@ function PipelineDetail() {
               {action === "fund" && `Fund Escrow — ${item.escrowId}`}
               {action === "release" && `Release Escrow — ${item.escrowId}`}
               {action === "close" && `Close Position — ${item.arId}`}
+              {action === "cancel-escrow" && `Cancel Escrow — ${item.escrowId}`}
             </DialogTitle>
             <DialogDescription>
               {stage === "form" && action === "create-escrow" && "Deploy on-chain escrow contract. The deployed wallet becomes the buyer's payment address."}
@@ -290,6 +291,7 @@ function PipelineDetail() {
               {stage === "form" && action === "evidence" && "Request additional documents from merchant."}
               {stage === "form" && action === "release" && "Release locked funds via smart contract."}
               {stage === "form" && action === "close" && "Close position and finalize records."}
+              {stage === "form" && action === "cancel-escrow" && "Cancel escrow contract and refund any locked balance to treasury."}
               {stage === "sign" && "Awaiting MPC wallet signature…"}
               {stage === "done" && "Transaction confirmed."}
             </DialogDescription>
