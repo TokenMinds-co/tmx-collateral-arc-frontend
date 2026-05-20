@@ -72,7 +72,7 @@ function TransactionsPage() {
             ), sortValue: r => r.amount },
             { key: "network", header: "Network", render: r => <span className="text-xs">{r.network}</span> },
             { key: "hash", header: "Hash", render: r => (
-              <button onClick={() => copy(r.hash)} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
+              <button onClick={(e) => { e.stopPropagation(); copy(r.hash); }} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
                 {r.hash.slice(0, 8)}…{r.hash.slice(-4)} <Copy className="size-3" />
               </button>
             ) },
