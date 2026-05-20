@@ -370,6 +370,7 @@ function PipelineDetail() {
                   {action === "evidence" && "Send Request"}
                   {action === "release" && (<><Send className="size-3.5 mr-1" /> Sign & Release</>)}
                   {action === "close" && (<><CheckCircle2 className="size-3.5 mr-1" /> Close</>)}
+                  {action === "cancel-escrow" && (<><XCircle className="size-3.5 mr-1" /> Sign & Cancel</>)}
                 </Button>
               </>
             )}
