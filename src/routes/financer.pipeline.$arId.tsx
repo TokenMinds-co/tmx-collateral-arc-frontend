@@ -51,7 +51,7 @@ export const Route = createFileRoute("/financer/pipeline/$arId")({
   },
 });
 
-type ActionKind = "approve" | "reject" | "evidence" | "create-escrow" | "fund" | "release" | "close" | null;
+type ActionKind = "approve" | "reject" | "evidence" | "create-escrow" | "fund" | "release" | "close" | "cancel-escrow" | null;
 
 function PipelineDetail() {
   const { item: initial } = Route.useLoaderData();
