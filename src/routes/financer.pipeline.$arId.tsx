@@ -398,3 +398,302 @@ function Row({ k, v, mono, bold }: { k: string; v?: string; mono?: boolean; bold
     </div>
   );
 }
+
+// ============= Escrow Integrated Panel =============
+const ESCROW_SUBSTAGES = ["Created", "Funded", "Buyer Paid", "Released", "Closed"] as const;
+type EscrowSub = typeof ESCROW_SUBSTAGES[number] | null;
+
+function escrowSubFromStage(s: PipelineStage): EscrowSub {
+  if (s === "Escrow Locked") return "Created";
+  if (s === "Awaiting Funding") return "Created";
+  if (s === "Funded" || s === "Awaiting Buyer Payment") return "Funded";
+  if (s === "Released") return "Released";
+  if (s === "Closed") return "Closed";
+  return null;
+}
+
+function EscrowIntegratedPanel({ item, onAction, copy }: { item: PipelineItem; onAction: (k: ActionKind) => void; copy: (s: string) => void }) {
+  const sub = escrowSubFromStage(item.stage);
+  if (!sub && item.stage !== "Approved") return null;
+
+  if (!item.escrowAddress) {
+    return (
+      <div className="rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <div className="size-10 rounded-lg bg-brand-gradient text-white grid place-items-center"><Lock className="size-5" /></div>
+          <div>
+            <div className="text-sm font-semibold">Escrow not yet created</div>
+            <div className="text-xs text-muted-foreground">AR is approved — deploy a smart-contract escrow to receive buyer payment.</div>
+          </div>
+        </div>
+        <Button className="bg-brand-gradient text-white" onClick={() => onAction("create-escrow")}>
+          <Plus className="size-4 mr-1.5" /> Create Escrow
+        </Button>
+      </div>
+    );
+  }
+
+  const subIdx = ESCROW_SUBSTAGES.indexOf(sub as typeof ESCROW_SUBSTAGES[number]);
+
+  return (
+    <div className="rounded-2xl border bg-card shadow-soft p-5 mb-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Integrated Escrow</div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <Lock className="size-4 text-primary" />
+            <span className="font-semibold text-base">{item.escrowId}</span>
+            <span className="text-xs text-muted-foreground">· {item.network} · {item.asset} · maturity {item.maturity}</span>
+          </div>
+        </div>
+        <Link to="/financer/escrow/$escrowId" params={{ escrowId: item.escrowId! }}>
+          <Button size="sm" variant="outline" className="h-8 text-xs"><ExternalLink className="size-3.5 mr-1" /> Full escrow page</Button>
+        </Link>
+      </div>
+
+      {/* Escrow sub-stepper */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-3 mb-4 border-b">
+        {ESCROW_SUBSTAGES.map((s, idx) => {
+          const done = idx < subIdx;
+          const current = idx === subIdx;
+          return (
+            <div key={s} className="flex items-center gap-1 shrink-0">
+              <div className={cn(
+                "px-2.5 py-1 rounded-md text-[10px] font-medium whitespace-nowrap ring-1",
+                current ? "bg-primary text-primary-foreground ring-transparent" :
+                done ? "bg-success/15 text-success ring-success/30" :
+                "bg-muted/40 text-muted-foreground ring-border",
+              )}>
+                {done && <CheckCircle2 className="size-2.5 inline mr-1" />}
+                {s}
+              </div>
+              {idx < ESCROW_SUBSTAGES.length - 1 && <ArrowRight className="size-3 text-muted-foreground/50" />}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid lg:grid-cols-2 gap-4">
+        {/* Buyer payment address (the merchant/buyer-facing piece) */}
+        <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4">
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <Wallet className="size-3.5 text-primary" />
+            <span className="text-[10px] uppercase tracking-wider text-primary font-bold">Buyer payment address</span>
+          </div>
+          <div className="text-[11px] text-muted-foreground mb-2">Share this address with <span className="font-medium text-foreground">{item.buyer}</span> to settle invoice.</div>
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-background border px-3 py-2">
+            <span className="font-mono text-xs truncate">{item.escrowAddress}</span>
+            <div className="flex gap-1 shrink-0">
+              <Button size="sm" variant="ghost" className="h-7" onClick={() => copy(item.escrowAddress!)}><Copy className="size-3.5" /></Button>
+              <Button size="sm" variant="ghost" className="h-7"><ExternalLink className="size-3.5" /></Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Balance snapshot */}
+        <div className="rounded-xl border bg-muted/30 p-4">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-2">On-chain balance</div>
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground">Financer locked</div>
+              <div className="font-semibold mt-0.5">
+                {subIdx >= 1 ? `$${item.advanceAmount.toLocaleString()}` : <span className="text-muted-foreground">—</span>}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground">Buyer paid</div>
+              <div className="font-semibold mt-0.5">
+                {subIdx >= 2 ? `$${item.invoiceAmount.toLocaleString()}` : <span className="text-muted-foreground">—</span>}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground">Released</div>
+              <div className="font-semibold mt-0.5">
+                {subIdx >= 3 ? `$${item.invoiceAmount.toLocaleString()}` : <span className="text-muted-foreground">—</span>}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase text-muted-foreground">Multisig</div>
+              <div className="font-semibold mt-0.5 text-xs">3-of-5 MPC</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============= Counterparty Card =============
+function CounterpartyCard({ item }: { item: PipelineItem }) {
+  const buyer = buyerProfiles.find(b => b.name === item.buyer);
+  const merchant = financerMerchants.find(m => m.name === item.merchant);
+  return (
+    <SectionCard title="Counterparties" description="Risk-relevant context for both sides of this AR.">
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="rounded-xl border bg-muted/20 p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Building2 className="size-4 text-primary" />
+            <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Merchant</span>
+          </div>
+          <div className="font-semibold">{item.merchant}</div>
+          {merchant && (
+            <dl className="grid grid-cols-2 gap-2 mt-3 text-xs">
+              <Mini label="KYC" v={merchant.kyc} />
+              <Mini label="Risk" v={merchant.risk} />
+              <Mini label="Active AR" v={String(merchant.activeAR)} />
+              <Mini label="Exposure" v={`$${(merchant.exposure / 1000).toFixed(0)}K`} />
+            </dl>
+          )}
+        </div>
+        <div className="rounded-xl border bg-muted/20 p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <User className="size-4 text-primary" />
+            <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Buyer</span>
+          </div>
+          <div className="font-semibold">{item.buyer}</div>
+          {buyer && (
+            <dl className="grid grid-cols-2 gap-2 mt-3 text-xs">
+              <Mini label="Country" v={buyer.country} icon={<Globe className="size-3" />} />
+              <Mini label="Credit" v={buyer.credit} icon={<TrendingUp className="size-3" />} />
+              <Mini label="History" v={buyer.history} />
+              <Mini label="Exposure" v={`$${(buyer.exposure / 1000).toFixed(0)}K`} />
+            </dl>
+          )}
+        </div>
+      </div>
+    </SectionCard>
+  );
+}
+
+function Mini({ label, v, icon }: { label: string; v: string; icon?: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[9px] uppercase text-muted-foreground inline-flex items-center gap-1">{icon}{label}</div>
+      <div className="font-semibold mt-0.5">{v}</div>
+    </div>
+  );
+}
+
+// ============= Settlement Waterfall =============
+function SettlementWaterfall({ item }: { item: PipelineItem }) {
+  const interest = Math.round(item.advanceAmount * 0.018);
+  const fee = Math.round(item.advanceAmount * 0.004);
+  const financerPayout = item.advanceAmount + interest;
+  const merchantResidual = item.invoiceAmount - financerPayout - fee;
+  return (
+    <SectionCard title="Settlement Waterfall" description="How the escrow distributes funds when the buyer pays.">
+      <div className="space-y-1.5">
+        <WaterRow label="Buyer payment in" value={item.invoiceAmount} positive />
+        <WaterRow label="→ Financer principal" value={-item.advanceAmount} />
+        <WaterRow label="→ Financer interest" value={-interest} />
+        <WaterRow label="→ Platform fee" value={-fee} />
+        <div className="h-px bg-border my-2" />
+        <WaterRow label="Merchant residual" value={merchantResidual} bold positive />
+      </div>
+    </SectionCard>
+  );
+}
+
+function WaterRow({ label, value, bold, positive }: { label: string; value: number; bold?: boolean; positive?: boolean }) {
+  return (
+    <div className="flex items-center justify-between text-sm py-1">
+      <span className={cn("text-muted-foreground", bold && "text-foreground font-semibold")}>{label}</span>
+      <span className={cn("font-mono tabular-nums", bold && "font-bold", positive && value > 0 ? "text-success" : value < 0 ? "text-foreground" : "")}>
+        {value < 0 ? "-" : ""}${Math.abs(value).toLocaleString()}
+      </span>
+    </div>
+  );
+}
+
+// ============= Related Transactions =============
+function RelatedTransactions({ item }: { item: PipelineItem }) {
+  const rows = transactions.filter(t => t.ref === item.arId || (item.escrowId && t.ref === item.escrowId));
+  if (rows.length === 0) {
+    return (
+      <SectionCard title="Transactions" description="No on-chain transactions yet for this AR.">
+        <div className="text-center py-6 text-xs text-muted-foreground italic">Transactions will appear here as the lifecycle progresses.</div>
+      </SectionCard>
+    );
+  }
+  return (
+    <SectionCard title="Transactions" description="On-chain activity linked to this AR.">
+      <div className="divide-y">
+        {rows.map(t => (
+          <Link key={t.id} to="/financer/transactions/$txId" params={{ txId: t.id }} className="flex items-center justify-between gap-3 py-2.5 hover:bg-muted/30 px-2 -mx-2 rounded">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`size-7 rounded-md grid place-items-center shrink-0 ${t.amount < 0 ? "bg-destructive/10 text-destructive" : "bg-success/15 text-success"}`}>
+                {t.amount < 0 ? <ArrowUpRight className="size-3.5" /> : <ArrowDownLeft className="size-3.5" />}
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-medium truncate">{t.kind} · {t.description}</div>
+                <div className="text-[11px] text-muted-foreground font-mono">{t.id} · {t.timestamp}</div>
+              </div>
+            </div>
+            <div className={`text-sm font-semibold shrink-0 ${t.amount < 0 ? "text-foreground" : "text-success"}`}>
+              {t.amount < 0 ? "-" : "+"}${Math.abs(t.amount).toLocaleString()}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+// ============= Documents =============
+function DocumentsCard({ arId }: { arId: string }) {
+  const docs = [
+    { name: "Invoice.pdf", size: "184 KB", kind: "Invoice" },
+    { name: "Purchase-Order.pdf", size: "92 KB", kind: "PO" },
+    { name: "Bill-of-Lading.pdf", size: "1.2 MB", kind: "Shipping" },
+    { name: "Pledge-Agreement.pdf", size: "240 KB", kind: "Contract" },
+  ];
+  return (
+    <SectionCard title="Documents" description={`Supporting evidence for ${arId}.`}>
+      <div className="grid sm:grid-cols-2 gap-2">
+        {docs.map(d => (
+          <button key={d.name} className="flex items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2.5 hover:bg-muted/40 transition text-left">
+            <FileText className="size-4 text-primary shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium truncate">{d.name}</div>
+              <div className="text-[10px] text-muted-foreground">{d.kind} · {d.size}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+// ============= Activity Timeline =============
+function ActivityTimeline({ item }: { item: PipelineItem }) {
+  const stageIdx = pipelineStages.indexOf(item.stage);
+  const events = pipelineStages.slice(0, stageIdx + 1).map((s, i) => ({
+    stage: s,
+    when: i === 0 ? item.submittedOn : `+${i}d`,
+  }));
+  return (
+    <div className="rounded-2xl border bg-card shadow-soft p-5">
+      <div className="flex items-center gap-2 mb-3">
+        <Activity className="size-4 text-primary" />
+        <h3 className="font-semibold text-sm">Activity</h3>
+      </div>
+      <ol className="space-y-2.5">
+        {events.map((e, i) => (
+          <li key={e.stage} className="flex items-start gap-2.5">
+            <div className="flex flex-col items-center shrink-0">
+              <div className={cn("size-5 rounded-full grid place-items-center", i === events.length - 1 ? "bg-primary text-primary-foreground" : "bg-success/20 text-success")}>
+                {i === events.length - 1 ? <Receipt className="size-3" /> : <CheckCircle2 className="size-3" />}
+              </div>
+              {i < events.length - 1 && <div className="w-px flex-1 bg-border min-h-3 my-0.5" />}
+            </div>
+            <div className="pb-1">
+              <div className="text-xs font-semibold">{e.stage}</div>
+              <div className="text-[10px] text-muted-foreground">{e.when}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
