@@ -30,7 +30,7 @@ export const merchantPositions = [
 
 export const merchantEscrowAccounts = [
   { id: "ESC-3301", wallet: "0x9aF2c47bD81a0fE3c0bdA92e4c4fE0c93a3c12bD", network: "Polygon · USDC", buyer: "Global Imports Ltd", invoice: "INV-10021", funding: "Funded", payment: "Awaiting Payment", release: "Pending" },
-  { id: "ESC-3305", wallet: "0x1Bc8e07Fd1eA1aE7C2C97e6e89cDa8be1A8F7711", network: "Base · USDC", buyer: "Vertex Wholesale", invoice: "INV-10025", funding: "Waiting for Funding", payment: "—", release: "—" },
+  { id: "ESC-3305", wallet: "0x1Bc8e07Fd1eA1aE7C2C97e6e89cDa8be1A8F7711", network: "Base · USDC", buyer: "Vertex Wholesale", invoice: "INV-10025", funding: "Funded", payment: "Awaiting Payment", release: "—" },
   { id: "ESC-3302", wallet: "0x7e22fC0d54B12c7e3a3aF03b8C3B1c6f6F2a4a5C", network: "Polygon · USDC", buyer: "Helix Trading Co", invoice: "INV-10024", funding: "Funded", payment: "Payment Received", release: "Released" },
   { id: "ESC-3306", wallet: "0x4d31ab8e9C84cC11ce0b1A4d5C1eA7E2C9d0E812", network: "Ethereum · USDT", buyer: "Apex Distribution", invoice: "INV-10023", funding: "Smart Contract Created", payment: "—", release: "—" },
 ];
