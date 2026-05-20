@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/financer/transactions")({
 const KINDS: TxnKind[] = ["Funding", "Escrow Fund", "Settlement", "Treasury Transfer", "Yield", "Swap", "Withdraw", "Deposit"];
 
 function TransactionsPage() {
+  const navigate = useNavigate();
   const [rows] = useState(transactions);
 
   const totals = useMemo(() => {
@@ -39,9 +40,10 @@ function TransactionsPage() {
         <KpiCard label="Failed" value={String(totals.failed)} hint="requires retry" icon={<AlertTriangle className="size-4" />} />
       </div>
 
-      <SectionCard title="Transaction Log" description="Filter by kind or status. Click hash to open on explorer.">
+      <SectionCard title="Transaction Log" description="Click any row to open full transaction details.">
         <DataTable
           data={rows}
+          onRowClick={(r) => navigate({ to: "/financer/transactions/$txId", params: { txId: r.id } })}
           searchKeys={["id", "description", "ref", "hash"]}
           filters={[
             { key: "kind", label: "Kind", options: KINDS.map(v => ({ label: v, value: v })) },
@@ -70,7 +72,7 @@ function TransactionsPage() {
             ), sortValue: r => r.amount },
             { key: "network", header: "Network", render: r => <span className="text-xs">{r.network}</span> },
             { key: "hash", header: "Hash", render: r => (
-              <button onClick={() => copy(r.hash)} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
+              <button onClick={(e) => { e.stopPropagation(); copy(r.hash); }} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
                 {r.hash.slice(0, 8)}…{r.hash.slice(-4)} <Copy className="size-3" />
               </button>
             ) },
