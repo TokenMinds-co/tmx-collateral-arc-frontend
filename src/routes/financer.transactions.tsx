@@ -13,6 +13,7 @@ export const Route = createFileRoute("/financer/transactions")({
 const KINDS: TxnKind[] = ["Funding", "Escrow Fund", "Settlement", "Treasury Transfer", "Yield", "Swap", "Withdraw", "Deposit"];
 
 function TransactionsPage() {
+  const navigate = useNavigate();
   const [rows] = useState(transactions);
 
   const totals = useMemo(() => {
@@ -39,9 +40,10 @@ function TransactionsPage() {
         <KpiCard label="Failed" value={String(totals.failed)} hint="requires retry" icon={<AlertTriangle className="size-4" />} />
       </div>
 
-      <SectionCard title="Transaction Log" description="Filter by kind or status. Click hash to open on explorer.">
+      <SectionCard title="Transaction Log" description="Click any row to open full transaction details.">
         <DataTable
           data={rows}
+          onRowClick={(r) => navigate({ to: "/financer/transactions/$txId", params: { txId: r.id } })}
           searchKeys={["id", "description", "ref", "hash"]}
           filters={[
             { key: "kind", label: "Kind", options: KINDS.map(v => ({ label: v, value: v })) },
