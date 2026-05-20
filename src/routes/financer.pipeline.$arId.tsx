@@ -158,6 +158,9 @@ function PipelineDetail() {
         </div>
       </div>
 
+      {/* Integrated Escrow Lifecycle — only if escrow exists or stage past Approved */}
+      <EscrowIntegratedPanel item={item} onAction={(k) => openAction(k)} copy={copy} />
+
       <div className="grid gap-6 lg:grid-cols-3">
         {/* LEFT: details */}
         <div className="lg:col-span-2 space-y-6">
@@ -174,23 +177,13 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
-          {item.escrowAddress && (
-            <SectionCard title="Escrow Contract" description="Smart-contract escrow backing this position.">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-3">
-                <Fact label="Escrow ID" value={item.escrowId ?? "—"} />
-                <Fact label="Network" value={item.network ?? "—"} />
-                <Fact label="Asset" value={item.asset ?? "—"} />
-                <Fact label="Maturity" value={item.maturity ?? "—"} />
-              </div>
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2">
-                <span className="font-mono text-xs text-foreground truncate">{item.escrowAddress}</span>
-                <div className="flex gap-1 shrink-0">
-                  <Button size="sm" variant="ghost" className="h-7" onClick={() => copy(item.escrowAddress!)}><Copy className="size-3.5" /></Button>
-                  <Button size="sm" variant="ghost" className="h-7"><ExternalLink className="size-3.5" /></Button>
-                </div>
-              </div>
-            </SectionCard>
-          )}
+          <CounterpartyCard item={item} />
+
+          <SettlementWaterfall item={item} />
+
+          <RelatedTransactions item={item} />
+
+          <DocumentsCard arId={item.arId} />
         </div>
 
         {/* RIGHT: action panel */}
@@ -232,21 +225,24 @@ function PipelineDetail() {
                     <div className="flex justify-between mt-1"><span className="text-muted-foreground">Funding amount</span><span className="font-semibold">${item.advanceAmount.toLocaleString()}</span></div>
                     <div className="flex justify-between mt-1"><span className="text-muted-foreground">APR</span><span className="font-semibold">{item.apr}</span></div>
                   </div>
-                  <Button
-                    className="w-full bg-brand-gradient text-white"
-                    disabled={item.stage !== "Escrow Locked" && item.stage !== "Awaiting Funding"}
-                    title={item.stage !== "Escrow Locked" && item.stage !== "Awaiting Funding" ? "Escrow must be Locked before funding" : undefined}
-                    onClick={() => openAction("fund")}
-                  >
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("fund")}>
                     <Banknote className="size-4 mr-1.5" /> Fund Escrow
+                  </Button>
+                  <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("cancel-escrow")}>
+                    <XCircle className="size-4 mr-1.5" /> Cancel Escrow
                   </Button>
                 </>
               )}
               {(item.stage === "Funded" || item.stage === "Awaiting Buyer Payment") && (
-                <div className="rounded-lg bg-warning/10 border border-warning/20 p-3 text-xs text-warning-foreground">
-                  <AlertCircle className="size-3.5 inline mr-1" />
-                  Awaiting buyer payment to escrow. Smart contract will auto-release on maturity.
-                </div>
+                <>
+                  <div className="rounded-lg bg-warning/10 border border-warning/20 p-3 text-xs text-warning-foreground">
+                    <AlertCircle className="size-3.5 inline mr-1" />
+                    Awaiting buyer payment to escrow. Smart contract will auto-release on maturity.
+                  </div>
+                  <Button variant="outline" className="w-full" onClick={() => openAction("release")}>
+                    <Send className="size-4 mr-1.5" /> Manual Release
+                  </Button>
+                </>
               )}
               {item.stage === "Released" && (
                 <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("close")}>
@@ -265,8 +261,11 @@ function PipelineDetail() {
               </div>
             </div>
           </div>
+
+          <ActivityTimeline item={item} />
         </div>
       </div>
+
 
       {/* ACTION DIALOG */}
       <Dialog open={action !== null} onOpenChange={(o) => { if (!o) { setAction(null); setStageDlg("form"); } }}>
