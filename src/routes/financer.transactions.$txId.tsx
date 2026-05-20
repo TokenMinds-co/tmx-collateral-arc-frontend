@@ -131,7 +131,7 @@ function TxDetail() {
           {related.length > 0 && (
             <SectionCard title="Related Transactions" description="Same hash or same reference.">
               <div className="divide-y">
-                {related.map(r => (
+                {related.map((r: TxnRecord) => (
                   <Link key={r.id} to="/financer/transactions/$txId" params={{ txId: r.id }} className="flex items-center justify-between gap-3 py-2.5 hover:bg-muted/30 px-2 -mx-2 rounded">
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">{r.kind} · {r.description}</div>
