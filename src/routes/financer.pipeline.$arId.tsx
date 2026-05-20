@@ -15,7 +15,7 @@ import {
   ShieldCheck, Wallet, Copy, ExternalLink, AlertCircle, CheckCircle2, ArrowRight, Plus,
   Building2, User, Globe, TrendingUp, FileText, Activity, Receipt, ArrowDownLeft, ArrowUpRight, XCircle,
 } from "lucide-react";
-import { Link as LinkIcon } from "lucide-react";
+
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
