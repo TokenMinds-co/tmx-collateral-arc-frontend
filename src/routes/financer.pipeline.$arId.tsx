@@ -108,6 +108,8 @@ function PipelineDetail() {
       advance("Released");
     } else if (action === "close") {
       advance("Closed");
+    } else if (action === "cancel-escrow") {
+      advance("Closed");
     }
   }
 
