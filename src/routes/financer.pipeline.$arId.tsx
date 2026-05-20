@@ -337,7 +337,7 @@ function PipelineDetail() {
               placeholder={action === "reject" ? "Reason for rejection…" : "List required documents…"} />
           )}
 
-          {stage === "form" && (action === "approve" || action === "release" || action === "close") && (
+          {stage === "form" && (action === "approve" || action === "release" || action === "close" || action === "cancel-escrow") && (
             <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1">
               <div className="flex justify-between"><span className="text-muted-foreground">Merchant</span><span className="font-medium">{item.merchant}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-medium">${item.invoiceAmount.toLocaleString()}</span></div>
