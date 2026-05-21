@@ -116,22 +116,20 @@ function FinancerDashboard() {
             action={<Button asChild size="sm" variant="outline"><Link to="/financer/ar-verification">View all</Link></Button>}
           >
             <DataTable
-              data={financerPipeline}
+              data={pipelineRows}
               searchKeys={["merchant", "invoice"]}
-              onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922" } })}
+              empty="No receivables submitted yet."
+              onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: r.arId } })}
               columns={[
-                { key: "merchant", header: "Merchant" },
-                { key: "invoice", header: "Invoice" },
+                { key: "merchant", header: "Buyer" },
+                { key: "invoice", header: "AR" },
                 { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
-                { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-                { key: "act", header: "", render: r => {
-                  const arId = pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922";
-                  return (
-                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId } }); }}>
-                      Open AR <ArrowRight className="size-3 ml-1" />
-                    </Button>
-                  );
-                }},
+                { key: "status", header: "Stage", render: r => <StatusBadge status={r.status} /> },
+                { key: "act", header: "", render: r => (
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId: r.arId } }); }}>
+                    Open AR <ArrowRight className="size-3 ml-1" />
+                  </Button>
+                )},
               ]}
             />
           </SectionCard>
