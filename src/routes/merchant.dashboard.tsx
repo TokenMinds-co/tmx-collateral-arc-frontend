@@ -24,6 +24,7 @@ function MerchantDashboard() {
   const { data: wallet } = useWallet(merchantId ?? "");
 
   // Pipeline buckets (using merchant-facing labels)
+  const submitted = ars.filter(a => ["Submitted", "Under Review", "Approved"].includes(a.current_stage as ARStage));
   const awaitingBuyer = escrows.filter(e => e.escrow_status === "Shared");
   const incoming = ars.filter(a => a.current_stage === "Buyer Funded Escrow");
   const activeMonitoring = ars.filter(a =>
