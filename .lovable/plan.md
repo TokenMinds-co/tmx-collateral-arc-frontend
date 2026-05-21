@@ -1,88 +1,139 @@
-# Financier Dashboard — Pipeline Refactor Plan
+# AR Financing Platform — Operational Refactor Plan
 
-Restructure the Financer Portal from fragmented modules into a single lifecycle-driven pipeline. Every AR moves through a Kanban board, and each card surfaces its **Next Action**.
+Move the platform from disconnected mock screens to a synchronized, persistent, escrow-first financing system. Both portals (Merchant + Financier) read/write the same lifecycle state through Lovable Cloud (Supabase).
 
-## 1. Navigation (sidebar)
+---
 
-New order in `src/lib/financer-nav.tsx`:
+## 1. New Unified Lifecycle (10 stages)
 
-1. Dashboard (overview only — no actions)
-2. **AR Pipeline** (new, main module)
-3. Wallet
-4. Portfolio (monitoring only)
-5. Escrow Management (monitoring/audit only)
-6. Transactions (new)
-7. Compliance
-
-Remove standalone: AR Verification, Financing (functionality absorbed into Pipeline). Old routes redirect to `/financer/pipeline`.
-
-## 2. Unified Lifecycle Model
-
-Introduce a single `ARPipelineItem` type in `src/lib/mock-data.ts` joining AR + financing + escrow + position into one record with one stage field:
+Replace existing stages with the correct trade-finance order:
 
 ```
-Submitted → Under Review → Approved → Escrow Locked →
-Awaiting Funding → Funded → Awaiting Buyer Payment → Released → Closed
+Submitted
+ → Under Review
+ → Approved
+ → Escrow Created
+ → Escrow Shared With Buyer
+ → Buyer Funded Escrow
+ → Financing Sent To Merchant
+ → Awaiting Shipment Completion
+ → Escrow Released
+ → Closed
 ```
 
-Each item carries: AR ID, merchant, buyer, invoice amount, advance amount, collateral value, escrow status, risk score, APR, due date, **nextAction** (computed from stage), wallet address (when escrow exists), txn history.
+Key change: **Financing transfer happens AFTER buyer funds escrow**, not before. Release / Close only appear during/after shipment.
 
-Remove deprecated statuses: Completed, Partially Funded, Repayment*.
+Stage → primary CTA mapping (financier):
 
-## 3. AR Pipeline (new main module)
+| Stage | CTA |
+|---|---|
+| Submitted | Review AR |
+| Under Review | Approve / Reject |
+| Approved | Create Escrow |
+| Escrow Created | Share Escrow With Buyer |
+| Escrow Shared | (await buyer funding) |
+| Buyer Funded | Send Financing To Merchant |
+| Financing Sent | (await shipment) |
+| Awaiting Shipment | Release Escrow |
+| Released | Close Position |
+| Closed | — |
 
-`src/routes/financer.pipeline.tsx` — horizontal Kanban board with 9 columns matching the lifecycle stages. Each card shows AR ID, merchant, buyer, amounts, risk, APR, due date, and a prominent **Next Action** button.
+---
 
-`src/routes/financer.pipeline.$arId.tsx` — full-page detail with stage timeline + the contextual action panel:
+## 2. Enable Lovable Cloud + Schema
 
-- **Submitted / Under Review** → Approve / Reject / Request Evidence
-- **Approved** → Create Escrow form (stablecoin, network, maturity, APR, amount) → Deploy → moves to *Escrow Locked*
-- **Escrow Locked / Awaiting Funding** → Fund Escrow (shows treasury balance, escrow address) — disabled if escrow not locked → moves to *Funded* + auto-creates Position + Transaction record
-- **Funded / Awaiting Buyer Payment** → read-only monitoring
-- **Released** → auto-closes position → moves to *Closed*
+Enable Lovable Cloud and create persistent tables (single source of truth):
 
-Guardrail: Released escrow cannot coexist with an Active position (enforced by single stage field).
+- `accounts_receivable` — ar_number, merchant_id, buyer_name, invoice_amount, financing_amount, current_stage, due_date, risk_score, apr
+- `escrows` — ar_id, wallet_address, stablecoin, network, escrow_status, buyer_funded_amount, financed_amount, shared_with_buyer_at, funded_at, released_at
+- `financing_positions` — ar_id, financier_id, principal_amount, apr, financing_status, sent_at
+- `transactions` — tx_hash, ar_id, escrow_id, tx_type, amount, status, block_number, created_at
+- `wallets` — user_id, wallet_address, stablecoin_balance
+- `stage_events` — ar_id, from_stage, to_stage, actor, created_at (audit trail)
 
-## 4. Dashboard (overview-only)
+RLS: Merchant sees only own ARs; financier sees all. `has_role()` via separate `user_roles` table.
 
-`src/routes/financer.dashboard.tsx` — strip operational CTAs. Show: pending AR reviews count, escrows awaiting funding, active positions, wallet balance, risk alerts, recent transactions. All cards link into Pipeline / Wallet / Portfolio.
+Auth: keep existing mock auth (user explicitly allowed). Seed users + sample ARs so the UI is populated on first load.
 
-## 5. Wallet
+---
 
-Keep existing `financer.wallet.tsx`; verify treasury/USDC/USDT/Yield balances, Withdraw, Swap, Yield, Transfer. Used during Fund Escrow flow.
+## 3. Financier Pipeline Refactor
 
-## 6. Portfolio (monitoring only)
+- **Kanban board** (`/financer/pipeline`) — 10 columns matching new lifecycle, reads from `accounts_receivable.current_stage` via React Query
+- **AR detail** (`/financer/pipeline/$arId`) — stage-gated action panel:
+  - Approved → **Create Escrow** form (stablecoin, network, APR, maturity, amount, buyer wallet) → inserts `escrows` row, advances stage
+  - Escrow Created → **Share Escrow With Buyer** button → marks shared, advances stage
+  - Buyer Funded → **Send Financing To Merchant** → creates financing_position + transaction, debits financier wallet, credits merchant wallet, advances stage
+  - Awaiting Shipment → **Release Escrow** → releases funds, advances stage
+  - Released → **Close Position** → archives
+- Embedded escrow mini-stepper, buyer payment address with copy, on-chain balance snapshot
+- Remove early Release/Close buttons (only show in correct stage)
+- Add a **dev-only "Simulate Buyer Funding"** button on Escrow Shared stage to advance demo flow (since no real on-chain listener)
 
-`src/routes/financer.portfolio.index.tsx` + detail — remove any funding actions. Show: active/closed positions, exposure, APR, concentration, insurance, settlement ETA, risk.
+Pipeline card shows: stage, next action, escrow status, buyer payment status, financing status, risk, APR, due date.
 
-## 7. Escrow Management → Monitoring Console
+---
 
-`src/routes/financer.escrow.index.tsx` — search/audit/explorer links/manual release/compliance. **Remove "Create Escrow"** button (creation only via Pipeline). Detail page keeps release controls.
+## 4. Merchant Portal Refactor
 
-## 8. Transactions (new)
+Align merchant view with new lifecycle. Merchant-facing stage labels:
 
-`src/routes/financer.transactions.tsx` — unified log: funding transfers, escrow funding, settlement payouts, wallet transfers, yield deposits, swaps, failed tx. Filterable table.
+```
+Submitted → Under Review → Approved → Escrow Created
+→ Escrow Shared With Buyer → Buyer Funding Pending
+→ Financing Incoming → Financing Received
+→ Awaiting Shipment Completion → Settlement Completed → Closed
+```
 
-## 9. Files
+- Merchant dashboard new widgets: **Escrows Awaiting Buyer Funding**, **Financing Incoming**, **Active Escrow Monitoring**, **Recent Funding Activity**
+- Merchant AR detail mirrors financier stage, shows escrow address / buyer funding progress / financing receipts (read-only)
+- Wallet balance updates when financing arrives
 
-**Create**
-- `src/routes/financer.pipeline.tsx` (Kanban board)
-- `src/routes/financer.pipeline.$arId.tsx` (detail + actions)
-- `src/routes/financer.transactions.tsx`
+---
 
-**Update**
-- `src/lib/mock-data.ts` — add `ARPipelineItem[]`, `pipelineStages`, `nextActionFor()`, transactions log
-- `src/lib/financer-nav.tsx` — new sidebar order
-- `src/routes/financer.dashboard.tsx` — overview-only
-- `src/routes/financer.escrow.index.tsx` — remove create, monitoring focus
-- `src/routes/financer.portfolio.index.tsx` — remove actions
-- `src/routes/financer.ar-verification.tsx`, `financer.financing.tsx`, `financer.decisions.tsx` — redirect to `/financer/pipeline`
+## 5. Persistence + Sync Rules
 
-**Keep**
-- `financer.wallet.tsx`, `financer.compliance.tsx`, escrow/portfolio detail pages (with action constraints)
+Every action persists via TanStack Server Functions (`createServerFn` + `requireSupabaseAuth`):
+- Insert/update DB row
+- Append `stage_events` audit entry
+- Generate realistic fake `tx_hash` (`0x...`), block number, timestamp
+- Update wallet balances
+- `queryClient.invalidateQueries` so both portals (if open) re-fetch
 
-## 10. UX Principles
+No more toast-only actions. No `globalThis` state.
 
-- Every card answers: *current stage*, *next action*, *what unlocks next stage*.
-- Actions are stage-gated (cannot Fund before Locked; cannot have Released + Active).
-- Institutional fintech aesthetic (Linear/Stripe/Fireblocks): clean kanban columns, dense cards, accent-only color for next-action CTAs.
+---
+
+## 6. Files
+
+**New / heavy edits**
+- `src/integrations/supabase/*` (auto-generated when Cloud enabled)
+- `src/lib/ar.functions.ts` — `listARs`, `getAR`, `approveAR`, `createEscrow`, `shareEscrow`, `simulateBuyerFunding`, `sendFinancing`, `releaseEscrow`, `closePosition`
+- `src/lib/merchant.functions.ts` — merchant-scoped reads
+- `src/lib/lifecycle.ts` — stage enum, CTA map, allowed-transition guard
+- `src/routes/financer.pipeline.tsx` (10-col board, live data)
+- `src/routes/financer.pipeline.$arId.tsx` (new action panel)
+- `src/routes/merchant.dashboard.tsx`, `merchant.receivables.tsx`, `merchant.escrow.tsx` (live data + new widgets)
+- Migration: create all tables + RLS + seed
+
+**Updates**
+- `src/lib/mock-data.ts` → reduced to seed helpers only (or removed)
+- `src/lib/financer-nav.tsx` — unchanged
+
+---
+
+## 7. Out of Scope (this pass)
+
+- Real on-chain integration (buyer funding is simulated by button or webhook stub)
+- Real auth provider swap (mock auth stays)
+- Disputes, partial funding, multi-tranche financing
+
+---
+
+## 8. Confirmation needed
+
+1. **Enable Lovable Cloud** for persistence — required for "operational" behavior. OK?
+2. **Buyer funding simulation**: ship a "Simulate Buyer Funding" dev button (fastest demo path), or also expose a `/api/public/escrow-funded` webhook?
+3. **Auth**: keep current mock auth, or migrate to Lovable Cloud email/password now?
+
+Once confirmed I'll execute end-to-end.
