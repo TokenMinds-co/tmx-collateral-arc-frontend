@@ -8,7 +8,7 @@ import {
 const items: NavItem[] = [
   { to: "/merchant/dashboard", label: "Dashboard", icon: <LayoutDashboard className="size-4" /> },
   { to: "/merchant/receivables", label: "Add Receivable", icon: <FilePlus className="size-4" /> },
-  { to: "/merchant/wallet", label: "Wallet", icon: <Wallet className="size-4" /> },
+  { to: "/merchant/wallet", label: "Wallet and Transactions", icon: <Wallet className="size-4" /> },
   { to: "/merchant/positions", label: "Positions", icon: <Layers className="size-4" />, activePaths: ["/merchant/contracts"] },
   { to: "/merchant/escrow", label: "Escrow Accounts", icon: <Lock className="size-4" /> },
   { to: "/merchant/documents", label: "Documents", icon: <FolderArchive className="size-4" /> },
