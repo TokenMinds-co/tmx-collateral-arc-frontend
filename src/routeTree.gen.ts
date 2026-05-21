@@ -35,6 +35,7 @@ import { Route as FinancerComplianceRouteImport } from './routes/financer.compli
 import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
 import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
 import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
+import { Route as MerchantTransactionsIndexRouteImport } from './routes/merchant.transactions.index'
 import { Route as MerchantReceivablesIndexRouteImport } from './routes/merchant.receivables.index'
 import { Route as MerchantPositionsIndexRouteImport } from './routes/merchant.positions.index'
 import { Route as MerchantEscrowIndexRouteImport } from './routes/merchant.escrow.index'
@@ -183,6 +184,12 @@ const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
   path: '/$arId',
   getParentRoute: () => ArVerificationRoute,
 } as any)
+const MerchantTransactionsIndexRoute =
+  MerchantTransactionsIndexRouteImport.update({
+    id: '/transactions/',
+    path: '/transactions/',
+    getParentRoute: () => MerchantRoute,
+  } as any)
 const MerchantReceivablesIndexRoute =
   MerchantReceivablesIndexRouteImport.update({
     id: '/receivables/',
@@ -321,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/merchant/escrow/': typeof MerchantEscrowIndexRoute
   '/merchant/positions/': typeof MerchantPositionsIndexRoute
   '/merchant/receivables/': typeof MerchantReceivablesIndexRoute
+  '/merchant/transactions/': typeof MerchantTransactionsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -360,6 +368,7 @@ export interface FileRoutesByTo {
   '/merchant/escrow': typeof MerchantEscrowIndexRoute
   '/merchant/positions': typeof MerchantPositionsIndexRoute
   '/merchant/receivables': typeof MerchantReceivablesIndexRoute
+  '/merchant/transactions': typeof MerchantTransactionsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -406,6 +415,7 @@ export interface FileRoutesById {
   '/merchant/escrow/': typeof MerchantEscrowIndexRoute
   '/merchant/positions/': typeof MerchantPositionsIndexRoute
   '/merchant/receivables/': typeof MerchantReceivablesIndexRoute
+  '/merchant/transactions/': typeof MerchantTransactionsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/merchant/escrow/'
     | '/merchant/positions/'
     | '/merchant/receivables/'
+    | '/merchant/transactions/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -492,6 +503,7 @@ export interface FileRouteTypes {
     | '/merchant/escrow'
     | '/merchant/positions'
     | '/merchant/receivables'
+    | '/merchant/transactions'
   id:
     | '__root__'
     | '/'
@@ -537,6 +549,7 @@ export interface FileRouteTypes {
     | '/merchant/escrow/'
     | '/merchant/positions/'
     | '/merchant/receivables/'
+    | '/merchant/transactions/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -731,6 +744,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/ar-verification/$arId'
       preLoaderRoute: typeof ArVerificationArIdRouteImport
       parentRoute: typeof ArVerificationRoute
+    }
+    '/merchant/transactions/': {
+      id: '/merchant/transactions/'
+      path: '/transactions'
+      fullPath: '/merchant/transactions/'
+      preLoaderRoute: typeof MerchantTransactionsIndexRouteImport
+      parentRoute: typeof MerchantRoute
     }
     '/merchant/receivables/': {
       id: '/merchant/receivables/'
@@ -1007,6 +1027,7 @@ interface MerchantRouteChildren {
   MerchantTransactionsTxIdRoute: typeof MerchantTransactionsTxIdRoute
   MerchantEscrowIndexRoute: typeof MerchantEscrowIndexRoute
   MerchantReceivablesIndexRoute: typeof MerchantReceivablesIndexRoute
+  MerchantTransactionsIndexRoute: typeof MerchantTransactionsIndexRoute
 }
 
 const MerchantRouteChildren: MerchantRouteChildren = {
@@ -1019,6 +1040,7 @@ const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantTransactionsTxIdRoute: MerchantTransactionsTxIdRoute,
   MerchantEscrowIndexRoute: MerchantEscrowIndexRoute,
   MerchantReceivablesIndexRoute: MerchantReceivablesIndexRoute,
+  MerchantTransactionsIndexRoute: MerchantTransactionsIndexRoute,
 }
 
 const MerchantRouteWithChildren = MerchantRoute._addFileChildren(
