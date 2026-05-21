@@ -13,6 +13,7 @@ export const Route = createFileRoute("/merchant/wallet")({
 function fmt(n: number) { return "$" + Number(n || 0).toLocaleString(); }
 
 function WalletPage() {
+  const navigate = useNavigate();
   const session = getSession();
   const merchantId = session?.userId;
   const { data: wallet, isLoading: wLoading } = useWallet(merchantId ?? "");
@@ -91,7 +92,7 @@ function WalletPage() {
               <tbody>
                 {txs.map((t: any) => {
                   const inboundRow = t.tx_type === "Financing Sent to Merchant";
-                  const openDetail = () => window.open(`/merchant/transactions/${t.tx_number}`, "_blank", "noopener,noreferrer");
+                  const openDetail = () => navigate({ to: "/merchant/transactions/$txId", params: { txId: t.tx_number } });
                   return (
                     <tr key={t.id} onClick={openDetail} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer transition">
                       <td className="px-2 py-2.5">
