@@ -89,17 +89,67 @@ export function useTransaction(txNumber: string) {
   });
 }
 
+// Transactions filtered to the ARs owned by a merchant.
+export function useTransactionsForMerchant(merchantId?: string) {
+  return useQuery({
+    queryKey: ["transactions-merchant", merchantId ?? "none"],
+    queryFn: async () => {
+      if (!merchantId) return [];
+      const { data: ars } = await supabase
+        .from("accounts_receivable")
+        .select("id, ar_number, buyer_name, merchant_id")
+        .eq("merchant_id", merchantId);
+      const arIds = (ars ?? []).map(a => a.id);
+      if (arIds.length === 0) return [];
+      const { data: txs, error } = await supabase
+        .from("transactions")
+        .select("*")
+        .in("ar_id", arIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const byId = new Map((ars ?? []).map(a => [a.id, a]));
+      return (txs ?? []).map(t => ({ ...t, ar: t.ar_id ? byId.get(t.ar_id) ?? null : null }));
+    },
+    enabled: !!merchantId,
+  });
+}
+
 export function useEscrowList() {
   return useQuery({
     queryKey: ["escrows"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("escrows")
-        .select("*, accounts_receivable(ar_number, buyer_name, merchant_id)")
+        .select("*, accounts_receivable(ar_number, buyer_name, merchant_id, financing_amount, invoice_amount, apr, due_date)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
+  });
+}
+
+// Escrows scoped to one merchant (via AR join).
+export function useEscrowsForMerchant(merchantId?: string) {
+  return useQuery({
+    queryKey: ["escrows-merchant", merchantId ?? "none"],
+    queryFn: async () => {
+      if (!merchantId) return [];
+      const { data: ars } = await supabase
+        .from("accounts_receivable")
+        .select("id, ar_number, buyer_name, financing_amount, invoice_amount, current_stage")
+        .eq("merchant_id", merchantId);
+      const arIds = (ars ?? []).map(a => a.id);
+      if (arIds.length === 0) return [];
+      const { data: escrows, error } = await supabase
+        .from("escrows")
+        .select("*")
+        .in("ar_id", arIds)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const byId = new Map((ars ?? []).map(a => [a.id, a]));
+      return (escrows ?? []).map(e => ({ ...e, ar: byId.get(e.ar_id) ?? null }));
+    },
+    enabled: !!merchantId,
   });
 }
 
@@ -113,7 +163,16 @@ export function useEscrow(escrowNumber: string) {
         .eq("escrow_number", escrowNumber)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (!data) return null;
+      const { data: txs } = await supabase
+        .from("transactions")
+        .select("*")
+        .eq("escrow_id", data.id)
+        .order("created_at", { ascending: false });
+      const { data: merchant } = data.accounts_receivable?.merchant_id
+        ? await supabase.from("app_users").select("*").eq("id", data.accounts_receivable.merchant_id).maybeSingle()
+        : { data: null as any };
+      return { ...data, transactions: txs ?? [], merchant };
     },
   });
 }
@@ -136,7 +195,9 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["ar-list"] });
   qc.invalidateQueries({ queryKey: ["ar"] });
   qc.invalidateQueries({ queryKey: ["transactions"] });
+  qc.invalidateQueries({ queryKey: ["transactions-merchant"] });
   qc.invalidateQueries({ queryKey: ["escrows"] });
+  qc.invalidateQueries({ queryKey: ["escrows-merchant"] });
   qc.invalidateQueries({ queryKey: ["escrow"] });
   qc.invalidateQueries({ queryKey: ["wallet"] });
 }
@@ -155,9 +216,7 @@ async function advanceStage(arId: string, fromStage: ARStage, toStage: ARStage, 
 export function useApproveAR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => {
-      await advanceStage(arId, "Under Review", "Approved");
-    },
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Under Review", "Approved"); },
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -165,9 +224,7 @@ export function useApproveAR() {
 export function useStartReview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => {
-      await advanceStage(arId, "Submitted", "Under Review");
-    },
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Under Review"); },
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -187,7 +244,7 @@ export interface CreateEscrowInput {
   stablecoin: string;
   network: string;
   apr: number;
-  maturityDate: string; // ISO date
+  maturityDate: string;
   amount: number;
 }
 
@@ -264,13 +321,29 @@ export function useSimulateBuyerFunding() {
   });
 }
 
+// Trigger the public webhook (same effect as simulate, but via HTTP — proves the integration path).
+export function useWebhookBuyerFunding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ escrowNumber, amount }: { escrowNumber: string; amount: number }) => {
+      const res = await fetch("/api/public/escrow-funded", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ escrow_number: escrowNumber, amount }),
+      });
+      if (!res.ok) throw new Error(`Webhook failed: ${res.status} ${await res.text()}`);
+      return res.json();
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
 export function useSendFinancing() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({
       arId, escrowId, merchantId, amount, apr,
     }: { arId: string; escrowId: string; merchantId: string; amount: number; apr: number }) => {
-      // Wallets
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
         supabase.from("wallets").select("*").eq("user_id", merchantId).maybeSingle(),
@@ -287,7 +360,6 @@ export function useSendFinancing() {
           .update({ balance: Number(merchantWallet.balance) + amount })
           .eq("id", merchantWallet.id);
       }
-      // Financing position
       await supabase.from("financing_positions").insert({
         position_number: nextNumber("POS"),
         ar_id: arId,
@@ -296,12 +368,10 @@ export function useSendFinancing() {
         apr,
         financing_status: "Active",
       });
-      // Escrow update
       await supabase
         .from("escrows")
         .update({ escrow_status: "Financed", financed_amount: amount })
         .eq("id", escrowId);
-      // Transaction
       await supabase.from("transactions").insert({
         tx_number: nextNumber("TX"),
         tx_hash: fakeTxHash(),
@@ -316,7 +386,6 @@ export function useSendFinancing() {
         to_address: merchantWallet?.wallet_address ?? "0xMerchant",
       });
       await advanceStage(arId, "Buyer Funded Escrow", "Financing Sent To Merchant", "Capital transferred to merchant");
-      // Auto-progress to awaiting shipment (sent → awaiting are tightly coupled)
       await advanceStage(arId, "Financing Sent To Merchant", "Awaiting Shipment Completion", "Merchant notified; awaiting fulfillment");
     },
     onSuccess: () => invalidateAll(qc),
