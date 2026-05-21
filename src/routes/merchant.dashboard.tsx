@@ -183,20 +183,27 @@ function MerchantDashboard() {
             {recentActivity.map(t => {
               const inbound = t.tx_type === "Financing Sent to Merchant";
               return (
-                <li key={t.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`size-8 rounded-lg grid place-items-center shrink-0 ${inbound ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
-                      {inbound ? <ArrowDownLeft className="size-4" /> : <Clock className="size-4" />}
+                <li key={t.id}>
+                  <Link
+                    to="/merchant/transactions/$txId"
+                    params={{ txId: t.id }}
+                    className="py-2.5 flex items-center justify-between gap-3 text-sm hover:bg-muted/40 rounded-md px-2 -mx-2 transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`size-8 rounded-lg grid place-items-center shrink-0 ${inbound ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
+                        {inbound ? <ArrowDownLeft className="size-4" /> : <Clock className="size-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{t.tx_type}</div>
+                        <div className="text-[11px] text-muted-foreground font-mono truncate">{t.tx_number} · {(t as any).ar?.ar_number ?? "—"}</div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{t.tx_type}</div>
-                      <div className="text-[11px] text-muted-foreground font-mono truncate">{t.tx_number} · {(t as any).ar?.ar_number ?? "—"}</div>
+                    <div className={`text-sm font-semibold shrink-0 ${inbound ? "text-success" : "text-foreground"}`}>
+                      {inbound ? "+" : ""}{fmt(Number(t.amount))}
                     </div>
-                  </div>
-                  <div className={`text-sm font-semibold shrink-0 ${inbound ? "text-success" : "text-foreground"}`}>
-                    {inbound ? "+" : ""}{fmt(Number(t.amount))}
-                  </div>
+                  </Link>
                 </li>
+
               );
             })}
           </ul>
