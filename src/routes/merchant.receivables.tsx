@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
@@ -6,15 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
-import { merchantReceivables } from "@/lib/mock-data";
-import { useDetailSheet } from "@/components/detail-sheet";
+import { useARList, useCreateAR } from "@/lib/ar-queries";
+import { getSession } from "@/lib/auth";
+import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
+import { toast } from "sonner";
 import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2, Loader2, Mail, Smartphone, BadgeCheck, Lock, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/merchant/receivables")({
   component: MerchantReceivables,
 });
 
-function fmt(n: number) { return "$" + n.toLocaleString(); }
+function fmt(n: number) { return "$" + Number(n || 0).toLocaleString(); }
 
 const STEPS = [
   { id: 1, title: "Invoice Details", icon: FileUp },
@@ -23,17 +25,82 @@ const STEPS = [
   { id: 4, title: "e-Sign Agreement", icon: FileSignature },
 ];
 
+interface FormState {
+  invoiceNumber: string;
+  amount: string;
+  currency: string;
+  dueDate: string;
+  buyer: string;
+  fromCity: string;
+  toCity: string;
+}
+
+const DEFAULTS: FormState = {
+  invoiceNumber: "",
+  amount: "",
+  currency: "USD",
+  dueDate: "",
+  buyer: "",
+  fromCity: "",
+  toCity: "",
+};
+
 function MerchantReceivables() {
-  const { open: openSheet } = useDetailSheet();
+  const navigate = useNavigate();
+  const session = getSession();
+  const merchantId = session?.userId;
+
+  const { data: ars = [], isLoading } = useARList(merchantId);
+  const createAR = useCreateAR();
+
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [done, setDone] = useState(false);
   const [agree, setAgree] = useState(false);
+  const [form, setForm] = useState<FormState>(DEFAULTS);
 
-  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); };
+  const update = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
+
+  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); setForm(DEFAULTS); };
+
+  async function submit() {
+    if (!merchantId) { toast.error("Sign in as a merchant first."); return; }
+    const amount = Number(String(form.amount).replace(/[^0-9.]/g, ""));
+    if (!form.invoiceNumber || !form.buyer || !amount || !form.dueDate) {
+      toast.error("Missing invoice details — please complete Step 1.");
+      setStep(1);
+      return;
+    }
+    try {
+      const inserted = await createAR.mutateAsync({
+        merchantId,
+        buyerName: form.buyer,
+        invoiceAmount: amount,
+        financingAmount: Math.round(amount * 0.9),
+        dueDate: form.dueDate,
+      });
+      setDone(true);
+      toast.success(`Receivable ${inserted?.ar_number ?? ""} submitted — financier notified.`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not submit receivable.");
+    }
+  }
+
+  // Map DB rows to table-friendly shape.
+  const rows = ars.map(a => ({
+    id: a.ar_number,
+    buyer: a.buyer_name,
+    amount: Number(a.financing_amount),
+    due: new Date(a.due_date).toLocaleDateString(undefined, { month: "short", day: "2-digit", year: "numeric" }),
+    status: merchantStageLabel(a.current_stage as ARStage),
+    rawStage: a.current_stage,
+  }));
+
+  const buyers = Array.from(new Set(rows.map(r => r.buyer))).map(v => ({ label: v, value: v }));
+  const statuses = Array.from(new Set(rows.map(r => r.status))).map(v => ({ label: v, value: v }));
 
   return (
-    <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
+    <div className="p-4 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader
         title="Receivables Submission"
         subtitle="Submit and track invoice-backed receivables for financing."
@@ -52,7 +119,7 @@ function MerchantReceivables() {
                   <CheckCircle2 className="size-14 text-success" />
                   <div className="text-lg font-semibold">Submission complete</div>
                   <p className="text-sm text-muted-foreground max-w-sm">
-                    Your receivable is queued for financer verification. You'll be notified when financing is approved.
+                    Your receivable is now in the financier's pipeline under <b>Submitted</b>. You'll be notified as it progresses.
                   </p>
                   <Button onClick={close} className="mt-2">Close</Button>
                 </div>
@@ -60,17 +127,19 @@ function MerchantReceivables() {
                 <>
                   <Stepper step={step} />
                   <div className="py-3 min-h-[260px]">
-                    {step === 1 && <Step1 />}
-                    {step === 2 && <Step2 />}
+                    {step === 1 && <Step1 form={form} update={update} />}
+                    {step === 2 && <Step2 form={form} update={update} />}
                     {step === 3 && <Step3 />}
                     {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
                   </div>
                   <DialogFooter className="flex justify-between sm:justify-between">
-                    <Button variant="outline" disabled={step === 1} onClick={() => setStep(step - 1)}>Back</Button>
+                    <Button variant="outline" disabled={step === 1 || createAR.isPending} onClick={() => setStep(step - 1)}>Back</Button>
                     {step < 4 ? (
                       <Button onClick={() => setStep(step + 1)} className="bg-brand-gradient text-primary-foreground">Continue</Button>
                     ) : (
-                      <Button disabled={!agree} onClick={() => setDone(true)} className="bg-brand-gradient text-primary-foreground">Sign &amp; Submit</Button>
+                      <Button disabled={!agree || createAR.isPending} onClick={submit} className="bg-brand-gradient text-primary-foreground">
+                        {createAR.isPending ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Submitting…</> : "Sign & Submit"}
+                      </Button>
                     )}
                   </DialogFooter>
                 </>
@@ -80,23 +149,28 @@ function MerchantReceivables() {
         }
       />
 
-      <DataTable
-        data={merchantReceivables}
-        searchKeys={["id", "buyer"]}
-        onRowClick={(r) => openSheet({ kind: "receivable", data: r })}
-        filters={[
-          { key: "status", label: "Status", options: ["Submitted","Under Review","Approved","Funded","Repaid"].map(v => ({ label: v, value: v })) },
-          { key: "buyer", label: "Buyer", options: Array.from(new Set(merchantReceivables.map(r => r.buyer))).map(v => ({ label: v, value: v })) },
-        ]}
-        columns={[
-          { key: "id", header: "Invoice ID" },
-          { key: "buyer", header: "Buyer" },
-          { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
-          { key: "due", header: "Due Date" },
-          { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openSheet({ kind: "receivable", data: r }); }}>Open →</Button> },
-        ]}
-      />
+      {isLoading ? (
+        <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">Loading receivables…</div>
+      ) : (
+        <DataTable
+          data={rows}
+          searchKeys={["id", "buyer"]}
+          onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } })}
+          empty="No receivables yet — click Add Receivable to submit one."
+          filters={[
+            { key: "status", label: "Status", options: statuses },
+            { key: "buyer", label: "Buyer", options: buyers },
+          ]}
+          columns={[
+            { key: "id", header: "Invoice ID" },
+            { key: "buyer", header: "Buyer" },
+            { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
+            { key: "due", header: "Due Date" },
+            { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
+            { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } }); }}>Open →</Button> },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -144,19 +218,27 @@ function Upload({ label }: { label: string }) {
   );
 }
 
-function Step1() {
+function Step1({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Invoice Number" placeholder="INV-10027" />
-      <Field label="Amount" placeholder="$50,000" />
-      <Field label="Currency" placeholder="USD" />
-      <Field label="Due Date" type="date" />
-      <div className="sm:col-span-2"><Field label="Buyer" placeholder="Buyer company name" /></div>
+      <Field label="Invoice Number" placeholder="INV-10027" value={form.invoiceNumber}
+        onChange={(e) => update({ invoiceNumber: e.target.value })} />
+      <Field label="Amount" placeholder="$50,000" value={form.amount}
+        onChange={(e) => update({ amount: e.target.value })} />
+      <Field label="Currency" placeholder="USD" value={form.currency}
+        onChange={(e) => update({ currency: e.target.value })} />
+      <Field label="Due Date" type="date" value={form.dueDate}
+        onChange={(e) => update({ dueDate: e.target.value })} />
+      <div className="sm:col-span-2">
+        <Field label="Buyer" placeholder="Buyer company name" value={form.buyer}
+          onChange={(e) => update({ buyer: e.target.value })} />
+      </div>
       <div className="sm:col-span-2"><Upload label="Invoice PDF" /></div>
     </div>
   );
 }
-function Step2() {
+
+function Step2({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Upload label="Bill of Lading" />
@@ -164,10 +246,16 @@ function Step2() {
       <Upload label="AWB" />
       <Field label="Shipment ID" placeholder="SHP-771" />
       <Field label="Carrier" placeholder="Maersk" />
-      <Field label="Route" placeholder="Singapore → Rotterdam" />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="From (Origin)" placeholder="Singapore" value={form.fromCity}
+          onChange={(e) => update({ fromCity: e.target.value })} />
+        <Field label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
+          onChange={(e) => update({ toCity: e.target.value })} />
+      </div>
     </div>
   );
 }
+
 function DocuSignBanner({ product }: { product: string }) {
   return (
     <div className="rounded-xl border border-[#FFCC22]/60 bg-gradient-to-r from-[#FFF7D6] to-[#FFFDF2] p-3 flex items-center gap-3">
@@ -265,13 +353,6 @@ function Step3() {
 }
 
 function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => void }) {
-  const [stage, setStage] = useState<"preview" | "sending" | "signed">("preview");
-
-  function send() {
-    setStage("sending");
-    setTimeout(() => setStage("signed"), 1800);
-  }
-
   return (
     <div className="space-y-4">
       <DocuSignBanner product="eSignature" />
@@ -279,18 +360,18 @@ function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => 
       <div className="rounded-xl border bg-card overflow-hidden shadow-soft">
         <div className="flex items-center justify-between px-4 py-2.5 bg-card-muted/60 border-b">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <FileSignature className="size-3.5" /> Receivable_Assignment_INV-10027.pdf
+            <FileSignature className="size-3.5" /> Receivable_Assignment.pdf
           </div>
           <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">3 pages</span>
         </div>
         <div className="p-5 text-sm leading-relaxed text-foreground/85 max-h-56 overflow-y-auto space-y-3">
           <div className="text-center pb-2 border-b">
             <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Pledge &amp; Assignment Agreement</div>
-            <div className="font-semibold text-foreground mt-1">Receivable INV-10027 · TMX Collateral</div>
+            <div className="font-semibold text-foreground mt-1">Receivable Financing · TMX Collateral</div>
           </div>
           <p>This Agreement is executed between <b>Acme Trading Pte Ltd</b> ("Merchant") and <b>TMX Capital Partners</b> ("Financer") via DocuSign eSignature on behalf of the parties identified.</p>
           <p>1. The Merchant hereby pledges, assigns and transfers to the Financer all rights, title and interest in the Receivable, together with all proceeds and underlying shipment documentation.</p>
-          <p>2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to escrow contract <span className="font-mono text-xs">ESC-3301</span> for distribution per the financing schedule.</p>
+          <p>2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to escrow contract for distribution per the financing schedule.</p>
           <p>3. The Merchant warrants the Receivable is free of encumbrance and not pledged elsewhere.</p>
           <div className="grid grid-cols-2 gap-3 pt-3 border-t mt-3">
             <div>
@@ -307,38 +388,11 @@ function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => 
         </div>
       </div>
 
-      {stage === "preview" && (
-        <>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
-            <span>I authorize DocuSign to route this envelope to the signers listed above and accept the financing terms.</span>
-          </label>
-          <Button onClick={send} disabled={!agree} className="w-full bg-[#FFCC22] hover:bg-[#FFD84D] text-[#1a1a1a] font-semibold">
-            <Mail className="size-4 mr-1.5" /> Send via DocuSign
-          </Button>
-        </>
-      )}
-
-      {stage === "sending" && (
-        <div className="py-6 text-center space-y-2">
-          <Loader2 className="size-9 mx-auto text-[#FFCC22] animate-spin" />
-          <div className="text-sm font-medium">Routing envelope to signers…</div>
-          <div className="text-xs text-muted-foreground">Sealing with audit certificate</div>
-        </div>
-      )}
-
-      {stage === "signed" && (
-        <div className="rounded-xl border bg-success/5 p-4 space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> All parties signed</div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div><span className="text-muted-foreground">Envelope ID</span><div className="font-mono text-foreground">ds-env-8b21-4477</div></div>
-            <div><span className="text-muted-foreground">Sealed at</span><div className="text-foreground">Just now · UTC</div></div>
-            <div><span className="text-muted-foreground">Hash (SHA-256)</span><div className="font-mono text-foreground text-[10px]">a4f9…21cd</div></div>
-            <div><span className="text-muted-foreground">Certificate</span><div className="text-success">Verified ✓</div></div>
-          </div>
-          <a className="inline-flex items-center gap-1 text-xs text-primary hover:underline pt-1" href="#"><ExternalLink className="size-3" /> Download executed PDF + audit trail</a>
-        </div>
-      )}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
+        <span>I authorize DocuSign to route this envelope to the signers listed above and accept the financing terms.</span>
+      </label>
+      <div className="text-[11px] text-muted-foreground flex items-center gap-1"><ExternalLink className="size-3" /> Envelope will be sealed with audit certificate on submit.</div>
     </div>
   );
 }

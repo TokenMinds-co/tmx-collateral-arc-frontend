@@ -24,6 +24,7 @@ function MerchantDashboard() {
   const { data: wallet } = useWallet(merchantId ?? "");
 
   // Pipeline buckets (using merchant-facing labels)
+  const submitted = ars.filter(a => ["Submitted", "Under Review", "Approved"].includes(a.current_stage as ARStage));
   const awaitingBuyer = escrows.filter(e => e.escrow_status === "Shared");
   const incoming = ars.filter(a => a.current_stage === "Buyer Funded Escrow");
   const activeMonitoring = ars.filter(a =>
@@ -71,8 +72,32 @@ function MerchantDashboard() {
         <KpiCard label="Active Escrows" value={String(activeMonitoring.length + awaitingBuyer.length + incoming.length)} hint="in lifecycle" icon={<Banknote className="size-4" />} />
       </div>
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3 mb-6 sm:mb-8">
-        {/* Awaiting buyer funding */}
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-4 mb-6 sm:mb-8">
+        {/* Submitted — newly created ARs awaiting financier review */}
+        <SectionCard title="Submitted" description="Awaiting financier review & approval.">
+          {submitted.length === 0 ? (
+            <Empty msg="No receivables submitted yet." />
+          ) : (
+            <ul className="space-y-2">
+              {submitted.map(a => (
+                <li key={a.id} className="rounded-lg border bg-card p-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{a.buyer_name}</div>
+                      <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
+                      <div className="text-[10px] text-sky-700">{merchantStageLabel(a.current_stage as ARStage)}</div>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+
         <SectionCard title="Buyer Funding Pending" description="Share the escrow wallet with your buyer.">
           {awaitingBuyer.length === 0 ? (
             <Empty msg="No escrows are waiting on buyer payment." />
