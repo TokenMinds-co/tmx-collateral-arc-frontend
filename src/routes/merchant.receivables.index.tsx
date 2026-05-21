@@ -155,7 +155,7 @@ function MerchantReceivables() {
         <DataTable
           data={rows}
           searchKeys={["id", "buyer"]}
-          onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } })}
+          onRowClick={(r) => navigate({ to: "/merchant/receivables/$arId", params: { arId: r.id } })}
           empty="No receivables yet — click Add Receivable to submit one."
           filters={[
             { key: "status", label: "Status", options: statuses },
