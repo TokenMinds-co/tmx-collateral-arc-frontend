@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader, KpiCard, SectionCard, StatusBadge } from "@/components/portal-shell";
 import { ArrowDownLeft, ArrowUpRight, Wallet as WalletIcon, Copy, Check, ExternalLink } from "lucide-react";
 import { useState } from "react";
