@@ -167,7 +167,7 @@ function MerchantReceivables() {
             { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
             { key: "due", header: "Due Date" },
             { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-            { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } }); }}>Open →</Button> },
+            { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/merchant/receivables/$arId", params: { arId: r.id } }); }}>Open →</Button> },
           ]}
         />
       )}
