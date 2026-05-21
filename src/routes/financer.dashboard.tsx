@@ -111,7 +111,7 @@ function FinancerDashboard() {
             <DataTable
               data={financerPipeline}
               searchKeys={["merchant", "invoice"]}
-              onRowClick={(r) => navigate({ to: "/ar-verification/$arId", params: { arId: pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922" } })}
+              onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922" } })}
               columns={[
                 { key: "merchant", header: "Merchant" },
                 { key: "invoice", header: "Invoice" },
@@ -120,7 +120,7 @@ function FinancerDashboard() {
                 { key: "act", header: "", render: r => {
                   const arId = pipelineArIds[financerPipeline.indexOf(r)] ?? "AR-9922";
                   return (
-                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/ar-verification/$arId", params: { arId } }); }}>
+                    <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId } }); }}>
                       Open AR <ArrowRight className="size-3 ml-1" />
                     </Button>
                   );
