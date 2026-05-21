@@ -78,13 +78,30 @@ export function useTransaction(txNumber: string) {
   return useQuery({
     queryKey: ["transaction", txNumber],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: tx, error } = await supabase
         .from("transactions")
         .select("*")
         .eq("tx_number", txNumber)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (!tx) return null;
+      const [{ data: ar }, { data: escrow }, { data: position }, { data: merchant }] = await Promise.all([
+        tx.ar_id
+          ? supabase.from("accounts_receivable").select("*").eq("id", tx.ar_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        tx.escrow_id
+          ? supabase.from("escrows").select("*").eq("id", tx.escrow_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        tx.ar_id
+          ? supabase.from("financing_positions").select("*").eq("ar_id", tx.ar_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        Promise.resolve({ data: null as any }),
+      ]);
+      const merchantId = ar?.merchant_id;
+      const merchantRow = merchantId
+        ? (await supabase.from("app_users").select("*").eq("id", merchantId).maybeSingle()).data
+        : null;
+      return { ...tx, ar, escrow, position, merchant: merchantRow ?? merchant };
     },
   });
 }
