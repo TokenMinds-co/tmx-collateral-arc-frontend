@@ -14,7 +14,338 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      accounts_receivable: {
+        Row: {
+          apr: number
+          ar_number: string
+          buyer_name: string
+          buyer_wallet: string | null
+          created_at: string
+          current_stage: Database["public"]["Enums"]["ar_stage"]
+          due_date: string
+          financing_amount: number
+          id: string
+          invoice_amount: number
+          merchant_id: string
+          risk_score: number
+          updated_at: string
+        }
+        Insert: {
+          apr?: number
+          ar_number: string
+          buyer_name: string
+          buyer_wallet?: string | null
+          created_at?: string
+          current_stage?: Database["public"]["Enums"]["ar_stage"]
+          due_date: string
+          financing_amount: number
+          id?: string
+          invoice_amount: number
+          merchant_id: string
+          risk_score?: number
+          updated_at?: string
+        }
+        Update: {
+          apr?: number
+          ar_number?: string
+          buyer_name?: string
+          buyer_wallet?: string | null
+          created_at?: string
+          current_stage?: Database["public"]["Enums"]["ar_stage"]
+          due_date?: string
+          financing_amount?: number
+          id?: string
+          invoice_amount?: number
+          merchant_id?: string
+          risk_score?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_receivable_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_users: {
+        Row: {
+          company_name: string
+          created_at: string
+          email: string
+          id: string
+          role: string
+          wallet_address: string | null
+        }
+        Insert: {
+          company_name: string
+          created_at?: string
+          email: string
+          id?: string
+          role: string
+          wallet_address?: string | null
+        }
+        Update: {
+          company_name?: string
+          created_at?: string
+          email?: string
+          id?: string
+          role?: string
+          wallet_address?: string | null
+        }
+        Relationships: []
+      }
+      escrows: {
+        Row: {
+          ar_id: string
+          buyer_funded_amount: number
+          buyer_funded_at: string | null
+          created_at: string
+          escrow_number: string
+          escrow_status: string
+          financed_amount: number
+          id: string
+          maturity_date: string | null
+          network: string
+          released_at: string | null
+          shared_with_buyer_at: string | null
+          stablecoin: string
+          wallet_address: string
+        }
+        Insert: {
+          ar_id: string
+          buyer_funded_amount?: number
+          buyer_funded_at?: string | null
+          created_at?: string
+          escrow_number: string
+          escrow_status?: string
+          financed_amount?: number
+          id?: string
+          maturity_date?: string | null
+          network?: string
+          released_at?: string | null
+          shared_with_buyer_at?: string | null
+          stablecoin?: string
+          wallet_address: string
+        }
+        Update: {
+          ar_id?: string
+          buyer_funded_amount?: number
+          buyer_funded_at?: string | null
+          created_at?: string
+          escrow_number?: string
+          escrow_status?: string
+          financed_amount?: number
+          id?: string
+          maturity_date?: string | null
+          network?: string
+          released_at?: string | null
+          shared_with_buyer_at?: string | null
+          stablecoin?: string
+          wallet_address?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escrows_ar_id_fkey"
+            columns: ["ar_id"]
+            isOneToOne: false
+            referencedRelation: "accounts_receivable"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      financing_positions: {
+        Row: {
+          apr: number
+          ar_id: string
+          closed_at: string | null
+          financier_id: string
+          financing_status: string
+          id: string
+          position_number: string
+          principal_amount: number
+          sent_at: string
+        }
+        Insert: {
+          apr: number
+          ar_id: string
+          closed_at?: string | null
+          financier_id: string
+          financing_status?: string
+          id?: string
+          position_number: string
+          principal_amount: number
+          sent_at?: string
+        }
+        Update: {
+          apr?: number
+          ar_id?: string
+          closed_at?: string | null
+          financier_id?: string
+          financing_status?: string
+          id?: string
+          position_number?: string
+          principal_amount?: number
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financing_positions_ar_id_fkey"
+            columns: ["ar_id"]
+            isOneToOne: false
+            referencedRelation: "accounts_receivable"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financing_positions_financier_id_fkey"
+            columns: ["financier_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stage_events: {
+        Row: {
+          actor_role: string | null
+          ar_id: string
+          created_at: string
+          from_stage: Database["public"]["Enums"]["ar_stage"] | null
+          id: string
+          note: string | null
+          to_stage: Database["public"]["Enums"]["ar_stage"]
+        }
+        Insert: {
+          actor_role?: string | null
+          ar_id: string
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["ar_stage"] | null
+          id?: string
+          note?: string | null
+          to_stage: Database["public"]["Enums"]["ar_stage"]
+        }
+        Update: {
+          actor_role?: string | null
+          ar_id?: string
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["ar_stage"] | null
+          id?: string
+          note?: string | null
+          to_stage?: Database["public"]["Enums"]["ar_stage"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_events_ar_id_fkey"
+            columns: ["ar_id"]
+            isOneToOne: false
+            referencedRelation: "accounts_receivable"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transactions: {
+        Row: {
+          amount: number
+          ar_id: string | null
+          block_number: string | null
+          created_at: string
+          escrow_id: string | null
+          from_address: string | null
+          id: string
+          network: string | null
+          status: string
+          to_address: string | null
+          tx_hash: string
+          tx_number: string
+          tx_type: string
+        }
+        Insert: {
+          amount: number
+          ar_id?: string | null
+          block_number?: string | null
+          created_at?: string
+          escrow_id?: string | null
+          from_address?: string | null
+          id?: string
+          network?: string | null
+          status?: string
+          to_address?: string | null
+          tx_hash: string
+          tx_number: string
+          tx_type: string
+        }
+        Update: {
+          amount?: number
+          ar_id?: string | null
+          block_number?: string | null
+          created_at?: string
+          escrow_id?: string | null
+          from_address?: string | null
+          id?: string
+          network?: string | null
+          status?: string
+          to_address?: string | null
+          tx_hash?: string
+          tx_number?: string
+          tx_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_ar_id_fkey"
+            columns: ["ar_id"]
+            isOneToOne: false
+            referencedRelation: "accounts_receivable"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_escrow_id_fkey"
+            columns: ["escrow_id"]
+            isOneToOne: false
+            referencedRelation: "escrows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          balance: number
+          created_at: string
+          id: string
+          network: string
+          stablecoin: string
+          user_id: string
+          wallet_address: string
+        }
+        Insert: {
+          balance?: number
+          created_at?: string
+          id?: string
+          network?: string
+          stablecoin?: string
+          user_id: string
+          wallet_address: string
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          id?: string
+          network?: string
+          stablecoin?: string
+          user_id?: string
+          wallet_address?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +354,17 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      ar_stage:
+        | "Submitted"
+        | "Under Review"
+        | "Approved"
+        | "Escrow Created"
+        | "Escrow Shared With Buyer"
+        | "Buyer Funded Escrow"
+        | "Financing Sent To Merchant"
+        | "Awaiting Shipment Completion"
+        | "Escrow Released"
+        | "Closed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +491,19 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      ar_stage: [
+        "Submitted",
+        "Under Review",
+        "Approved",
+        "Escrow Created",
+        "Escrow Shared With Buyer",
+        "Buyer Funded Escrow",
+        "Financing Sent To Merchant",
+        "Awaiting Shipment Completion",
+        "Escrow Released",
+        "Closed",
+      ],
+    },
   },
 } as const
