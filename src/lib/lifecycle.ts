@@ -60,6 +60,33 @@ export function merchantStageLabel(stage: ARStage): string {
   }
 }
 
+// Financier-portfolio relabeling (financier AR stage → position view).
+export type PositionStage =
+  | "Created" | "Escrow Pending" | "Buyer Funded" | "Financing Active"
+  | "Awaiting Shipment Completion" | "Released" | "Closed";
+
+export function positionStageFor(stage: ARStage): PositionStage {
+  switch (stage) {
+    case "Submitted":
+    case "Under Review":
+    case "Approved":
+      return "Created";
+    case "Escrow Created":
+    case "Escrow Shared With Buyer":
+      return "Escrow Pending";
+    case "Buyer Funded Escrow":
+      return "Buyer Funded";
+    case "Financing Sent To Merchant":
+      return "Financing Active";
+    case "Awaiting Shipment Completion":
+      return "Awaiting Shipment Completion";
+    case "Escrow Released":
+      return "Released";
+    case "Closed":
+      return "Closed";
+  }
+}
+
 // Visual tone tokens for kanban columns.
 export const STAGE_TONE: Record<ARStage, { bar: string; chip: string }> = {
   "Submitted":                   { bar: "border-sky-200/60 bg-sky-50/40",         chip: "text-sky-700" },
