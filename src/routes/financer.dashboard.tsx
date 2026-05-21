@@ -28,11 +28,17 @@ const actions = [
   { icon: <AlertCircle className="size-4" />, label: "Escrows awaiting buyer payment", count: 2, to: "/financer/escrow" as const },
 ];
 
-const pipelineArIds = ["AR-9922", "AR-9923", "AR-9925", "AR-9926", "AR-9928"];
-
 function FinancerDashboard() {
   const { open } = useDetailSheet();
   const navigate = useNavigate();
+  const { data: ars = [] } = useARList();
+  const pipelineRows = ars.slice(0, 8).map(a => ({
+    arId: a.ar_number,
+    merchant: a.buyer_name,
+    invoice: a.ar_number,
+    amount: Number(a.financing_amount),
+    status: a.current_stage,
+  }));
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <div className="rounded-3xl bg-hero p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
