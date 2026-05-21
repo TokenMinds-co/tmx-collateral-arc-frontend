@@ -78,13 +78,30 @@ export function useTransaction(txNumber: string) {
   return useQuery({
     queryKey: ["transaction", txNumber],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: tx, error } = await supabase
         .from("transactions")
         .select("*")
         .eq("tx_number", txNumber)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (!tx) return null;
+      const [{ data: ar }, { data: escrow }, { data: position }, { data: merchant }] = await Promise.all([
+        tx.ar_id
+          ? supabase.from("accounts_receivable").select("*").eq("id", tx.ar_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        tx.escrow_id
+          ? supabase.from("escrows").select("*").eq("id", tx.escrow_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        tx.ar_id
+          ? supabase.from("financing_positions").select("*").eq("ar_id", tx.ar_id).maybeSingle()
+          : Promise.resolve({ data: null as any }),
+        Promise.resolve({ data: null as any }),
+      ]);
+      const merchantId = ar?.merchant_id;
+      const merchantRow = merchantId
+        ? (await supabase.from("app_users").select("*").eq("id", merchantId).maybeSingle()).data
+        : null;
+      return { ...tx, ar, escrow, position, merchant: merchantRow ?? merchant };
     },
   });
 }
@@ -434,6 +451,132 @@ export function useClosePosition() {
         .update({ financing_status: "Closed" })
         .eq("ar_id", arId);
       await advanceStage(arId, "Escrow Released", "Closed", "Position archived");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Merchant: create AR ----------
+
+export interface CreateARInput {
+  merchantId: string;
+  buyerName: string;
+  buyerWallet?: string;
+  invoiceAmount: number;
+  financingAmount: number;
+  apr?: number;
+  dueDate: string;
+  riskScore?: number;
+}
+
+export function useCreateAR() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateARInput) => {
+      const arNumber = nextNumber("AR");
+      const { data: inserted, error } = await supabase
+        .from("accounts_receivable")
+        .insert({
+          ar_number: arNumber,
+          merchant_id: input.merchantId,
+          buyer_name: input.buyerName,
+          buyer_wallet: input.buyerWallet ?? null,
+          invoice_amount: input.invoiceAmount,
+          financing_amount: input.financingAmount,
+          apr: input.apr ?? 9.5,
+          due_date: input.dueDate,
+          risk_score: input.riskScore ?? 72,
+          current_stage: "Submitted",
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      await supabase.from("stage_events").insert({
+        ar_id: inserted!.id,
+        from_stage: null,
+        to_stage: "Submitted",
+        actor_role: "merchant",
+        note: "Receivable submitted by merchant",
+      });
+      return inserted;
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Positions ----------
+
+export function usePositionList() {
+  return useQuery({
+    queryKey: ["positions"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("financing_positions")
+        .select("*, accounts_receivable(*)")
+        .order("sent_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function usePosition(positionNumber: string) {
+  return useQuery({
+    queryKey: ["position", positionNumber],
+    queryFn: async () => {
+      const { data: pos, error } = await supabase
+        .from("financing_positions")
+        .select("*, accounts_receivable(*)")
+        .eq("position_number", positionNumber)
+        .maybeSingle();
+      if (error) throw error;
+      if (!pos) return null;
+      const arId = pos.ar_id;
+      const [{ data: escrow }, { data: txs }, { data: events }] = await Promise.all([
+        supabase.from("escrows").select("*").eq("ar_id", arId).maybeSingle(),
+        supabase.from("transactions").select("*").eq("ar_id", arId).order("created_at", { ascending: false }),
+        supabase.from("stage_events").select("*").eq("ar_id", arId).order("created_at", { ascending: true }),
+      ]);
+      return { ...pos, escrow, transactions: txs ?? [], events: events ?? [] };
+    },
+  });
+}
+
+// ---------- Wallet actions ----------
+
+export interface WalletActionInput {
+  userId: string;
+  action: "Wallet Withdrawal" | "Token Swap" | "Wallet Transfer" | "Yield Deposit";
+  amount: number;
+  toAddress?: string;
+  network?: string;
+}
+
+export function useWalletAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: WalletActionInput) => {
+      const { data: wallet } = await supabase
+        .from("wallets").select("*").eq("user_id", input.userId).maybeSingle();
+      if (wallet) {
+        const delta = input.action === "Yield Deposit" ? 0 : -input.amount;
+        await supabase.from("wallets")
+          .update({ balance: Number(wallet.balance) + delta })
+          .eq("id", wallet.id);
+      }
+      const { data: tx, error } = await supabase.from("transactions").insert({
+        tx_number: nextNumber("TX"),
+        tx_hash: fakeTxHash(),
+        tx_type: input.action,
+        amount: input.amount,
+        status: "Confirmed",
+        block_number: fakeBlockNumber(),
+        network: input.network ?? wallet?.network ?? "Polygon",
+        from_address: wallet?.wallet_address ?? fakeWalletAddress(),
+        to_address: input.toAddress ?? fakeWalletAddress(),
+      }).select().single();
+      if (error) throw error;
+      return tx;
     },
     onSuccess: () => invalidateAll(qc),
   });

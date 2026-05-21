@@ -140,9 +140,13 @@ function PipelineDetail() {
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/financer/pipeline" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> AR Pipeline
+        </Link>
+        <Link to="/ar-verification/$arId" params={{ arId: ar.ar_number }}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+          <ShieldCheck className="size-4" /> View Full Verification
         </Link>
       </div>
 

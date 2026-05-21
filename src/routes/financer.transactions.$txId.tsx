@@ -1,9 +1,13 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
-import { ArrowLeft, Copy, ExternalLink, ArrowDownLeft, ArrowUpRight, ShieldCheck, CheckCircle2, AlertTriangle, Clock } from "lucide-react";
+import {
+  ArrowLeft, Copy, ExternalLink, ArrowDownLeft, ArrowUpRight, ShieldCheck,
+  CheckCircle2, AlertTriangle, Clock, Banknote, Activity, Building2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useTransaction } from "@/lib/ar-queries";
+import type { ARStage } from "@/lib/lifecycle";
 
 export const Route = createFileRoute("/financer/transactions/$txId")({
   component: TxDetail,
@@ -33,6 +37,7 @@ export const Route = createFileRoute("/financer/transactions/$txId")({
 });
 
 function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
+function fmt(n: number) { return "$" + Number(n || 0).toLocaleString(); }
 
 function TxDetail() {
   const { txId } = Route.useParams();
@@ -50,10 +55,20 @@ function TxDetail() {
     );
   }
 
-  const outflow = tx.tx_type === "Financing Sent to Merchant";
+  const outflow = tx.tx_type === "Financing Sent to Merchant" || tx.tx_type === "Wallet Withdrawal" || tx.tx_type === "Wallet Transfer";
   const statusIcon = tx.status === "Confirmed" ? <CheckCircle2 className="size-4" /> : tx.status === "Pending" ? <Clock className="size-4" /> : <AlertTriangle className="size-4" />;
   const amount = Number(tx.amount);
   const ts = new Date(tx.created_at).toLocaleString();
+
+  // Synthetic on-chain extras
+  const gasFee = tx.network === "Ethereum" ? "$2.40" : tx.network === "Base" ? "$0.001" : "$0.01";
+  const confirmations = tx.status === "Confirmed" ? Math.floor(120 + Math.random() * 800) : 0;
+
+  const ar = (tx as any).ar;
+  const escrow = (tx as any).escrow;
+  const position = (tx as any).position;
+  const merchant = (tx as any).merchant;
+  const stage = ar?.current_stage as ARStage | undefined;
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1300px] mx-auto">
@@ -78,7 +93,7 @@ function TxDetail() {
           <div className="flex flex-col items-end gap-2">
             <StatusBadge status={tx.status} />
             <div className={`text-2xl font-bold ${outflow ? "text-foreground" : "text-success"}`}>
-              {outflow ? "-" : "+"}${amount.toLocaleString()}
+              {outflow ? "-" : "+"}{fmt(amount)}
             </div>
           </div>
         </div>
@@ -91,6 +106,9 @@ function TxDetail() {
               <Fact label="Network" value={tx.network ?? "—"} />
               <Fact label="Block" value={tx.block_number ? `#${Number(tx.block_number).toLocaleString()}` : "—"} />
               <Fact label="Status" value={tx.status} />
+              <Fact label="Gas fee" value={gasFee} />
+              <Fact label="Confirmations" value={confirmations ? confirmations.toLocaleString() : "—"} />
+              <Fact label="Token" value="USDC" />
             </dl>
             <div className="mt-4 space-y-2">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Transaction hash</div>
@@ -108,9 +126,55 @@ function TxDetail() {
             </div>
           </SectionCard>
 
-          {tx.ar_id && (
-            <SectionCard title="Linked Records">
-              <div className="text-sm text-muted-foreground">This transaction is part of an AR lifecycle. View the AR or escrow for the full context.</div>
+          {(ar || escrow || position) && (
+            <SectionCard title="Linked Lifecycle" description="This transaction is anchored to the following operational records.">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {ar && (
+                  <LinkCard
+                    icon={<ShieldCheck className="size-4" />}
+                    title="Accounts Receivable"
+                    id={ar.ar_number}
+                    primary={ar.buyer_name}
+                    secondary={`${fmt(Number(ar.financing_amount))} · ${stage}`}
+                    to="/financer/pipeline/$arId"
+                    params={{ arId: ar.ar_number }}
+                    cta="View AR Pipeline"
+                  />
+                )}
+                {escrow && (
+                  <LinkCard
+                    icon={<Banknote className="size-4" />}
+                    title="Escrow"
+                    id={escrow.escrow_number}
+                    primary={`${escrow.stablecoin} · ${escrow.network}`}
+                    secondary={`Buyer funded ${fmt(Number(escrow.buyer_funded_amount))} · ${escrow.escrow_status}`}
+                    to="/financer/escrow/$escrowId"
+                    params={{ escrowId: escrow.escrow_number }}
+                    cta="View Escrow"
+                  />
+                )}
+                {position && (
+                  <LinkCard
+                    icon={<Activity className="size-4" />}
+                    title="Financing Position"
+                    id={position.position_number}
+                    primary={`${fmt(Number(position.principal_amount))} principal`}
+                    secondary={`${position.apr}% APR · ${position.financing_status}`}
+                    to="/financer/portfolio/$positionId"
+                    params={{ positionId: position.position_number }}
+                    cta="View Position"
+                  />
+                )}
+                {merchant && (
+                  <LinkCard
+                    icon={<Building2 className="size-4" />}
+                    title="Merchant"
+                    id={merchant.company_name}
+                    primary={merchant.email ?? ""}
+                    secondary={merchant.wallet_address ? `${merchant.wallet_address.slice(0, 10)}…${merchant.wallet_address.slice(-6)}` : ""}
+                  />
+                )}
+              </div>
             </SectionCard>
           )}
         </div>
@@ -127,6 +191,11 @@ function TxDetail() {
                 <div className="flex items-center gap-1.5"><ShieldCheck className="size-3" /> Persisted to Lovable Cloud</div>
                 <div className="flex items-center gap-1.5"><ExternalLink className="size-3" /> Network: {tx.network ?? "—"}</div>
               </div>
+              {ar && (
+                <Button asChild className="w-full bg-brand-gradient text-white mt-2">
+                  <Link to="/financer/pipeline/$arId" params={{ arId: ar.ar_number }}>Open AR Pipeline</Link>
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -152,6 +221,28 @@ function AddrRow({ label, addr }: { label: string; addr: string }) {
         <span className="truncate">{addr.length > 28 ? `${addr.slice(0, 14)}…${addr.slice(-6)}` : addr}</span>
         <Copy className="size-3 shrink-0" />
       </button>
+    </div>
+  );
+}
+
+function LinkCard({ icon, title, id, primary, secondary, to, params, cta }: {
+  icon: React.ReactNode; title: string; id: string; primary: string; secondary: string;
+  to?: any; params?: any; cta?: string;
+}) {
+  return (
+    <div className="rounded-xl border bg-card p-4 shadow-soft">
+      <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+        <span className="size-7 rounded-md bg-brand-gradient/10 text-primary grid place-items-center">{icon}</span>
+        {title}
+      </div>
+      <div className="mt-2 font-mono text-xs text-muted-foreground">{id}</div>
+      <div className="font-semibold text-sm mt-0.5 truncate">{primary}</div>
+      <div className="text-xs text-muted-foreground mt-0.5 truncate">{secondary}</div>
+      {to && cta && (
+        <Button asChild size="sm" variant="outline" className="mt-3 w-full">
+          <Link to={to} params={params}>{cta} →</Link>
+        </Button>
+      )}
     </div>
   );
 }
