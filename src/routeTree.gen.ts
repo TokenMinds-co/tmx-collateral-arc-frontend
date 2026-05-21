@@ -50,6 +50,7 @@ import { Route as FinancerPortfolioPositionIdRouteImport } from './routes/financ
 import { Route as FinancerPipelineArIdRouteImport } from './routes/financer.pipeline.$arId'
 import { Route as FinancerEscrowEscrowIdRouteImport } from './routes/financer.escrow.$escrowId'
 import { Route as FinancerArVerificationArIdRouteImport } from './routes/financer.ar-verification.$arId'
+import { Route as ApiPublicEscrowFundedRouteImport } from './routes/api/public/escrow-funded'
 
 const MerchantRoute = MerchantRouteImport.update({
   id: '/merchant',
@@ -262,6 +263,11 @@ const FinancerArVerificationArIdRoute =
     path: '/$arId',
     getParentRoute: () => FinancerArVerificationRoute,
   } as any)
+const ApiPublicEscrowFundedRoute = ApiPublicEscrowFundedRouteImport.update({
+  id: '/api/public/escrow-funded',
+  path: '/api/public/escrow-funded',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -292,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/pipeline/$arId': typeof FinancerPipelineArIdRoute
@@ -329,6 +336,7 @@ export interface FileRoutesByTo {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/pipeline/$arId': typeof FinancerPipelineArIdRoute
@@ -373,6 +381,7 @@ export interface FileRoutesById {
   '/merchant/receivables': typeof MerchantReceivablesRoute
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/escrow/$escrowId': typeof FinancerEscrowEscrowIdRoute
   '/financer/pipeline/$arId': typeof FinancerPipelineArIdRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/escrow/$escrowId'
     | '/financer/pipeline/$arId'
@@ -455,6 +465,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/escrow/$escrowId'
     | '/financer/pipeline/$arId'
@@ -498,6 +509,7 @@ export interface FileRouteTypes {
     | '/merchant/receivables'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/escrow/$escrowId'
     | '/financer/pipeline/$arId'
@@ -519,6 +531,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   FinancerRoute: typeof FinancerRouteWithChildren
   MerchantRoute: typeof MerchantRouteWithChildren
+  ApiPublicEscrowFundedRoute: typeof ApiPublicEscrowFundedRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -810,6 +823,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinancerArVerificationArIdRouteImport
       parentRoute: typeof FinancerArVerificationRoute
     }
+    '/api/public/escrow-funded': {
+      id: '/api/public/escrow-funded'
+      path: '/api/public/escrow-funded'
+      fullPath: '/api/public/escrow-funded'
+      preLoaderRoute: typeof ApiPublicEscrowFundedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -988,6 +1008,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   FinancerRoute: FinancerRouteWithChildren,
   MerchantRoute: MerchantRouteWithChildren,
+  ApiPublicEscrowFundedRoute: ApiPublicEscrowFundedRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
