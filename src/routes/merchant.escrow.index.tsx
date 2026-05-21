@@ -6,7 +6,7 @@ import { Copy, Check, Lock, Send, Banknote, Clock, ArrowRight } from "lucide-rea
 import { useEscrowsForMerchant } from "@/lib/ar-queries";
 import { getSession } from "@/lib/auth";
 
-export const Route = createFileRoute("/merchant/escrow")({
+export const Route = createFileRoute("/merchant/escrow/")({
   component: MerchantEscrow,
 });
 
@@ -66,7 +66,7 @@ function MerchantEscrow() {
                   {e.ar?.ar_number && (
                     <div className="mt-2 flex justify-end">
                       <Button asChild size="sm" variant="ghost" className="text-xs h-7">
-                        <Link to="/financer/pipeline/$arId" params={{ arId: e.ar.ar_number }}>
+                        <Link to="/merchant/escrow/$escrowId" params={{ escrowId: e.escrow_number }}>
                           View lifecycle <ArrowRight className="size-3 ml-1" />
                         </Link>
                       </Button>

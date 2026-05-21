@@ -12,7 +12,7 @@ import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { toast } from "sonner";
 import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2, Loader2, Mail, Smartphone, BadgeCheck, Lock, ExternalLink } from "lucide-react";
 
-export const Route = createFileRoute("/merchant/receivables")({
+export const Route = createFileRoute("/merchant/receivables/")({
   component: MerchantReceivables,
 });
 
@@ -155,7 +155,7 @@ function MerchantReceivables() {
         <DataTable
           data={rows}
           searchKeys={["id", "buyer"]}
-          onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } })}
+          onRowClick={(r) => navigate({ to: "/merchant/receivables/$arId", params: { arId: r.id } })}
           empty="No receivables yet — click Add Receivable to submit one."
           filters={[
             { key: "status", label: "Status", options: statuses },
@@ -167,7 +167,7 @@ function MerchantReceivables() {
             { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
             { key: "due", header: "Due Date" },
             { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-            { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId: r.id } }); }}>Open →</Button> },
+            { key: "open", header: "", render: r => <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/merchant/receivables/$arId", params: { arId: r.id } }); }}>Open →</Button> },
           ]}
         />
       )}

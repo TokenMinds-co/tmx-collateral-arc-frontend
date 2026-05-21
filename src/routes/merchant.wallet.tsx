@@ -91,7 +91,7 @@ function WalletPage() {
               <tbody>
                 {txs.map((t: any) => {
                   const inboundRow = t.tx_type === "Financing Sent to Merchant";
-                  const openDetail = () => window.open(`/financer/transactions/${t.tx_number}`, "_blank", "noopener,noreferrer");
+                  const openDetail = () => window.open(`/merchant/transactions/${t.tx_number}`, "_blank", "noopener,noreferrer");
                   return (
                     <tr key={t.id} onClick={openDetail} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer transition">
                       <td className="px-2 py-2.5">
