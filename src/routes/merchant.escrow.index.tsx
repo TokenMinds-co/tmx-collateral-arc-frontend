@@ -6,7 +6,7 @@ import { Copy, Check, Lock, Send, Banknote, Clock, ArrowRight } from "lucide-rea
 import { useEscrowsForMerchant } from "@/lib/ar-queries";
 import { getSession } from "@/lib/auth";
 
-export const Route = createFileRoute("/merchant/escrow")({
+export const Route = createFileRoute("/merchant/escrow/")({
   component: MerchantEscrow,
 });
 
