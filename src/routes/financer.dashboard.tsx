@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
-import { arVerifications, financerPipeline } from "@/lib/mock-data";
+import { arVerifications } from "@/lib/mock-data";
+import { useARList } from "@/lib/ar-queries";
 import { useDetailSheet } from "@/components/detail-sheet";
 import { ShieldCheck, LineChart, AlertCircle, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
 
