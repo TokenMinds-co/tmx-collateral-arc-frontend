@@ -12,7 +12,7 @@ import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { toast } from "sonner";
 import { Plus, FileUp, ShieldCheck, FileSignature, CheckCircle2, Loader2, Mail, Smartphone, BadgeCheck, Lock, ExternalLink } from "lucide-react";
 
-export const Route = createFileRoute("/merchant/receivables")({
+export const Route = createFileRoute("/merchant/receivables/")({
   component: MerchantReceivables,
 });
 
