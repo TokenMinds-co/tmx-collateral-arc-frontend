@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
-import { ArrowLeft, Banknote, ShieldCheck, FileText, ExternalLink, ArrowRight, Wallet } from "lucide-react";
+import { ArrowLeft, FileText, ExternalLink, Wallet } from "lucide-react";
 import { useAR } from "@/lib/ar-queries";
 import { AR_STAGES, merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 
