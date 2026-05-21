@@ -1,33 +1,46 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { PageHeader, KpiCard, StatusBadge } from "@/components/portal-shell";
-import { DataTable } from "@/components/data-table";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
-import { merchantReceivables } from "@/lib/mock-data";
-import { useDetailSheet } from "@/components/detail-sheet";
-import { Plus, Wallet } from "lucide-react";
+import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy } from "lucide-react";
+import { useARList, useEscrowsForMerchant, useTransactionsForMerchant, useWallet } from "@/lib/ar-queries";
+import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
+import { getSession } from "@/lib/auth";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/merchant/dashboard")({
   component: MerchantDashboard,
 });
 
-function fmt(n: number) { return "$" + n.toLocaleString(); }
+function fmt(n: number) { return "$" + Number(n || 0).toLocaleString(); }
 
 function MerchantDashboard() {
-  const { open } = useDetailSheet();
-  const kpis = [
-    { label: "Total Receivables", value: "$420,000", hint: "Across 6 invoices", body: "Sum of all submitted, approved, funded and repaid invoices currently in your portfolio.",
-      stats: [["Submitted","$120K"],["Approved","$85K"],["Funded","$215K"]], breakdown: [["Top buyer","Global Imports"],["Avg invoice","$70K"],["Avg tenor","60d"]] },
-    { label: "Active Financing", value: "$280,000", hint: "2 funded receivables", body: "Outstanding principal disbursed against funded receivables.",
-      stats: [["USDC","$180K"],["USDT","$100K"],["Base","$45K"]], breakdown: [["Avg APR","8.6%"],["Next due","Jun 14"],["Largest","$180K"]] },
-    { label: "Pending Reviews", value: "3", hint: "Awaiting financer action", body: "Receivables currently under verification or financing decision.",
-      stats: [["AR Verify","2"],["Decision","1"],["Compliance","0"]], breakdown: [["Oldest","2d"],["Avg wait","18h"],["SLA","48h"]] },
-    { label: "Outstanding Repayments", value: "$91,000", hint: "2 due in 30 days", body: "Total principal + interest due across active financings within 30 days.",
-      stats: [["Principal","$78K"],["Interest","$13K"],["Late fees","$0"]], breakdown: [["Next due","Jun 14"],["Auto-debit","On"],["Network","Polygon"]] },
-  ];
+  const session = getSession();
+  const merchantId = session?.userId;
+  const navigate = useNavigate();
+
+  const { data: ars = [] } = useARList(merchantId);
+  const { data: escrows = [] } = useEscrowsForMerchant(merchantId);
+  const { data: txs = [] } = useTransactionsForMerchant(merchantId);
+  const { data: wallet } = useWallet(merchantId ?? "");
+
+  // Pipeline buckets (using merchant-facing labels)
+  const awaitingBuyer = escrows.filter(e => e.escrow_status === "Shared");
+  const incoming = ars.filter(a => a.current_stage === "Buyer Funded Escrow");
+  const activeMonitoring = ars.filter(a =>
+    ["Financing Sent To Merchant", "Awaiting Shipment Completion"].includes(a.current_stage as ARStage));
+  const inboundFin = txs.filter(t => t.tx_type === "Financing Sent to Merchant").slice(0, 5);
+  const recentActivity = txs.slice(0, 6);
+
+  const totalReceivables = ars.reduce((s, a) => s + Number(a.financing_amount), 0);
+  const financingReceived = txs
+    .filter(t => t.tx_type === "Financing Sent to Merchant")
+    .reduce((s, t) => s + Number(t.amount), 0);
+
+  function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
 
   return (
-    <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-3xl bg-brand-gradient p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
+    <div className="p-4 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
+      <div className="rounded-2xl sm:rounded-3xl bg-brand-gradient p-5 sm:p-8 lg:p-10 text-white shadow-elevated mb-6 sm:mb-8 relative overflow-hidden">
         <div className="absolute -top-24 -right-24 size-72 rounded-full bg-white/20 blur-3xl" />
         <div className="absolute -bottom-32 -left-16 size-80 rounded-full bg-[#D92DFF]/40 blur-3xl" />
         <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
@@ -36,7 +49,7 @@ function MerchantDashboard() {
             tone="dark"
             eyebrow="Merchant Portal · Live"
             title="Receivables Financing Portal"
-            subtitle="Submit invoice-backed receivables and manage financing settlements."
+            subtitle="Submit invoice-backed receivables and monitor financing settlements."
             actions={
               <>
                 <Button asChild className="bg-white text-primary hover:bg-white/90 shadow-glow">
@@ -51,31 +64,123 @@ function MerchantDashboard() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: k })} className="text-left">
-            <KpiCard label={k.label} value={k.value} hint={k.hint} />
-          </button>
-        ))}
+      <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 mb-6 sm:mb-8">
+        <KpiCard label="Total Receivables" value={fmt(totalReceivables)} hint={`${ars.length} submitted`} icon={<Activity className="size-4" />} />
+        <KpiCard label="Financing Received" value={fmt(financingReceived)} hint="lifetime, on-chain" icon={<ArrowDownLeft className="size-4" />} />
+        <KpiCard label="Wallet Balance" value={fmt(Number(wallet?.balance ?? 0))} hint={`${wallet?.stablecoin ?? "USDC"} · ${wallet?.network ?? "Polygon"}`} icon={<Wallet className="size-4" />} />
+        <KpiCard label="Active Escrows" value={String(activeMonitoring.length + awaitingBuyer.length + incoming.length)} hint="in lifecycle" icon={<Banknote className="size-4" />} />
       </div>
 
-      <h2 className="text-base font-semibold mb-3 text-foreground">Recent Receivables</h2>
-      <DataTable
-        data={merchantReceivables}
-        searchKeys={["id", "buyer"]}
-        onRowClick={(r) => open({ kind: "receivable", data: r })}
-        filters={[{
-          key: "status", label: "Status",
-          options: ["Submitted","Under Review","Approved","Funded","Repaid"].map(v => ({ label: v, value: v })),
-        }]}
-        columns={[
-          { key: "id", header: "Invoice ID" },
-          { key: "buyer", header: "Buyer" },
-          { key: "amount", header: "Amount", render: r => fmt(r.amount), sortValue: r => r.amount },
-          { key: "status", header: "Status", render: r => <StatusBadge status={r.status} /> },
-          { key: "due", header: "Due Date" },
-        ]}
-      />
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3 mb-6 sm:mb-8">
+        {/* Awaiting buyer funding */}
+        <SectionCard title="Buyer Funding Pending" description="Share the escrow wallet with your buyer.">
+          {awaitingBuyer.length === 0 ? (
+            <Empty msg="No escrows are waiting on buyer payment." />
+          ) : (
+            <ul className="space-y-2">
+              {awaitingBuyer.map(e => {
+                const ar = e.ar;
+                return (
+                  <li key={e.id} className="rounded-lg border bg-card p-3 text-sm">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{ar?.buyer_name ?? "Buyer"}</div>
+                        <div className="text-[11px] text-muted-foreground font-mono">{e.escrow_number} · {ar?.ar_number}</div>
+                      </div>
+                      <span className="text-sm font-semibold shrink-0">{fmt(Number(ar?.financing_amount ?? 0))}</span>
+                    </div>
+                    <button onClick={() => copy(e.wallet_address)}
+                      className="w-full text-left inline-flex items-center gap-2 rounded bg-muted/40 px-2 py-1.5 font-mono text-[10px] hover:text-primary">
+                      <Copy className="size-3 shrink-0" />
+                      <span className="truncate">{e.wallet_address}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </SectionCard>
+
+        {/* Financing incoming */}
+        <SectionCard title="Financing Incoming" description="Buyer paid — capital arriving from financier.">
+          {incoming.length === 0 ? (
+            <Empty msg="No financing in flight right now." />
+          ) : (
+            <ul className="space-y-2">
+              {incoming.map(a => (
+                <li key={a.id} className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm">
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{a.buyer_name}</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
+                    <div className="text-[10px] text-amber-600">{merchantStageLabel(a.current_stage as ARStage)}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        {/* Active monitoring */}
+        <SectionCard title="Active Lifecycle" description="Financing received — fulfill shipment then await release.">
+          {activeMonitoring.length === 0 ? (
+            <Empty msg="Nothing in active monitoring." />
+          ) : (
+            <ul className="space-y-2">
+              {activeMonitoring.map(a => (
+                <li key={a.id}>
+                  <Link to="/financer/pipeline/$arId" params={{ arId: a.ar_number }}
+                    className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm hover:border-primary/40 transition">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{a.buyer_name}</div>
+                      <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
+                      <div className="text-[10px] text-emerald-700">{merchantStageLabel(a.current_stage as ARStage)}</div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+      </div>
+
+      <SectionCard title="Recent Wallet Activity" description="Inbound and outbound on-chain movements tied to your receivables."
+        action={<Button size="sm" variant="outline" onClick={() => navigate({ to: "/merchant/wallet" })}>Open wallet <ArrowRight className="size-3.5 ml-1" /></Button>}>
+        {recentActivity.length === 0 ? (
+          <Empty msg="No transactions yet." />
+        ) : (
+          <ul className="divide-y">
+            {recentActivity.map(t => {
+              const inbound = t.tx_type === "Financing Sent to Merchant";
+              return (
+                <li key={t.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`size-8 rounded-lg grid place-items-center shrink-0 ${inbound ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
+                      {inbound ? <ArrowDownLeft className="size-4" /> : <Clock className="size-4" />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{t.tx_type}</div>
+                      <div className="text-[11px] text-muted-foreground font-mono truncate">{t.tx_number} · {(t as any).ar?.ar_number ?? "—"}</div>
+                    </div>
+                  </div>
+                  <div className={`text-sm font-semibold shrink-0 ${inbound ? "text-success" : "text-foreground"}`}>
+                    {inbound ? "+" : ""}{fmt(Number(t.amount))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SectionCard>
     </div>
   );
+}
+
+function Empty({ msg }: { msg: string }) {
+  return <div className="text-xs text-muted-foreground italic py-3">{msg}</div>;
 }
