@@ -441,11 +441,11 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
 
 const ACTION_DURATION: Record<string, number> = {
   "create-escrow": 7000,
-  "share": 6500,
   "simulate-funding": 7500,
   "send-financing": 8500,
   "release": 7000,
 };
+
 
 function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | null): BlockchainMeta {
   const network = action === "create-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
