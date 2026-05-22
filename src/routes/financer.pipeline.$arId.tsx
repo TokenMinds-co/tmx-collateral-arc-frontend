@@ -230,20 +230,38 @@ function PipelineDetail() {
               <div className="text-sm text-muted-foreground italic">No transactions yet</div>
             ) : (
               <div className="space-y-2">
-                {transactions.map(tx => (
-                  <div key={tx.id} className="rounded-lg border bg-card p-3 flex items-center justify-between gap-3 text-sm">
-                    <div className="min-w-0">
-                      <div className="font-medium">{tx.tx_type}</div>
-                      <div className="font-mono text-[11px] text-muted-foreground truncate">
-                        {tx.tx_hash.slice(0, 18)}…{tx.tx_hash.slice(-6)} · Block {tx.block_number}
+                {transactions.map(tx => {
+                  const gas = tx.network === "Ethereum" ? "$2.40" : tx.network === "Base" ? "$0.001" : "$0.01";
+                  const conf = tx.status === "Confirmed" ? 120 + ((Number(tx.block_number) || 0) % 700) : 0;
+                  return (
+                    <Link
+                      key={tx.id}
+                      to="/financer/transactions/$txId"
+                      params={{ txId: tx.tx_number }}
+                      className="block rounded-lg border bg-card p-3 hover:bg-muted/40 transition"
+                    >
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0">
+                          <div className="font-medium">{tx.tx_type}</div>
+                          <div className="font-mono text-[11px] text-muted-foreground truncate">
+                            {tx.tx_hash.slice(0, 18)}…{tx.tx_hash.slice(-6)}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-semibold">${Number(tx.amount).toLocaleString()}</div>
+                          <div className="text-[10px] text-success">{tx.status}</div>
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-semibold">${Number(tx.amount).toLocaleString()}</div>
-                      <div className="text-[10px] text-success">{tx.status}</div>
-                    </div>
-                  </div>
-                ))}
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1"><Activity className="size-3" /> {tx.network ?? "Polygon"}</span>
+                        <span className="inline-flex items-center gap-1"><Hash className="size-3" /> Block #{Number(tx.block_number).toLocaleString()}</span>
+                        <span className="inline-flex items-center gap-1"><Fuel className="size-3" /> Gas {gas}</span>
+                        <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3" /> {conf} confs</span>
+                        <span className="ml-auto inline-flex items-center gap-1 text-primary"><ExternalLink className="size-3" /> View</span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </SectionCard>
