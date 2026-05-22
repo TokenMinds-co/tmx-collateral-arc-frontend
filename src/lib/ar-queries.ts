@@ -112,20 +112,31 @@ export function useTransactionsForMerchant(merchantId?: string) {
     queryKey: ["transactions-merchant", merchantId ?? "none"],
     queryFn: async () => {
       if (!merchantId) return [];
-      const { data: ars } = await supabase
-        .from("accounts_receivable")
-        .select("id, ar_number, buyer_name, merchant_id")
-        .eq("merchant_id", merchantId);
+      const [{ data: ars }, { data: wallet }] = await Promise.all([
+        supabase
+          .from("accounts_receivable")
+          .select("id, ar_number, buyer_name, merchant_id")
+          .eq("merchant_id", merchantId),
+        supabase.from("wallets").select("wallet_address").eq("user_id", merchantId).maybeSingle(),
+      ]);
       const arIds = (ars ?? []).map(a => a.id);
-      if (arIds.length === 0) return [];
-      const { data: txs, error } = await supabase
-        .from("transactions")
-        .select("*")
-        .in("ar_id", arIds)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
+      const walletAddr = wallet?.wallet_address ?? null;
+      const merged = new Map<string, TxRow>();
+      if (arIds.length > 0) {
+        const { data } = await supabase.from("transactions").select("*").in("ar_id", arIds);
+        for (const t of data ?? []) merged.set(t.id, t);
+      }
+      if (walletAddr) {
+        const { data } = await supabase
+          .from("transactions")
+          .select("*")
+          .or(`from_address.eq.${walletAddr},to_address.eq.${walletAddr}`);
+        for (const t of data ?? []) merged.set(t.id, t);
+      }
       const byId = new Map((ars ?? []).map(a => [a.id, a]));
-      return (txs ?? []).map(t => ({ ...t, ar: t.ar_id ? byId.get(t.ar_id) ?? null : null }));
+      return Array.from(merged.values())
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .map(t => ({ ...t, ar: t.ar_id ? byId.get(t.ar_id) ?? null : null }));
     },
     enabled: !!merchantId,
   });
