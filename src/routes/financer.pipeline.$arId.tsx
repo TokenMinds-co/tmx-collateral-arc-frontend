@@ -9,7 +9,9 @@ import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Lock, Banknote, Send, ShieldCheck, Copy, CheckCircle2,
   ArrowRight, Share2, FileQuestion, AlertCircle, Activity, Loader2, ExternalLink, Fuel, Hash,
+  FileCheck, Building2, Users, Wallet, Truck, Package, MapPin, Calendar,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AR_STAGES, nextActionFor, type ARStage } from "@/lib/lifecycle";
