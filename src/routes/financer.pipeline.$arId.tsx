@@ -81,7 +81,7 @@ function PipelineDetail() {
   function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
   function openAction(a: Action) {
     setAction(a);
-    if (a === "create-escrow") setEAmount(String(ar.financing_amount));
+    if (a === "create-escrow") setEAmount(String(ar.invoice_amount));
   }
   function closeDialog() { setAction(null); setNote(""); }
 
