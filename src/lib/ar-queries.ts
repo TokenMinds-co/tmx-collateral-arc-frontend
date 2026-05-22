@@ -568,6 +568,7 @@ export function useWalletAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: WalletActionInput) => {
+      await chainDelay(3000, 6000);
       const { data: wallet } = await supabase
         .from("wallets").select("*").eq("user_id", input.userId).maybeSingle();
       if (wallet) {
