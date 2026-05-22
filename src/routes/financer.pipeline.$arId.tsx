@@ -414,12 +414,8 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Awaiting block confirmation",
     "Indexing deployed contract address",
   ],
-  "share": [
-    "Generating buyer payment instructions",
-    "Signing escrow allowlist update",
-    "Broadcasting allowlist transaction",
-    "Confirming buyer wallet binding",
-  ],
+  // "share" intentionally omitted — sending escrow to buyer does not require an on-chain confirmation modal.
+
   "simulate-funding": [
     "Detecting incoming USDC transfer",
     "Validating ERC-20 token approval",
