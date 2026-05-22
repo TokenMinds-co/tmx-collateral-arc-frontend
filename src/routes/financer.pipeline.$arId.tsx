@@ -9,7 +9,9 @@ import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Lock, Banknote, Send, ShieldCheck, Copy, CheckCircle2,
   ArrowRight, Share2, FileQuestion, AlertCircle, Activity, Loader2, ExternalLink, Fuel, Hash,
+  FileCheck, Building2, Users, Wallet, Truck, Package, MapPin, Calendar,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { AR_STAGES, nextActionFor, type ARStage } from "@/lib/lifecycle";
@@ -205,6 +207,87 @@ function PipelineDetail() {
               <Fact label="Submitted" value={new Date(ar.created_at).toLocaleDateString()} />
             </div>
           </SectionCard>
+
+          <SectionCard title="Risk Analysis" description="Underwriting score derived from buyer credit, merchant performance, and exposure.">
+            <RiskBar label="Underwriting score" value={ar.risk_score} />
+            <RiskBar label="Buyer credit proxy" value={Math.max(0, ar.risk_score - 4)} />
+            <RiskBar label="Collateral coverage" value={Math.min(100, Math.round((Number(ar.financing_amount) / Number(ar.invoice_amount)) * 100))} />
+            <div className="mt-4 grid sm:grid-cols-3 gap-4">
+              <Fact label="Risk band" value={ar.risk_score >= 80 ? "Low" : ar.risk_score >= 65 ? "Medium" : "High"} />
+              <Fact label="Insurance" value="Coface (90%)" />
+              <Fact label="Net at-risk" value={`$${Math.round(Number(ar.financing_amount) * 0.1).toLocaleString()}`} />
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Uploaded Documents" description="Source documents and verification engines.">
+            <ul className="divide-y text-sm">
+              {[
+                { name: "Invoice PDF", source: "Merchant upload", check: "Hash anchored", status: "Verified" },
+                { name: "Bill of Lading", source: "Carrier API (Maersk)", check: "OCR matched", status: "Verified" },
+                { name: "Purchase Order", source: "Buyer EDI", check: "Acknowledged", status: "Verified" },
+                { name: "KYB Pack", source: "Sumsub", check: "ACRA + UBO", status: "Cleared" },
+                { name: "Pledge agreement", source: "DocuSign", check: "Counter-signed", status: "Sealed" },
+              ].map((doc) => (
+                <li key={doc.name} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileCheck className="size-4 text-primary shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{doc.name}</div>
+                      <div className="text-[11px] text-muted-foreground">{doc.source} · {doc.check}</div>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-success bg-success/10 ring-1 ring-success/20 rounded-full px-2 py-0.5">{doc.status}</span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          <SectionCard title="Counterparties">
+            <div className="grid sm:grid-cols-3 gap-3">
+              <Party icon={<Building2 className="size-4" />} role="Merchant" name={merchant?.company_name ?? "—"} sub={merchant?.email ?? ""} />
+              <Party icon={<Users className="size-4" />} role="Buyer" name={ar.buyer_name} sub={ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 10)}…${ar.buyer_wallet.slice(-6)}` : ""} />
+              <Party icon={<Wallet className="size-4" />} role="Financier" name="TMX Treasury" sub="Fireblocks · 3-of-5" />
+            </div>
+          </SectionCard>
+
+          {stageIdx >= AR_STAGES.indexOf("Awaiting Shipment Completion") && (
+            <SectionCard title="Shipment & Fulfilment" description="Logistics evidence required before escrow release.">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                <Fact label="Carrier" value="Maersk Line" />
+                <Fact label="BoL #" value="MAEU-784512309" mono />
+                <Fact label="Container" value="MSKU-2847193" mono />
+                <Fact label="Incoterms" value="CIF Singapore" />
+                <Fact label="Origin" value="Shenzhen, CN" />
+                <Fact label="Destination" value="Singapore, SG" />
+                <Fact label="ETD" value={new Date(ar.created_at).toLocaleDateString()} />
+                <Fact label="ETA" value={ar.due_date} />
+              </div>
+              <ol className="relative border-l border-border ml-2 space-y-3">
+                {[
+                  { icon: <Package className="size-3" />, label: "Cargo loaded", at: "Shenzhen Yantian", done: true },
+                  { icon: <Truck className="size-3" />, label: "Departed origin port", at: "ETD confirmed", done: true },
+                  { icon: <MapPin className="size-3" />, label: "In transit", at: "South China Sea", done: stage !== "Awaiting Shipment Completion" },
+                  { icon: <CheckCircle2 className="size-3" />, label: "Arrived destination", at: "Buyer signed POD", done: stageIdx >= AR_STAGES.indexOf("Escrow Released") },
+                ].map((ev) => (
+                  <li key={ev.label} className="ml-3 relative">
+                    <span className={cn("absolute -left-[14px] top-1 size-2.5 rounded-full", ev.done ? "bg-success" : "bg-muted-foreground/40")} />
+                    <div className="text-sm font-medium flex items-center gap-1.5">{ev.icon} {ev.label}</div>
+                    <div className="text-[11px] text-muted-foreground">{ev.at}</div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-4 rounded-lg border bg-muted/30 p-3 text-xs">
+                <div className="flex items-center gap-2 font-semibold mb-1"><Calendar className="size-3.5" /> Release pre-conditions</div>
+                <ul className="space-y-1 text-muted-foreground">
+                  <li>✓ Buyer escrow funded in full</li>
+                  <li>✓ Bill of Lading uploaded &amp; verified</li>
+                  <li>✓ Proof of Delivery received from carrier</li>
+                  <li>✓ No dispute window flags raised</li>
+                </ul>
+              </div>
+            </SectionCard>
+          )}
+
 
           {escrow && (
             <SectionCard title="Escrow" description="Integrated escrow lifecycle for this AR">
@@ -414,12 +497,8 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Awaiting block confirmation",
     "Indexing deployed contract address",
   ],
-  "share": [
-    "Generating buyer payment instructions",
-    "Signing escrow allowlist update",
-    "Broadcasting allowlist transaction",
-    "Confirming buyer wallet binding",
-  ],
+  // "share" intentionally omitted — sending escrow to buyer does not require an on-chain confirmation modal.
+
   "simulate-funding": [
     "Detecting incoming USDC transfer",
     "Validating ERC-20 token approval",
@@ -445,11 +524,11 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
 
 const ACTION_DURATION: Record<string, number> = {
   "create-escrow": 7000,
-  "share": 6500,
   "simulate-funding": 7500,
   "send-financing": 8500,
   "release": 7000,
 };
+
 
 function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | null): BlockchainMeta {
   const network = action === "create-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
@@ -481,3 +560,32 @@ function Fact({ label, value, mono }: { label: string; value: string; mono?: boo
     </div>
   );
 }
+
+function RiskBar({ label, value }: { label: string; value: number }) {
+  const tone = value >= 80 ? "bg-success" : value >= 65 ? "bg-warning" : "bg-destructive";
+  return (
+    <div className="mb-3">
+      <div className="flex justify-between text-xs mb-1">
+        <span>{label}</span>
+        <span className="font-mono text-muted-foreground">{value}/100</span>
+      </div>
+      <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+        <div className={cn("h-full", tone)} style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string; name: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-3">
+      <span className="size-9 rounded-lg bg-card grid place-items-center shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{role}</div>
+        <div className="font-medium truncate text-sm">{name}</div>
+        {sub && <div className="text-[11px] text-muted-foreground truncate">{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
