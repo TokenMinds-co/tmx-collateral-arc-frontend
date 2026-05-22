@@ -426,6 +426,7 @@ export function useReleaseEscrow() {
     mutationFn: async ({
       arId, escrowId, escrowWallet, amount,
     }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+      await chainDelay(5000, 8000);
       await supabase
         .from("escrows")
         .update({ escrow_status: "Released", released_at: new Date().toISOString() })
