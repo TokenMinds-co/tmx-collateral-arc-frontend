@@ -106,14 +106,8 @@ function PipelineDetail() {
           toast.success("Escrow contract deployed"); break;
         case "share": {
           if (!escrow) return;
-          const tId = toast.loading("Broadcasting escrow to buyer on-chain…");
-          try {
-            await shareEscrow.mutateAsync({ arId: ar.id, escrowId: escrow.id });
-            toast.success("Escrow shared with buyer", { id: tId });
-          } catch (err) {
-            toast.error("Failed to share escrow", { id: tId });
-            throw err;
-          }
+          await shareEscrow.mutateAsync({ arId: ar.id, escrowId: escrow.id });
+          toast.success("Escrow shared with buyer on-chain");
           break;
         }
         case "simulate-funding":
