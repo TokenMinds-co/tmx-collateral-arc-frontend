@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { AR_STAGES, STAGE_TONE, nextActionFor, type ARStage } from "@/lib/lifecycle";
 import { useARList, type ARRow } from "@/lib/ar-queries";
-import { Search, Filter, ArrowRight, ShieldCheck, Wallet, Banknote, CheckCircle2 } from "lucide-react";
+import { Search, Filter, ArrowRight, ShieldCheck, Wallet, Banknote, CheckCircle2, ChevronLeft, ChevronRight as ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/financer/pipeline/")({
