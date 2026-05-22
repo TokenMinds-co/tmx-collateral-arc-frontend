@@ -560,3 +560,32 @@ function Fact({ label, value, mono }: { label: string; value: string; mono?: boo
     </div>
   );
 }
+
+function RiskBar({ label, value }: { label: string; value: number }) {
+  const tone = value >= 80 ? "bg-success" : value >= 65 ? "bg-warning" : "bg-destructive";
+  return (
+    <div className="mb-3">
+      <div className="flex justify-between text-xs mb-1">
+        <span>{label}</span>
+        <span className="font-mono text-muted-foreground">{value}/100</span>
+      </div>
+      <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+        <div className={cn("h-full", tone)} style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string; name: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-3">
+      <span className="size-9 rounded-lg bg-card grid place-items-center shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{role}</div>
+        <div className="font-medium truncate text-sm">{name}</div>
+        {sub && <div className="text-[11px] text-muted-foreground truncate">{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
