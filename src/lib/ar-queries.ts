@@ -294,6 +294,9 @@ export function useShareEscrow() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ arId, escrowId }: { arId: string; escrowId: string }) => {
+      // Simulate on-chain propagation delay (5–9s) for realism
+      const delay = 5000 + Math.floor(Math.random() * 4000);
+      await new Promise((r) => setTimeout(r, delay));
       await supabase
         .from("escrows")
         .update({ escrow_status: "Shared", shared_with_buyer_at: new Date().toISOString() })
