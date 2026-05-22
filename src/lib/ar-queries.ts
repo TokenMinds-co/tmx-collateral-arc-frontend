@@ -371,6 +371,7 @@ export function useSendFinancing() {
     mutationFn: async ({
       arId, escrowId, merchantId, amount, apr,
     }: { arId: string; escrowId: string; merchantId: string; amount: number; apr: number }) => {
+      await chainDelay(6000, 9000);
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
         supabase.from("wallets").select("*").eq("user_id", merchantId).maybeSingle(),
