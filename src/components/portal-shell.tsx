@@ -85,7 +85,7 @@ export function PortalShell({ items, portalLabel, children }: PortalShellProps) 
           </div>
         </div>
       </aside>
-      <main className="flex-1 min-w-0">{children}</main>
+      <main className="flex-1 min-w-0 h-screen overflow-y-auto">{children}</main>
     </div>
   );
 }
