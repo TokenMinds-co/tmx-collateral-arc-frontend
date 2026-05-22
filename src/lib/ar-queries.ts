@@ -265,10 +265,16 @@ export interface CreateEscrowInput {
   amount: number;
 }
 
+// Simulate on-chain propagation delay for demo realism.
+async function chainDelay(min = 4000, max = 7000) {
+  await new Promise((r) => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
+}
+
 export function useCreateEscrow() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateEscrowInput) => {
+      await chainDelay(5000, 8000);
       const escrowNumber = nextNumber("ESC");
       const wallet = fakeWalletAddress();
       const { error: eErr } = await supabase.from("escrows").insert({
@@ -313,6 +319,7 @@ export function useSimulateBuyerFunding() {
     mutationFn: async ({
       arId, escrowId, escrowWallet, amount,
     }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+      await chainDelay(5000, 9000);
       const txHash = fakeTxHash();
       await supabase
         .from("escrows")
@@ -364,6 +371,7 @@ export function useSendFinancing() {
     mutationFn: async ({
       arId, escrowId, merchantId, amount, apr,
     }: { arId: string; escrowId: string; merchantId: string; amount: number; apr: number }) => {
+      await chainDelay(6000, 9000);
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
         supabase.from("wallets").select("*").eq("user_id", merchantId).maybeSingle(),
@@ -418,6 +426,7 @@ export function useReleaseEscrow() {
     mutationFn: async ({
       arId, escrowId, escrowWallet, amount,
     }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+      await chainDelay(5000, 8000);
       await supabase
         .from("escrows")
         .update({ escrow_status: "Released", released_at: new Date().toISOString() })
@@ -559,6 +568,7 @@ export function useWalletAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: WalletActionInput) => {
+      await chainDelay(3000, 6000);
       const { data: wallet } = await supabase
         .from("wallets").select("*").eq("user_id", input.userId).maybeSingle();
       if (wallet) {
