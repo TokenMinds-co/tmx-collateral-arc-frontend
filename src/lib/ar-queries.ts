@@ -319,6 +319,7 @@ export function useSimulateBuyerFunding() {
     mutationFn: async ({
       arId, escrowId, escrowWallet, amount,
     }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+      await chainDelay(5000, 9000);
       const txHash = fakeTxHash();
       await supabase
         .from("escrows")
