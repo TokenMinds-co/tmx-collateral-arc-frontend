@@ -265,10 +265,16 @@ export interface CreateEscrowInput {
   amount: number;
 }
 
+// Simulate on-chain propagation delay for demo realism.
+async function chainDelay(min = 4000, max = 7000) {
+  await new Promise((r) => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
+}
+
 export function useCreateEscrow() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateEscrowInput) => {
+      await chainDelay(5000, 8000);
       const escrowNumber = nextNumber("ESC");
       const wallet = fakeWalletAddress();
       const { error: eErr } = await supabase.from("escrows").insert({
