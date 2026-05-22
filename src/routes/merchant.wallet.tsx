@@ -185,57 +185,7 @@ function WalletPage() {
                 No transactions yet. They'll appear here as soon as the financier sends financing or the escrow settles.
               </div>
             ) : (
-              <div className="-mx-2 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead>
-                    <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b">
-                      <th className="px-2 py-2">Type</th>
-                      <th className="px-2 py-2">Reference</th>
-                      <th className="px-2 py-2 text-right">Amount</th>
-                      <th className="px-2 py-2">Network</th>
-                      <th className="px-2 py-2">Hash</th>
-                      <th className="px-2 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {txs.map((t: any) => {
-                      const inboundRow = t.tx_type === "Financing Sent to Merchant" || t.tx_type === "Escrow Released";
-                      const openDetail = () => navigate({ to: "/merchant/transactions/$txId", params: { txId: t.tx_number } });
-                      return (
-                        <tr key={t.id} onClick={openDetail} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer transition">
-                          <td className="px-2 py-2.5">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                              <span className={`size-6 rounded-md grid place-items-center ${inboundRow ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
-                                {inboundRow ? <ArrowDownLeft className="size-3" /> : <ArrowUpRight className="size-3" />}
-                              </span>
-                              {t.tx_type}
-                            </span>
-                          </td>
-                          <td className="px-2 py-2.5 text-xs">
-                            <div className="font-mono text-[11px]">{t.tx_number}</div>
-                            <div className="text-muted-foreground">{t.ar?.ar_number ?? "—"}</div>
-                          </td>
-                          <td className={`px-2 py-2.5 text-right font-semibold ${inboundRow ? "text-success" : ""}`}>
-                            {inboundRow ? "+" : "-"}{fmt(Number(t.amount))}
-                          </td>
-                          <td className="px-2 py-2.5 text-xs">{t.network ?? "—"}</td>
-                          <td className="px-2 py-2.5">
-                            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
-                              {t.tx_hash.slice(0, 8)}…{t.tx_hash.slice(-4)}
-                            </span>
-                          </td>
-                          <td className="px-2 py-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <StatusBadge status={t.status} />
-                              <ExternalLink className="size-3 text-muted-foreground" />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <TransactionsTable txs={txs as any[]} onOpen={(num) => navigate({ to: "/merchant/transactions/$txId", params: { txId: num } })} />
             )}
           </SectionCard>
         </div>
