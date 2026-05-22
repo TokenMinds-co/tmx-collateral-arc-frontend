@@ -81,7 +81,7 @@ function PipelineDetail() {
   function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
   function openAction(a: Action) {
     setAction(a);
-    if (a === "create-escrow") setEAmount(String(ar.financing_amount));
+    if (a === "create-escrow") setEAmount(String(ar.invoice_amount));
   }
   function closeDialog() { setAction(null); setNote(""); }
 
@@ -462,8 +462,7 @@ function PipelineDetail() {
                         <option>Polygon</option><option>Base</option><option>Ethereum</option><option>Arbitrum</option>
                       </select>
                     </div>
-                    <div className="space-y-1.5"><Label>Amount (USD)</Label><Input value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
-                    <div className="space-y-1.5"><Label>APR (%)</Label><Input value={eApr} onChange={e => setEApr(e.target.value)} /></div>
+                    <div className="space-y-1.5 col-span-2"><Label>Total Invoice Value (USD)</Label><Input value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
                     <div className="space-y-1.5 col-span-2"><Label>Maturity</Label><Input type="date" value={eMaturity} onChange={e => setEMaturity(e.target.value)} /></div>
                   </div>
                 </div>
