@@ -348,48 +348,129 @@ function PipelineDetail() {
         </div>
       </div>
 
-      <Dialog open={action !== null} onOpenChange={o => { if (!o) closeDialog(); }}>
+      <Dialog open={action !== null} onOpenChange={o => { if (!o && !busy) closeDialog(); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Confirm action</DialogTitle>
-            <DialogDescription>{next.hint}</DialogDescription>
+            <DialogTitle>{busy ? "Submitting on-chain…" : "Confirm action"}</DialogTitle>
+            <DialogDescription>
+              {busy ? "Your transaction is being broadcast and confirmed. Do not close this window." : next.hint}
+            </DialogDescription>
           </DialogHeader>
 
-          {action === "create-escrow" && (
-            <div className="grid gap-3 py-1">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Stablecoin</Label>
-                  <select value={eAsset} onChange={e => setEAsset(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                    <option>USDC</option><option>USDT</option><option>PYUSD</option>
-                  </select>
+          {busy && BLOCKCHAIN_STEPS[action ?? ""] ? (
+            <BlockchainProgress
+              active
+              steps={BLOCKCHAIN_STEPS[action ?? ""]!}
+              totalMs={ACTION_DURATION[action ?? ""] ?? 6000}
+              meta={metaFor(action, eNetwork, escrow?.network)}
+            />
+          ) : (
+            <>
+              {action === "create-escrow" && (
+                <div className="grid gap-3 py-1">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5"><Label>Stablecoin</Label>
+                      <select value={eAsset} onChange={e => setEAsset(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+                        <option>USDC</option><option>USDT</option><option>PYUSD</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5"><Label>Network</Label>
+                      <select value={eNetwork} onChange={e => setENetwork(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+                        <option>Polygon</option><option>Base</option><option>Ethereum</option><option>Arbitrum</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5"><Label>Amount (USD)</Label><Input value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
+                    <div className="space-y-1.5"><Label>APR (%)</Label><Input value={eApr} onChange={e => setEApr(e.target.value)} /></div>
+                    <div className="space-y-1.5 col-span-2"><Label>Maturity</Label><Input type="date" value={eMaturity} onChange={e => setEMaturity(e.target.value)} /></div>
+                  </div>
                 </div>
-                <div className="space-y-1.5"><Label>Network</Label>
-                  <select value={eNetwork} onChange={e => setENetwork(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                    <option>Polygon</option><option>Base</option><option>Ethereum</option><option>Arbitrum</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5"><Label>Amount (USD)</Label><Input value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label>APR (%)</Label><Input value={eApr} onChange={e => setEApr(e.target.value)} /></div>
-                <div className="space-y-1.5 col-span-2"><Label>Maturity</Label><Input type="date" value={eMaturity} onChange={e => setEMaturity(e.target.value)} /></div>
-              </div>
-            </div>
-          )}
+              )}
 
-          {(action === "reject" || action === "evidence") && (
-            <Textarea rows={4} value={note} onChange={e => setNote(e.target.value)}
-              placeholder={action === "reject" ? "Reason for rejection…" : "List required documents…"} />
+              {(action === "reject" || action === "evidence") && (
+                <Textarea rows={4} value={note} onChange={e => setNote(e.target.value)}
+                  placeholder={action === "reject" ? "Reason for rejection…" : "List required documents…"} />
+              )}
+            </>
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={closeDialog}>Cancel</Button>
-            <Button className="bg-brand-gradient text-white" onClick={confirm} disabled={busy}>
-              {busy ? "Working…" : "Confirm"}
+            <Button variant="outline" onClick={closeDialog} disabled={busy}>Cancel</Button>
+            <Button className="bg-brand-gradient text-white min-w-[110px]" onClick={confirm} disabled={busy}>
+              {busy ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Broadcasting…</> : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
   );
+}
+
+const BLOCKCHAIN_STEPS: Record<string, string[]> = {
+  "create-escrow": [
+    "Compiling escrow contract bytecode",
+    "Estimating gas on selected network",
+    "Signing deployment transaction",
+    "Broadcasting to network mempool",
+    "Awaiting block confirmation",
+    "Indexing deployed contract address",
+  ],
+  "share": [
+    "Generating buyer payment instructions",
+    "Signing escrow allowlist update",
+    "Broadcasting allowlist transaction",
+    "Confirming buyer wallet binding",
+  ],
+  "simulate-funding": [
+    "Detecting incoming USDC transfer",
+    "Validating ERC-20 token approval",
+    "Awaiting 6 block confirmations",
+    "Updating escrow vault balance",
+  ],
+  "send-financing": [
+    "Locking financier wallet nonce",
+    "Estimating gas + bridge fees",
+    "Signing ERC-20 transfer transaction",
+    "Broadcasting to network",
+    "Awaiting 12 block confirmations",
+    "Crediting merchant wallet balance",
+  ],
+  "release": [
+    "Verifying shipment attestation",
+    "Unlocking escrow vault contract",
+    "Signing release transaction",
+    "Broadcasting settlement to network",
+    "Confirming final settlement on-chain",
+  ],
+};
+
+const ACTION_DURATION: Record<string, number> = {
+  "create-escrow": 7000,
+  "share": 6500,
+  "simulate-funding": 7500,
+  "send-financing": 8500,
+  "release": 7000,
+};
+
+function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | null): BlockchainMeta {
+  const network = action === "create-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
+  const gasMap: Record<string, string> = {
+    Ethereum: "~ 0.0042 ETH",
+    Polygon: "~ 0.018 MATIC",
+    Base: "~ 0.00009 ETH",
+    Arbitrum: "~ 0.00021 ETH",
+  };
+  const gwei: Record<string, string> = {
+    Ethereum: "24",
+    Polygon: "82",
+    Base: "0.3",
+    Arbitrum: "0.1",
+  };
+  return {
+    network,
+    estGas: gasMap[network] ?? "—",
+    gasPriceGwei: gwei[network] ?? "—",
+    nonce: 100 + Math.floor(Math.random() * 900),
+  };
 }
 
 function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
