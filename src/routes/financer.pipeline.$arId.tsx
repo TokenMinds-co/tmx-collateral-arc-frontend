@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Lock, Banknote, Send, ShieldCheck, Copy, CheckCircle2,
-  ArrowRight, Share2, FileQuestion, AlertCircle, Activity,
+  ArrowRight, Share2, FileQuestion, AlertCircle, Activity, Loader2, ExternalLink, Fuel, Hash,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import {
   useAR, useStartReview, useApproveAR, useRejectAR, useCreateEscrow,
   useShareEscrow, useSimulateBuyerFunding, useSendFinancing, useReleaseEscrow, useClosePosition,
 } from "@/lib/ar-queries";
+import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 
 export const Route = createFileRoute("/financer/pipeline/$arId")({
   component: PipelineDetail,
