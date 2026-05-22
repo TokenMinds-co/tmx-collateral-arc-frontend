@@ -403,3 +403,119 @@ function WalletPage() {
     </div>
   );
 }
+
+function TransactionsTable({ txs, onOpen }: { txs: any[]; onOpen: (txNumber: string) => void }) {
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [page, setPage] = useState(0);
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [networkFilter, setNetworkFilter] = useState<string>("all");
+
+  const types = Array.from(new Set(txs.map(t => t.tx_type))).sort();
+  const networks = Array.from(new Set(txs.map(t => t.network).filter(Boolean))).sort();
+
+  const filtered = txs.filter(t =>
+    (typeFilter === "all" || t.tx_type === typeFilter) &&
+    (networkFilter === "all" || t.network === networkFilter),
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages - 1);
+  const slice = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <select
+          value={typeFilter}
+          onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }}
+          className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+        >
+          <option value="all">All types</option>
+          {types.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+        <select
+          value={networkFilter}
+          onChange={(e) => { setNetworkFilter(e.target.value); setPage(0); }}
+          className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+        >
+          <option value="all">All networks</option>
+          {networks.map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <div className="text-[11px] text-muted-foreground ml-auto">{filtered.length} txns</div>
+      </div>
+
+      <div className="-mx-2 overflow-x-auto">
+        <table className="w-full min-w-[680px] text-sm">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wider text-muted-foreground border-b">
+              <th className="px-2 py-2 w-10">#</th>
+              <th className="px-2 py-2">Type</th>
+              <th className="px-2 py-2">Reference</th>
+              <th className="px-2 py-2 text-right">Amount</th>
+              <th className="px-2 py-2">Network</th>
+              <th className="px-2 py-2">Hash</th>
+              <th className="px-2 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {slice.map((t: any, i: number) => {
+              const inboundRow = t.tx_type === "Financing Sent to Merchant" || t.tx_type === "Escrow Released";
+              return (
+                <tr key={t.id} onClick={() => onOpen(t.tx_number)} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer transition">
+                  <td className="px-2 py-2.5 text-xs text-muted-foreground font-mono">{safePage * pageSize + i + 1}</td>
+                  <td className="px-2 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                      <span className={`size-6 rounded-md grid place-items-center ${inboundRow ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>
+                        {inboundRow ? <ArrowDownLeft className="size-3" /> : <ArrowUpRight className="size-3" />}
+                      </span>
+                      {t.tx_type}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5 text-xs">
+                    <div className="font-mono text-[11px]">{t.tx_number}</div>
+                    <div className="text-muted-foreground">{t.ar?.ar_number ?? "—"}</div>
+                  </td>
+                  <td className={`px-2 py-2.5 text-right font-semibold ${inboundRow ? "text-success" : ""}`}>
+                    {inboundRow ? "+" : "-"}{fmt(Number(t.amount))}
+                  </td>
+                  <td className="px-2 py-2.5 text-xs">{t.network ?? "—"}</td>
+                  <td className="px-2 py-2.5">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                      {t.tx_hash.slice(0, 8)}…{t.tx_hash.slice(-4)}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge status={t.status} />
+                      <ExternalLink className="size-3 text-muted-foreground" />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-2 border-t">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          Rows per page
+          <select
+            value={pageSize}
+            onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
+            className="h-7 rounded-md border border-input bg-transparent px-2 text-xs"
+          >
+            <option value={10}>10</option>
+            <option value={50}>50</option>
+            <option value={100}>100</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <Button size="sm" variant="outline" className="h-7 px-2" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Prev</Button>
+          <span className="text-muted-foreground">Page {safePage + 1} of {totalPages}</span>
+          <Button size="sm" variant="outline" className="h-7 px-2" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Next</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
