@@ -210,10 +210,10 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-function Field({ label, ...rest }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+function Field({ label, required, ...rest }: { label: string; required?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label>{label}{required && <span className="text-destructive ml-0.5">*</span>}</Label>
       <Input {...rest} />
     </div>
   );
@@ -234,16 +234,24 @@ function Upload({ label }: { label: string }) {
 function Step1({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Invoice Number" placeholder="INV-10027" value={form.invoiceNumber}
+      <Field required label="Invoice Number" placeholder="INV-10027" value={form.invoiceNumber}
         onChange={(e) => update({ invoiceNumber: e.target.value })} />
-      <Field label="Amount" placeholder="$50,000" value={form.amount}
+      <Field required label="Amount" placeholder="$50,000" value={form.amount}
         onChange={(e) => update({ amount: e.target.value })} />
-      <Field label="Currency" placeholder="USD" value={form.currency}
-        onChange={(e) => update({ currency: e.target.value })} />
-      <Field label="Due Date" type="date" value={form.dueDate}
+      <div className="space-y-1.5">
+        <Label>Currency<span className="text-destructive ml-0.5">*</span></Label>
+        <select
+          value={form.currency}
+          onChange={(e) => update({ currency: e.target.value })}
+          className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+        >
+          {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <Field required label="Due Date" type="date" value={form.dueDate}
         onChange={(e) => update({ dueDate: e.target.value })} />
       <div className="sm:col-span-2">
-        <Field label="Buyer" placeholder="Buyer company name" value={form.buyer}
+        <Field required label="Buyer Company" placeholder="Buyer company name" value={form.buyer}
           onChange={(e) => update({ buyer: e.target.value })} />
       </div>
       <div className="sm:col-span-2"><Upload label="Invoice PDF" /></div>
@@ -257,12 +265,14 @@ function Step2({ form, update }: { form: FormState; update: (p: Partial<FormStat
       <Upload label="Bill of Lading" />
       <Upload label="Packing List" />
       <Upload label="AWB" />
-      <Field label="Shipment ID" placeholder="SHP-771" />
-      <Field label="Carrier" placeholder="Maersk" />
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="From (Origin)" placeholder="Singapore" value={form.fromCity}
+      <Field required label="Shipment ID" placeholder="SHP-771" value={form.shipmentId}
+        onChange={(e) => update({ shipmentId: e.target.value })} />
+      <Field required label="Carrier" placeholder="Maersk" value={form.carrier}
+        onChange={(e) => update({ carrier: e.target.value })} />
+      <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+        <Field required label="From (Origin)" placeholder="Singapore" value={form.fromCity}
           onChange={(e) => update({ fromCity: e.target.value })} />
-        <Field label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
+        <Field required label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
           onChange={(e) => update({ toCity: e.target.value })} />
       </div>
     </div>
