@@ -99,6 +99,9 @@ function MerchantReceivables() {
   const buyers = Array.from(new Set(rows.map(r => r.buyer))).map(v => ({ label: v, value: v }));
   const statuses = Array.from(new Set(rows.map(r => r.status))).map(v => ({ label: v, value: v }));
 
+  const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim() && form.buyer.trim());
+  const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
       <PageHeader
@@ -135,7 +138,11 @@ function MerchantReceivables() {
                   <DialogFooter className="flex justify-between sm:justify-between">
                     <Button variant="outline" disabled={step === 1 || createAR.isPending} onClick={() => setStep(step - 1)}>Back</Button>
                     {step < 4 ? (
-                      <Button onClick={() => setStep(step + 1)} className="bg-brand-gradient text-primary-foreground">Continue</Button>
+                      <Button
+                        onClick={() => setStep(step + 1)}
+                        disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid)}
+                        className="bg-brand-gradient text-primary-foreground"
+                      >Continue</Button>
                     ) : (
                       <Button disabled={!agree || createAR.isPending} onClick={submit} className="bg-brand-gradient text-primary-foreground">
                         {createAR.isPending ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Submitting…</> : "Sign & Submit"}
