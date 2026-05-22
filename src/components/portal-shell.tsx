@@ -31,8 +31,8 @@ export function PortalShell({ items, portalLabel, children }: PortalShellProps) 
   const initials = (session?.email ?? "U").slice(0, 2).toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-background">
-      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-mesh text-sidebar-foreground relative">
+    <div className="h-screen flex bg-background overflow-hidden">
+      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-mesh text-sidebar-foreground relative h-screen sticky top-0">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/30 pointer-events-none" />
         <div className="px-5 py-6 border-b border-white/5 relative">
           <div className="flex items-center gap-3">
