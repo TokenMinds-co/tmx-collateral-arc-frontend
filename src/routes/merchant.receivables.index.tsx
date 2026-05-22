@@ -31,6 +31,8 @@ interface FormState {
   currency: string;
   dueDate: string;
   buyer: string;
+  shipmentId: string;
+  carrier: string;
   fromCity: string;
   toCity: string;
 }
@@ -41,9 +43,13 @@ const DEFAULTS: FormState = {
   currency: "USD",
   dueDate: "",
   buyer: "",
+  shipmentId: "",
+  carrier: "",
   fromCity: "",
   toCity: "",
 };
+
+const CURRENCIES = ["USD", "EUR", "GBP", "SGD", "JPY", "AUD", "CAD", "CHF", "HKD", "CNY", "INR"];
 
 function MerchantReceivables() {
   const navigate = useNavigate();
