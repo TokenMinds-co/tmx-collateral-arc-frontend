@@ -174,14 +174,7 @@ function MerchantDashboard() {
                     className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm hover:border-primary/40 transition"
                   >
                     <div className="min-w-0">
-                      <Link
-                        to="/merchant/buyers/$buyer"
-                        params={{ buyer: a.buyer_name }}
-                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                        className="font-medium truncate hover:text-primary hover:underline block"
-                      >
-                        {a.buyer_name}
-                      </Link>
+                      <div className="font-medium truncate">{a.buyer_name}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
                     </div>
                     <div className="text-right shrink-0">
