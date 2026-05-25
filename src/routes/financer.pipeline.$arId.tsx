@@ -157,7 +157,7 @@ function PipelineDetail() {
           });
           toast.success("Receivable assignment recorded"); break;
         case "approve":
-          await approve.mutateAsync(ar.id); toast.success("Financing approved"); break;
+          await approve.mutateAsync({ arId: ar.id, fromStage: stage }); toast.success("Financing approved"); break;
         case "reject":
           await reject.mutateAsync({ arId: ar.id, currentStage: stage }); toast.success("Receivable rejected"); break;
         case "evidence":
