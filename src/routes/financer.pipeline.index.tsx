@@ -33,10 +33,10 @@ function PipelineBoard() {
   }, [filtered]);
 
   const counts = {
-    review: items.filter(i => i.current_stage === "Submitted" || i.current_stage === "Under Review").length,
-    escrow: items.filter(i => i.current_stage === "Escrow Created" || i.current_stage === "Escrow Shared With Buyer").length,
-    active: items.filter(i => i.current_stage === "Buyer Funded Escrow" || i.current_stage === "Financing Sent To Merchant" || i.current_stage === "Awaiting Shipment Completion").length,
-    done: items.filter(i => i.current_stage === "Escrow Released" || i.current_stage === "Closed").length,
+    review: items.filter(i => ["Submitted", "Under Review", "Verified"].includes(i.current_stage as string)).length,
+    setup: items.filter(i => ["Buyer Confirmed", "Receivable Assigned", "Approved", "Settlement Setup"].includes(i.current_stage as string)).length,
+    active: items.filter(i => ["Financing Sent", "Awaiting Repayment"].includes(i.current_stage as string)).length,
+    done: items.filter(i => ["Settlement Completed", "Closed"].includes(i.current_stage as string)).length,
   };
 
   return (
@@ -44,14 +44,14 @@ function PipelineBoard() {
       <PageHeader
         eyebrow="Operational Pipeline · Live"
         title="AR Pipeline"
-        subtitle="Escrow-first lifecycle. Buyer funds escrow → financier transfers capital → shipment → release."
+        subtitle="Verified receivables financing lifecycle. Payment routing is default; smart-contract escrow is optional."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <KpiCard label="In Review" value={String(counts.review)} hint="awaiting underwriting" icon={<ShieldCheck className="size-4" />} />
-        <KpiCard label="Escrow Stage" value={String(counts.escrow)} hint="created · awaiting buyer" icon={<Wallet className="size-4" />} />
-        <KpiCard label="Active Financing" value={String(counts.active)} hint="funded · in flight" icon={<Banknote className="size-4" />} />
-        <KpiCard label="Released / Closed" value={String(counts.done)} hint="settlement complete" icon={<CheckCircle2 className="size-4" />} />
+        <KpiCard label="In Review" value={String(counts.review)} hint="verification · buyer confirmation" icon={<ShieldCheck className="size-4" />} />
+        <KpiCard label="Settlement Setup" value={String(counts.setup)} hint="assignment · approval · routing" icon={<Wallet className="size-4" />} />
+        <KpiCard label="Active Financing" value={String(counts.active)} hint="capital deployed · awaiting buyer" icon={<Banknote className="size-4" />} />
+        <KpiCard label="Settled / Closed" value={String(counts.done)} hint="distribution complete" icon={<CheckCircle2 className="size-4" />} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-5">
