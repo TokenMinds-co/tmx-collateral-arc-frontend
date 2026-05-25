@@ -21,7 +21,7 @@ function fmt(n: number) { return "$" + Number(n || 0).toLocaleString(); }
 const STEPS = [
   { id: 1, title: "Invoice Details", icon: FileUp },
   { id: 2, title: "Shipment Docs", icon: FileUp },
-  { id: 3, title: "ID Verification", icon: ShieldCheck },
+  { id: 3, title: "Buyer Profile", icon: ShieldCheck },
   { id: 4, title: "e-Sign Agreement", icon: FileSignature },
 ];
 
