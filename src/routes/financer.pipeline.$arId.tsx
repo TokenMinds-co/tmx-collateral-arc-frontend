@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  AR_STAGES, nextActionFor, normalizeStage, receivableFingerprint,
+  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint,
   fakeWalletAddress, type ARStage, type SettlementMethod,
 } from "@/lib/lifecycle";
 import {
