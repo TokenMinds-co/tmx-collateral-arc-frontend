@@ -68,7 +68,7 @@ function PipelineBoard() {
         <div className="text-sm text-muted-foreground p-8 text-center">Loading pipeline…</div>
       ) : (
         <PipelineBoardScroller>
-          {AR_STAGES.map(stage => {
+          {DISPLAY_STAGES.map(stage => {
             const stageItems = byStage.get(stage) ?? [];
             const tone = STAGE_TONE[stage];
             return (
