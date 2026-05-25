@@ -60,8 +60,9 @@ export interface NextAction {
   actionable: boolean;
 }
 
-export function nextActionFor(stage: ARStage): NextAction {
-  switch (stage) {
+export function nextActionFor(stage: ARStage | string): NextAction {
+  const s = normalizeStage(stage as string);
+  switch (s) {
     case "Submitted":
       return { label: "Review Receivable", hint: "Start verification", actionable: true };
     case "Under Review":
@@ -84,8 +85,11 @@ export function nextActionFor(stage: ARStage): NextAction {
       return { label: "Distribute & Close", hint: "Allocate funds, archive lifecycle", actionable: true };
     case "Closed":
       return { label: "Completed", hint: "Lifecycle complete", actionable: false };
+    default:
+      return { label: "Open", hint: "View details", actionable: false };
   }
 }
+
 
 // Merchant-facing relabeling.
 export function merchantStageLabel(stage: ARStage | string): string {
