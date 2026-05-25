@@ -19,6 +19,15 @@ function MerchantDashboard() {
   const session = getSession();
   const merchantId = session?.userId;
   const navigate = useNavigate();
+  const [kycOpen, setKycOpen] = useState(false);
+  const [kycStage, setKycStage] = useState<"intro" | "verifying" | "done">("intro");
+
+  function startKyc() {
+    setKycStage("verifying");
+    setTimeout(() => setKycStage("done"), 2200);
+  }
+  function closeKyc() { setKycOpen(false); setTimeout(() => setKycStage("intro"), 250); }
+
 
   const { data: ars = [] } = useARList(merchantId);
   const { data: escrows = [] } = useEscrowsForMerchant(merchantId);
