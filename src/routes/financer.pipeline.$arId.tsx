@@ -157,7 +157,7 @@ function PipelineDetail() {
           });
           toast.success("Receivable assignment recorded"); break;
         case "approve":
-          await approve.mutateAsync(ar.id); toast.success("Financing approved"); break;
+          await approve.mutateAsync({ arId: ar.id, fromStage: stage }); toast.success("Financing approved"); break;
         case "reject":
           await reject.mutateAsync({ arId: ar.id, currentStage: stage }); toast.success("Receivable rejected"); break;
         case "evidence":
@@ -282,15 +282,7 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
-          <SectionCard title="Verification Layer" description="Invoice cross-checked against trade data, shipment, buyer profile and prior financing.">
-            <div className="grid sm:grid-cols-2 gap-3 mb-4">
-              <CheckRow label="Invoice ↔ contract match" ok />
-              <CheckRow label="Invoice ↔ shipment match" ok />
-              <CheckRow label="Buyer profile validated" ok />
-              <CheckRow label="Delivery confirmed" ok={stageIdx >= AR_STAGES.indexOf("Verified")} />
-              <CheckRow label="No duplicate financing" ok />
-              <CheckRow label="No active disputes" ok={!confirmation || confirmation.dispute_status === "None"} />
-            </div>
+          <SectionCard title="Receivable Fingerprint" description="Deterministic identifier for this receivable, anchored to invoice + buyer + due date.">
             <div className="rounded-lg border bg-muted/30 p-3">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Fingerprint className="size-3" /> Receivable fingerprint
@@ -499,33 +491,18 @@ function PipelineDetail() {
                   <ShieldCheck className="size-4 mr-1.5" /> Start Review
                 </Button>
               )}
-              {stage === "Under Review" && (
+              {(stage === "Under Review" || stage === "Verified" || stage === "Buyer Confirmed" || stage === "Receivable Assigned") && (
                 <>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("verify")} disabled={busy}>
-                    <ShieldCheck className="size-4 mr-1.5" /> Run Verification
+                  <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
+                    <Check className="size-4 mr-1.5" /> Approve Financing
                   </Button>
                   <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
-                    <FileQuestion className="size-4 mr-1.5" /> Request Documents
+                    <FileQuestion className="size-4 mr-1.5" /> Request Details
                   </Button>
                   <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
                     <X className="size-4 mr-1.5" /> Reject
                   </Button>
                 </>
-              )}
-              {stage === "Verified" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("confirm-buyer")} disabled={busy}>
-                  <Users className="size-4 mr-1.5" /> Record Buyer Confirmation
-                </Button>
-              )}
-              {stage === "Buyer Confirmed" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("record-assignment")} disabled={busy}>
-                  <FileCheck className="size-4 mr-1.5" /> Record Receivable Assignment
-                </Button>
-              )}
-              {stage === "Receivable Assigned" && (
-                <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
-                  <Check className="size-4 mr-1.5" /> Approve Financing
-                </Button>
               )}
               {stage === "Approved" && (
                 <>
@@ -579,8 +556,6 @@ function PipelineDetail() {
               )}
 
               <div className="border-t pt-3 mt-3 text-[10px] text-muted-foreground space-y-1">
-                <div className="flex items-center gap-1.5"><Users className="size-3" /> Buyer confirmation required before financing</div>
-                <div className="flex items-center gap-1.5"><FileCheck className="size-3" /> Assignment captures payment rights</div>
                 <div className="flex items-center gap-1.5"><Split className="size-3" /> Distribution allocates principal, interest, residual & fees</div>
               </div>
             </div>

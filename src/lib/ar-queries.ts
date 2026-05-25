@@ -347,7 +347,11 @@ export function useRecordAssignment() {
 export function useApproveAR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => { await advanceStage(arId, "Receivable Assigned", "Approved", "Financing approved"); },
+    mutationFn: async (input: string | { arId: string; fromStage?: string }) => {
+      const arId = typeof input === "string" ? input : input.arId;
+      const fromStage = typeof input === "string" ? "Receivable Assigned" : (input.fromStage ?? "Receivable Assigned");
+      await advanceStage(arId, fromStage, "Approved", "Financing approved");
+    },
     onSuccess: () => invalidateAll(qc),
   });
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { Input } from "@/components/ui/input";
@@ -189,14 +189,9 @@ function PipelineCard({ item, onOpen }: { item: ARRow; onOpen: () => void }) {
       className="w-full text-left rounded-lg border bg-card p-3 hover:border-primary/50 hover:shadow-soft transition group"
     >
       <div className="font-mono text-[11px] text-muted-foreground">{item.ar_number}</div>
-      <Link
-        to="/financer/buyers/$buyer"
-        params={{ buyer: item.buyer_name }}
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-        className="font-semibold text-sm leading-tight text-foreground truncate hover:text-primary hover:underline block"
-      >
+      <div className="font-semibold text-sm leading-tight text-foreground truncate">
         {item.buyer_name}
-      </Link>
+      </div>
 
       <div className="grid grid-cols-2 gap-1.5 text-[11px] mt-2 mb-2.5">
         <div className="rounded bg-muted/50 px-2 py-1">
