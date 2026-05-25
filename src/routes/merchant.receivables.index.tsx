@@ -138,7 +138,7 @@ function MerchantReceivables() {
                   <div className="py-3 min-h-[260px]">
                     {step === 1 && <Step1 form={form} update={update} />}
                     {step === 2 && <Step2 form={form} update={update} />}
-                    {step === 3 && <Step3 />}
+                    {step === 3 && <Step3 form={form} update={update} />}
                     {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
                   </div>
                   <DialogFooter className="flex justify-between sm:justify-between">
