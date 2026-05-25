@@ -282,15 +282,7 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
-          <SectionCard title="Verification Layer" description="Invoice cross-checked against trade data, shipment, buyer profile and prior financing.">
-            <div className="grid sm:grid-cols-2 gap-3 mb-4">
-              <CheckRow label="Invoice ↔ contract match" ok />
-              <CheckRow label="Invoice ↔ shipment match" ok />
-              <CheckRow label="Buyer profile validated" ok />
-              <CheckRow label="Delivery confirmed" ok={stageIdx >= AR_STAGES.indexOf("Verified")} />
-              <CheckRow label="No duplicate financing" ok />
-              <CheckRow label="No active disputes" ok={!confirmation || confirmation.dispute_status === "None"} />
-            </div>
+          <SectionCard title="Receivable Fingerprint" description="Deterministic identifier for this receivable, anchored to invoice + buyer + due date.">
             <div className="rounded-lg border bg-muted/30 p-3">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Fingerprint className="size-3" /> Receivable fingerprint
