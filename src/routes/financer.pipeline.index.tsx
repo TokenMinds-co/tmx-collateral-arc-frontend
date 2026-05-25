@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { Input } from "@/components/ui/input";
@@ -192,7 +192,7 @@ function PipelineCard({ item, onOpen }: { item: ARRow; onOpen: () => void }) {
       <Link
         to="/financer/buyers/$buyer"
         params={{ buyer: encodeURIComponent(item.buyer_name) }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e: React.MouseEvent) => e.stopPropagation()}
         className="font-semibold text-sm leading-tight text-foreground truncate hover:text-primary hover:underline block"
       >
         {item.buyer_name}
