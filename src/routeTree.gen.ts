@@ -20,6 +20,7 @@ import { Route as MerchantPositionsRouteImport } from './routes/merchant.positio
 import { Route as MerchantDocumentsRouteImport } from './routes/merchant.documents'
 import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
 import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
+import { Route as MerchantBuyersRouteImport } from './routes/merchant.buyers'
 import { Route as FinancerWalletRouteImport } from './routes/financer.wallet'
 import { Route as FinancerTransactionsRouteImport } from './routes/financer.transactions'
 import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
@@ -110,6 +111,11 @@ const MerchantDashboardRoute = MerchantDashboardRouteImport.update({
 const MerchantContractsRoute = MerchantContractsRouteImport.update({
   id: '/contracts',
   path: '/contracts',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantBuyersRoute = MerchantBuyersRouteImport.update({
+  id: '/buyers',
+  path: '/buyers',
   getParentRoute: () => MerchantRoute,
 } as any)
 const FinancerWalletRoute = FinancerWalletRouteImport.update({
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/financer/transactions': typeof FinancerTransactionsRouteWithChildren
   '/financer/wallet': typeof FinancerWalletRoute
+  '/merchant/buyers': typeof MerchantBuyersRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/documents': typeof MerchantDocumentsRoute
@@ -367,6 +374,7 @@ export interface FileRoutesByTo {
   '/financer/merchants': typeof FinancerMerchantsRoute
   '/financer/risk': typeof FinancerRiskRoute
   '/financer/wallet': typeof FinancerWalletRoute
+  '/merchant/buyers': typeof MerchantBuyersRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/documents': typeof MerchantDocumentsRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/financer/settlement': typeof FinancerSettlementRouteWithChildren
   '/financer/transactions': typeof FinancerTransactionsRouteWithChildren
   '/financer/wallet': typeof FinancerWalletRoute
+  '/merchant/buyers': typeof MerchantBuyersRoute
   '/merchant/contracts': typeof MerchantContractsRoute
   '/merchant/dashboard': typeof MerchantDashboardRoute
   '/merchant/documents': typeof MerchantDocumentsRoute
@@ -467,6 +476,7 @@ export interface FileRouteTypes {
     | '/financer/settlement'
     | '/financer/transactions'
     | '/financer/wallet'
+    | '/merchant/buyers'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/documents'
@@ -511,6 +521,7 @@ export interface FileRouteTypes {
     | '/financer/merchants'
     | '/financer/risk'
     | '/financer/wallet'
+    | '/merchant/buyers'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/documents'
@@ -559,6 +570,7 @@ export interface FileRouteTypes {
     | '/financer/settlement'
     | '/financer/transactions'
     | '/financer/wallet'
+    | '/merchant/buyers'
     | '/merchant/contracts'
     | '/merchant/dashboard'
     | '/merchant/documents'
@@ -674,6 +686,13 @@ declare module '@tanstack/react-router' {
       path: '/contracts'
       fullPath: '/merchant/contracts'
       preLoaderRoute: typeof MerchantContractsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/buyers': {
+      id: '/merchant/buyers'
+      path: '/buyers'
+      fullPath: '/merchant/buyers'
+      preLoaderRoute: typeof MerchantBuyersRouteImport
       parentRoute: typeof MerchantRoute
     }
     '/financer/wallet': {
@@ -1087,6 +1106,7 @@ const MerchantPositionsRouteWithChildren =
   MerchantPositionsRoute._addFileChildren(MerchantPositionsRouteChildren)
 
 interface MerchantRouteChildren {
+  MerchantBuyersRoute: typeof MerchantBuyersRoute
   MerchantContractsRoute: typeof MerchantContractsRoute
   MerchantDashboardRoute: typeof MerchantDashboardRoute
   MerchantDocumentsRoute: typeof MerchantDocumentsRoute
@@ -1102,6 +1122,7 @@ interface MerchantRouteChildren {
 }
 
 const MerchantRouteChildren: MerchantRouteChildren = {
+  MerchantBuyersRoute: MerchantBuyersRoute,
   MerchantContractsRoute: MerchantContractsRoute,
   MerchantDashboardRoute: MerchantDashboardRoute,
   MerchantDocumentsRoute: MerchantDocumentsRoute,
