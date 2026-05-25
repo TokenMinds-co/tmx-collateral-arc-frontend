@@ -9,7 +9,7 @@ function MerchantBuyerProfile() {
   const { buyer } = Route.useParams();
   return (
     <BuyerProfileView
-      buyerName={decodeURIComponent(buyer)}
+      buyerName={buyer}
       backHref="/merchant/buyers"
       backLabel="Buyer Profiles"
       arDetailFor="merchant"
