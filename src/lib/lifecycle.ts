@@ -18,8 +18,21 @@ export const AR_STAGES = [
 
 export type ARStage = (typeof AR_STAGES)[number];
 
+// Streamlined pipeline shown in UI — internal "Verified" and "Buyer Confirmed"
+// stages are folded into the adjacent visible stages.
+export const DISPLAY_STAGES: ARStage[] = [
+  "Submitted",
+  "Under Review",
+  "Receivable Assigned",
+  "Approved",
+  "Settlement Setup",
+  "Financing Sent",
+  "Awaiting Repayment",
+  "Settlement Completed",
+  "Closed",
+];
+
 // Legacy stages kept for backwards-compat with existing seed/demo data.
-// They will surface in UI as their nearest new-stage label.
 export const LEGACY_STAGE_MAP: Record<string, ARStage> = {
   "Escrow Created": "Settlement Setup",
   "Escrow Shared With Buyer": "Settlement Setup",
@@ -32,6 +45,13 @@ export const LEGACY_STAGE_MAP: Record<string, ARStage> = {
 export function normalizeStage(raw: string): ARStage {
   if ((AR_STAGES as readonly string[]).includes(raw)) return raw as ARStage;
   return LEGACY_STAGE_MAP[raw] ?? "Submitted";
+}
+
+export function displayStageFor(stage: ARStage | string): ARStage {
+  const s = normalizeStage(stage);
+  if (s === "Verified") return "Under Review";
+  if (s === "Buyer Confirmed") return "Receivable Assigned";
+  return s;
 }
 
 export interface NextAction {
