@@ -556,8 +556,6 @@ function PipelineDetail() {
               )}
 
               <div className="border-t pt-3 mt-3 text-[10px] text-muted-foreground space-y-1">
-                <div className="flex items-center gap-1.5"><Users className="size-3" /> Buyer confirmation required before financing</div>
-                <div className="flex items-center gap-1.5"><FileCheck className="size-3" /> Assignment captures payment rights</div>
                 <div className="flex items-center gap-1.5"><Split className="size-3" /> Distribution allocates principal, interest, residual & fees</div>
               </div>
             </div>
