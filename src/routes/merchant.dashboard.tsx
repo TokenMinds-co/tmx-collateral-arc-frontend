@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2 } from "lucide-react";
+import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2, Users } from "lucide-react";
 import { useARList, useEscrowsForMerchant, useTransactionsForMerchant, useWallet } from "@/lib/ar-queries";
 import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { getSession } from "@/lib/auth";
