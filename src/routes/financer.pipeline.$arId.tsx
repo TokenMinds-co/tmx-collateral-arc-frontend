@@ -354,7 +354,6 @@ function PipelineDetail() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   <Fact label="Settlement wallet" value={settlement.settlement_wallet ? `${settlement.settlement_wallet.slice(0, 10)}…${settlement.settlement_wallet.slice(-6)}` : "—"} mono />
-                  <Fact label="Repayment account" value={settlement.repayment_account ?? "—"} />
                   <Fact label="Assignment" value={settlement.assignment_status} />
                   <Fact label="Repayment" value={settlement.repayment_status} />
                   <Fact label="Settlement" value={settlement.settlement_status} />
