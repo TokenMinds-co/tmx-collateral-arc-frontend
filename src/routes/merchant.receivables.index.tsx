@@ -118,6 +118,7 @@ function MerchantReceivables() {
 
   const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim());
   const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+  const step3Valid = !!form.buyer.trim();
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
