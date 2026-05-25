@@ -28,6 +28,7 @@ import {
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 import { BuyerProfileInline } from "@/components/buyer-profile-inline";
+import { ARVerificationDetails } from "@/components/ar-verification-details";
 
 export const Route = createFileRoute("/financer/pipeline/$arId")({
   component: PipelineDetail,
@@ -223,10 +224,6 @@ function PipelineDetail() {
         <Link to="/financer/pipeline" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> Receivables Pipeline
         </Link>
-        <Link to="/ar-verification/$arId" params={{ arId: ar.ar_number }}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-          <ShieldCheck className="size-4" /> View Full Verification
-        </Link>
       </div>
 
       {/* Header */}
@@ -301,7 +298,18 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
+          <ARVerificationDetails
+            ar={{
+              invoice_amount: ar.invoice_amount,
+              financing_amount: ar.financing_amount,
+              risk_score: ar.risk_score,
+              current_stage: ar.current_stage,
+            }}
+            events={data.events ?? []}
+          />
+
           <SectionCard title="Buyer Confirmation" description="Buyer must confirm invoice authenticity, amount, due date, and acknowledge repayment destination.">
+
             {confirmation ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <Fact label="Status" value={confirmation.confirmation_status} />
