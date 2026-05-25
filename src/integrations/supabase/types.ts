@@ -97,6 +97,45 @@ export type Database = {
         }
         Relationships: []
       }
+      buyer_confirmations: {
+        Row: {
+          ar_id: string
+          buyer_name: string
+          confirmation_status: string
+          confirmed_amount: number | null
+          confirmed_at: string | null
+          confirmed_due_date: string | null
+          created_at: string
+          dispute_status: string
+          id: string
+          repayment_acknowledged: boolean
+        }
+        Insert: {
+          ar_id: string
+          buyer_name: string
+          confirmation_status?: string
+          confirmed_amount?: number | null
+          confirmed_at?: string | null
+          confirmed_due_date?: string | null
+          created_at?: string
+          dispute_status?: string
+          id?: string
+          repayment_acknowledged?: boolean
+        }
+        Update: {
+          ar_id?: string
+          buyer_name?: string
+          confirmation_status?: string
+          confirmed_amount?: number | null
+          confirmed_at?: string | null
+          confirmed_due_date?: string | null
+          created_at?: string
+          dispute_status?: string
+          id?: string
+          repayment_acknowledged?: boolean
+        }
+        Relationships: []
+      }
       escrows: {
         Row: {
           ar_id: string
@@ -206,6 +245,90 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      receivable_assignments: {
+        Row: {
+          ar_id: string
+          assigned_at: string | null
+          assignment_status: string
+          assignment_type: string
+          buyer_acknowledged: boolean
+          created_at: string
+          id: string
+          notice_sent: boolean
+          repayment_rights_status: string
+        }
+        Insert: {
+          ar_id: string
+          assigned_at?: string | null
+          assignment_status?: string
+          assignment_type?: string
+          buyer_acknowledged?: boolean
+          created_at?: string
+          id?: string
+          notice_sent?: boolean
+          repayment_rights_status?: string
+        }
+        Update: {
+          ar_id?: string
+          assigned_at?: string | null
+          assignment_status?: string
+          assignment_type?: string
+          buyer_acknowledged?: boolean
+          created_at?: string
+          id?: string
+          notice_sent?: boolean
+          repayment_rights_status?: string
+        }
+        Relationships: []
+      }
+      settlement_config: {
+        Row: {
+          ar_id: string
+          assignment_status: string
+          buyer_payment_instruction: string | null
+          created_at: string
+          due_date: string | null
+          id: string
+          repayment_account: string | null
+          repayment_status: string
+          routing_rules: string | null
+          settlement_method: Database["public"]["Enums"]["settlement_method"]
+          settlement_status: string
+          settlement_wallet: string | null
+          updated_at: string
+        }
+        Insert: {
+          ar_id: string
+          assignment_status?: string
+          buyer_payment_instruction?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          repayment_account?: string | null
+          repayment_status?: string
+          routing_rules?: string | null
+          settlement_method: Database["public"]["Enums"]["settlement_method"]
+          settlement_status?: string
+          settlement_wallet?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ar_id?: string
+          assignment_status?: string
+          buyer_payment_instruction?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          repayment_account?: string | null
+          repayment_status?: string
+          routing_rules?: string | null
+          settlement_method?: Database["public"]["Enums"]["settlement_method"]
+          settlement_status?: string
+          settlement_wallet?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       stage_events: {
         Row: {
@@ -365,6 +488,14 @@ export type Database = {
         | "Awaiting Shipment Completion"
         | "Escrow Released"
         | "Closed"
+        | "Verified"
+        | "Buyer Confirmed"
+        | "Receivable Assigned"
+        | "Settlement Setup"
+        | "Financing Sent"
+        | "Awaiting Repayment"
+        | "Settlement Completed"
+      settlement_method: "payment_routing" | "escrow"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -503,7 +634,15 @@ export const Constants = {
         "Awaiting Shipment Completion",
         "Escrow Released",
         "Closed",
+        "Verified",
+        "Buyer Confirmed",
+        "Receivable Assigned",
+        "Settlement Setup",
+        "Financing Sent",
+        "Awaiting Repayment",
+        "Settlement Completed",
       ],
+      settlement_method: ["payment_routing", "escrow"],
     },
   },
 } as const

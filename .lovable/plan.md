@@ -1,79 +1,103 @@
-# AR Financing Platform — Synchronization Refactor
 
-Builds on the existing Lovable Cloud schema (`accounts_receivable`, `escrows`, `financing_positions`, `transactions`, `wallets`, `stage_events`, `app_users`) and the operational mutations already in `src/lib/ar-queries.ts`. No schema changes required — the gaps are all in the UI surfaces and a few missing mutations.
+# Verified Receivables Financing Refactor
 
-## 1. Merchant → Financier sync (Receivables)
+Large refactor — touches lifecycle, DB schema, financier + merchant dashboards, settlement flows. Escrow becomes one of two settlement options; payment routing becomes the default.
 
-- Refactor `src/routes/merchant.receivables.tsx` to read from `accounts_receivable` filtered by the logged-in merchant (via `useARList(merchantId)`), replacing the remaining mock array.
-- Add a "Create Receivable" dialog that inserts a row with `current_stage = 'Submitted'` and seeds a `stage_events` entry. The same row is automatically visible to the financier pipeline (already DB-driven), satisfying the shared-state requirement.
-- Show lifecycle stage chips using the unified 10-stage labels from `src/lib/lifecycle.ts`.
+## 1. Lifecycle overhaul (`src/lib/lifecycle.ts`)
 
-## 2. AR detail action panel — gate by stage
+Replace `AR_STAGES` with the unified 11-stage lifecycle:
 
-`src/routes/financer.pipeline.$arId.tsx` already uses `nextActionFor()`. Audit and confirm:
-- `Approved` → only "Create Escrow Account"
-- `Escrow Created` → only "Share Escrow With Buyer"
-- `Escrow Shared With Buyer` → only "Simulate Buyer Funding" (dev) + webhook hint
-- `Buyer Funded Escrow` → only "Send Financing To Merchant"
-- `Awaiting Shipment Completion` → only "Release Escrow"
-- `Escrow Released` → only "Close Position"
+```
+Submitted → Under Review → Verified → Buyer Confirmed → Receivable Assigned
+→ Approved → Settlement Setup → Financing Sent → Awaiting Repayment
+→ Settlement Completed → Closed
+```
 
-Add a "View Full Verification" link on this page pointing to `/ar-verification/$arId`.
+- Update `nextActionFor()`:
+  - Verified → "Request Buyer Confirmation"
+  - Buyer Confirmed → "Record Receivable Assignment"
+  - Receivable Assigned → "Approve Financing"
+  - Approved → "Choose Settlement Method" (opens dual-flow selector)
+  - Settlement Setup → "Send Financing"
+  - Financing Sent → "Mark Awaiting Repayment" (auto)
+  - Awaiting Repayment → "Record Repayment" (routing) OR "Release Escrow" (escrow)
+  - Settlement Completed → "Distribute & Close"
+- Update `merchantStageLabel()` and `positionStageFor()` to map new stages.
+- Update `STAGE_TONE` for new stages.
 
-## 3. AR Verification page refactor
+## 2. Database changes (single migration)
 
-- Refactor `src/routes/ar-verification.$arId.tsx` to read the live AR via `useAR(arNumber)` instead of `mock-data`.
-- Render: invoice details, buyer details, risk score, financing terms, escrow snapshot, transaction history, stage event timeline. Read-only due-diligence view — no lifecycle controls.
+- Extend `ar_stage` enum with: `Verified`, `Buyer Confirmed`, `Receivable Assigned`, `Settlement Setup`, `Financing Sent`, `Awaiting Repayment`, `Settlement Completed`. Keep old values to avoid breaking seed/historic rows; UI will only surface the new set.
+- New table `settlement_config` (ar_id, settlement_method enum `payment_routing|escrow`, settlement_wallet, repayment_account, buyer_payment_instruction, assignment_status, repayment_status, settlement_status, timestamps). RLS demo-open (matches existing pattern).
+- New table `buyer_confirmations` (ar_id, buyer_name, confirmation_status, confirmed_amount, confirmed_due_date, dispute_status, repayment_acknowledged, confirmed_at).
+- New table `receivable_assignments` (ar_id, assignment_type, assignment_status, notice_sent, buyer_acknowledged, repayment_rights_status, assigned_at).
+- Keep `escrows` table unchanged — only populated when `settlement_method = escrow`.
 
-## 4. Dashboard "Open AR" routing
+## 3. Query/mutation layer (`src/lib/ar-queries.ts`)
 
-Audit `src/routes/financer.dashboard.tsx` and merchant dashboard widget links. Any "Open AR" / "View AR" CTA must route to `/financer/pipeline/$arId` (financier side) or `/merchant/receivables` detail (merchant side). Replace any legacy `/ar-verification/...` or `/financer/ar-verification/...` primary links.
+- Add `useBuyerConfirmation`, `useRecordBuyerConfirmation`.
+- Add `useReceivableAssignment`, `useRecordAssignment`.
+- Add `useSettlementConfig`, `useChooseSettlementMethod` (creates either `settlement_config` row with `payment_routing`, or both `settlement_config` + `escrows` row for `escrow`).
+- Add `useRecordRepayment`, `useDistributeSettlement`.
+- Refactor `advanceStage` helpers to drive the new transitions.
+- `BLOCKCHAIN_STEPS`: split into `escrowSteps` (existing) and `routingSteps` (payment instruction creation) so the simulated on-chain loader fires only when relevant.
 
-## 5. Transactions detail upgrade
+## 4. Financier pipeline page (`src/routes/financer.pipeline.$arId.tsx`)
 
-Refactor `src/routes/financer.transactions.$txId.tsx`:
-- Keep the on-chain summary card; add a synthetic gas fee + confirmation count.
-- New "Linked Lifecycle" section: fetch the AR (via `tx.ar_id`), escrow (via `tx.escrow_id`), and any financing position. Render compact preview cards with stage chips and merchant/buyer.
-- Add CTAs: "View AR Pipeline" → `/financer/pipeline/$arId`, "View Escrow" → `/financer/escrow/$escrowId`, "View Position" → `/financer/portfolio/$positionId` when each exists.
+- **Stage gating**: rewrite action panel to handle new stages.
+- **Verified panel**: invoice-to-contract / shipment / buyer / delivery match checks (mock booleans), duplicate-financing check, receivable fingerprint card.
+- **Buyer Confirmed panel**: form to record confirmation (amount, due date, dispute, repayment acknowledged) → writes `buyer_confirmations`.
+- **Receivable Assigned panel**: assignment type selector (Assignment / Notice / Payment Undertaking), status, notice sent, buyer acknowledged → writes `receivable_assignments`.
+- **Settlement Setup panel** (new, replaces "Create Escrow"):
+  - Tabbed selector: **Controlled Repayment** (default, recommended) vs **Smart Contract Escrow** (optional).
+  - Routing form: settlement wallet, repayment account, buyer payment instruction, due date, routing rules.
+  - Escrow form: existing fields (wallet, network, stablecoin, funding amount, release conditions).
+- **Awaiting Repayment panel**: "Record Repayment" (routing) or "Release Escrow" (escrow). Show simulated buyer payment for demo.
+- **Settlement Completed panel**: "Distribute Settlement" → splits to financier principal+interest, merchant residual, fee/treasury; writes `transactions` rows.
+- Pipeline kanban (`financer.pipeline.index.tsx`): update column list, stage tones, and merchant-labels.
 
-## 6. Wallet → Transactions wiring
+## 5. Merchant side
 
-In `src/routes/financer.wallet.tsx`:
-- Replace local mock action handlers with mutations that insert into `transactions` with appropriate `tx_type`: `Wallet Withdrawal`, `Token Swap`, `Wallet Transfer`, `Yield Deposit`. Update the financier `wallets.balance` accordingly.
-- Replace the transaction list on the wallet page with rows that link to `/financer/transactions/$txId` (use the `tx_number`). Remove any local modal-only behavior.
+- `merchant.dashboard.tsx`: **remove Sumsub/merchant KYC widget**; replace with "Buyer Profiles" widget (buyer identity, KYB/AML, confirmation status, repayment history — mocked).
+- New route `src/routes/merchant.buyers.tsx` for buyer profile detail (verification badges, payment reliability, dispute history, financing history). Add to merchant nav.
+- `merchant.receivables.$arId.tsx`: show new merchant lifecycle labels; surface settlement method, buyer confirmation status, assignment status.
+- Merchant lifecycle labels per spec section 9.
 
-Add a `useWalletAction` mutation set in `src/lib/ar-queries.ts` to centralize this.
+## 6. Terminology pass
 
-## 7. Portfolio synchronization
+Across financier + merchant routes, dashboards, copy:
+- Lead language: "Verified Receivables Financing", "Controlled Repayment Account", "Settlement Wallet", "Payment Routing", "Buyer Payment Instruction", "Settlement Distribution".
+- Escrow demoted to "Optional Smart Contract Settlement Layer".
+- Update hero subtitles, KPI labels, action labels on `financer.dashboard.tsx` and `merchant.dashboard.tsx`.
 
-- Refactor `src/routes/financer.portfolio.index.tsx` and `financer.portfolio.$positionId.tsx` to read from `financing_positions` joined to `accounts_receivable` + `escrows`.
-- Map AR stage → position lifecycle label (`Created → Escrow Pending → Buyer Funded → Financing Active → Awaiting Shipment Completion → Released → Closed`) via a helper in `lifecycle.ts`.
-- Position detail page: implement the four action buttons as dialogs/sheets:
-  - **On Track** → lifecycle progress modal (AR stage, escrow state, buyer funding, settlement ETA = AR `due_date`)
-  - **Released** → release tx summary (pulled from `transactions` where `tx_type = 'Escrow Released'`)
-  - **Audit Trail** → full `stage_events` + `transactions` timeline for the AR
-  - **Manage Position** → side sheet with exposure, APR, linked AR/escrow/txns, plus "Close Position" if eligible
+## 7. AR Verification page
 
-## 8. Small consistency fixes
+- `ar-verification.$arId.tsx`: add Verification Layer card (match checks), Receivable Fingerprint, Buyer Confirmation status, Assignment status, Settlement Method panel.
 
-- Ensure every AR card (pipeline, dashboard, merchant receivables) uses the same stage badge component reading from `lifecycle.ts`.
-- Remove `mock-data` imports from any route still using them for AR/transaction/escrow data; keep only as seed reference.
+## 8. Out of scope
 
-## Files to add / edit
+- No real KYB/AML provider — buyer profile data is mocked but UI-complete.
+- No real on-chain integration — keep fake hashes, blocks, simulated delays.
+- Existing seed data stays; new stage values only appear on new ARs (old rows keep their legacy stages, shown via fallback labels).
+- Auth provider untouched.
 
-- edit: `src/routes/merchant.receivables.tsx` (DB-driven + create dialog)
-- edit: `src/routes/ar-verification.$arId.tsx` (DB-driven verification view)
-- edit: `src/routes/financer.pipeline.$arId.tsx` (verify stage gating, add verification link)
-- edit: `src/routes/financer.transactions.$txId.tsx` (linked lifecycle + cross-links)
-- edit: `src/routes/financer.wallet.tsx` (real mutations → transactions table)
-- edit: `src/routes/financer.portfolio.index.tsx`, `financer.portfolio.$positionId.tsx` (DB-driven + 4 action panels)
-- edit: `src/routes/financer.dashboard.tsx`, `src/routes/merchant.dashboard.tsx` (fix Open AR routes)
-- edit: `src/lib/ar-queries.ts` (add `useCreateAR`, `useWalletAction`, `usePosition`, `usePositionList`)
-- edit: `src/lib/lifecycle.ts` (position lifecycle mapper)
+## Files
 
-## Out of scope (confirming)
+**Edit**
+- `src/lib/lifecycle.ts`
+- `src/lib/ar-queries.ts`
+- `src/routes/financer.pipeline.$arId.tsx`
+- `src/routes/financer.pipeline.index.tsx`
+- `src/routes/financer.dashboard.tsx`
+- `src/routes/merchant.dashboard.tsx`
+- `src/routes/merchant.receivables.$arId.tsx`
+- `src/routes/ar-verification.$arId.tsx`
+- `src/lib/financer-nav.tsx` (rename "Escrow" item → "Settlements")
 
-- No schema changes — current tables cover everything.
-- No real on-chain integration; fake hashes/blocks/gas continue.
-- Buyer funding still uses the existing simulate button + `/api/public/escrow-funded` webhook.
-- No auth provider swap.
+**Create**
+- `src/routes/merchant.buyers.tsx` (+ nav entry)
+- Migration adding enum values + 3 new tables
+
+**Keep as-is**
+- `src/routes/financer.escrow.*` (still works for escrow-method ARs)
+- Wallet pages, transactions pages

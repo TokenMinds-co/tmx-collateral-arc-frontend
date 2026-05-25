@@ -1,5 +1,5 @@
-// Operational data layer for the AR financing platform.
-// All reads + writes go through the browser Supabase client (anon key + permissive RLS,
+// Operational data layer for the verified receivables financing platform.
+// Reads + writes go through the browser Supabase client (anon key + permissive RLS,
 // demo-grade). React Query handles caching and cross-portal sync via invalidation.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import {
   type ARStage,
+  type SettlementMethod,
   fakeBlockNumber,
   fakeTxHash,
   fakeWalletAddress,
@@ -20,6 +21,9 @@ export type TxRow = Database["public"]["Tables"]["transactions"]["Row"];
 export type WalletRow = Database["public"]["Tables"]["wallets"]["Row"];
 export type UserRow = Database["public"]["Tables"]["app_users"]["Row"];
 export type PositionRow = Database["public"]["Tables"]["financing_positions"]["Row"];
+export type SettlementConfigRow = Database["public"]["Tables"]["settlement_config"]["Row"];
+export type BuyerConfirmationRow = Database["public"]["Tables"]["buyer_confirmations"]["Row"];
+export type ReceivableAssignmentRow = Database["public"]["Tables"]["receivable_assignments"]["Row"];
 
 // ---------- Queries ----------
 
@@ -47,15 +51,36 @@ export function useAR(arNumber: string) {
         .maybeSingle();
       if (error) throw error;
       if (!ar) return null;
-      const [{ data: escrow }, { data: txs }, { data: merchant }, { data: positions }, { data: events }] =
-        await Promise.all([
-          supabase.from("escrows").select("*").eq("ar_id", ar.id).maybeSingle(),
-          supabase.from("transactions").select("*").eq("ar_id", ar.id).order("created_at", { ascending: false }),
-          supabase.from("app_users").select("*").eq("id", ar.merchant_id).maybeSingle(),
-          supabase.from("financing_positions").select("*").eq("ar_id", ar.id),
-          supabase.from("stage_events").select("*").eq("ar_id", ar.id).order("created_at", { ascending: true }),
-        ]);
-      return { ar, escrow: escrow ?? null, transactions: txs ?? [], merchant: merchant ?? null, positions: positions ?? [], events: events ?? [] };
+      const [
+        { data: escrow },
+        { data: txs },
+        { data: merchant },
+        { data: positions },
+        { data: events },
+        { data: settlement },
+        { data: confirmation },
+        { data: assignment },
+      ] = await Promise.all([
+        supabase.from("escrows").select("*").eq("ar_id", ar.id).maybeSingle(),
+        supabase.from("transactions").select("*").eq("ar_id", ar.id).order("created_at", { ascending: false }),
+        supabase.from("app_users").select("*").eq("id", ar.merchant_id).maybeSingle(),
+        supabase.from("financing_positions").select("*").eq("ar_id", ar.id),
+        supabase.from("stage_events").select("*").eq("ar_id", ar.id).order("created_at", { ascending: true }),
+        supabase.from("settlement_config").select("*").eq("ar_id", ar.id).maybeSingle(),
+        supabase.from("buyer_confirmations").select("*").eq("ar_id", ar.id).order("created_at", { ascending: false }).maybeSingle(),
+        supabase.from("receivable_assignments").select("*").eq("ar_id", ar.id).order("created_at", { ascending: false }).maybeSingle(),
+      ]);
+      return {
+        ar,
+        escrow: escrow ?? null,
+        transactions: txs ?? [],
+        merchant: merchant ?? null,
+        positions: positions ?? [],
+        events: events ?? [],
+        settlement: settlement ?? null,
+        confirmation: confirmation ?? null,
+        assignment: assignment ?? null,
+      };
     },
   });
 }
@@ -106,7 +131,6 @@ export function useTransaction(txNumber: string) {
   });
 }
 
-// Transactions filtered to the ARs owned by a merchant.
 export function useTransactionsForMerchant(merchantId?: string) {
   return useQuery({
     queryKey: ["transactions-merchant", merchantId ?? "none"],
@@ -156,7 +180,6 @@ export function useEscrowList() {
   });
 }
 
-// Escrows scoped to one merchant (via AR join).
 export function useEscrowsForMerchant(merchantId?: string) {
   return useQuery({
     queryKey: ["escrows-merchant", merchantId ?? "none"],
@@ -230,29 +253,101 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["wallet"] });
 }
 
-async function advanceStage(arId: string, fromStage: ARStage, toStage: ARStage, note?: string) {
+async function advanceStage(arId: string, fromStage: string, toStage: ARStage, note?: string) {
   await supabase.from("accounts_receivable").update({ current_stage: toStage }).eq("id", arId);
   await supabase.from("stage_events").insert({
     ar_id: arId,
-    from_stage: fromStage,
-    to_stage: toStage,
+    from_stage: fromStage as any,
+    to_stage: toStage as any,
     actor_role: "financier",
     note: note ?? null,
+  });
+}
+
+async function chainDelay(min = 4000, max = 7000) {
+  await new Promise((r) => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
+}
+
+export function useStartReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Under Review", "Verification opened"); },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useRunVerification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await chainDelay(2500, 4500);
+      await advanceStage(arId, "Under Review", "Verified", "Trade data, invoice, shipment and buyer cross-checked");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export interface RecordBuyerConfirmationInput {
+  arId: string;
+  buyerName: string;
+  confirmedAmount: number;
+  confirmedDueDate: string;
+  dispute: boolean;
+  acknowledged: boolean;
+}
+
+export function useRecordBuyerConfirmation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: RecordBuyerConfirmationInput) => {
+      await supabase.from("buyer_confirmations").insert({
+        ar_id: input.arId,
+        buyer_name: input.buyerName,
+        confirmation_status: input.dispute ? "Disputed" : "Confirmed",
+        confirmed_amount: input.confirmedAmount,
+        confirmed_due_date: input.confirmedDueDate,
+        dispute_status: input.dispute ? "Open" : "None",
+        repayment_acknowledged: input.acknowledged,
+        confirmed_at: new Date().toISOString(),
+      });
+      if (!input.dispute) {
+        await advanceStage(input.arId, "Verified", "Buyer Confirmed", "Buyer confirmed invoice and repayment instruction");
+      }
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export interface RecordAssignmentInput {
+  arId: string;
+  assignmentType: string;
+  noticeSent: boolean;
+  buyerAcknowledged: boolean;
+}
+
+export function useRecordAssignment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: RecordAssignmentInput) => {
+      await supabase.from("receivable_assignments").insert({
+        ar_id: input.arId,
+        assignment_type: input.assignmentType,
+        assignment_status: "Active",
+        notice_sent: input.noticeSent,
+        buyer_acknowledged: input.buyerAcknowledged,
+        repayment_rights_status: input.buyerAcknowledged ? "Acknowledged" : "Pending",
+        assigned_at: new Date().toISOString(),
+      });
+      await advanceStage(input.arId, "Buyer Confirmed", "Receivable Assigned", `${input.assignmentType} recorded`);
+    },
+    onSuccess: () => invalidateAll(qc),
   });
 }
 
 export function useApproveAR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => { await advanceStage(arId, "Under Review", "Approved"); },
-    onSuccess: () => invalidateAll(qc),
-  });
-}
-
-export function useStartReview() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Under Review"); },
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Receivable Assigned", "Approved", "Financing approved"); },
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -260,14 +355,48 @@ export function useStartReview() {
 export function useRejectAR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ arId, currentStage }: { arId: string; currentStage: ARStage }) => {
+    mutationFn: async ({ arId, currentStage }: { arId: string; currentStage: string }) => {
       await advanceStage(arId, currentStage, "Closed", "Rejected by financier");
     },
     onSuccess: () => invalidateAll(qc),
   });
 }
 
-export interface CreateEscrowInput {
+// ---------- Settlement setup (dual flow) ----------
+
+export interface PaymentRoutingInput {
+  arId: string;
+  settlementWallet: string;
+  repaymentAccount: string;
+  buyerPaymentInstruction: string;
+  dueDate: string;
+  routingRules: string;
+}
+
+export function useSetupPaymentRouting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: PaymentRoutingInput) => {
+      await chainDelay(3500, 6000);
+      await supabase.from("settlement_config").insert({
+        ar_id: input.arId,
+        settlement_method: "payment_routing",
+        settlement_wallet: input.settlementWallet,
+        repayment_account: input.repaymentAccount,
+        buyer_payment_instruction: input.buyerPaymentInstruction,
+        assignment_status: "Linked",
+        repayment_status: "Pending",
+        settlement_status: "Routing Active",
+        due_date: input.dueDate,
+        routing_rules: input.routingRules,
+      });
+      await advanceStage(input.arId, "Approved", "Settlement Setup", "Payment routing instruction created");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export interface EscrowSettlementInput {
   arId: string;
   stablecoin: string;
   network: string;
@@ -276,19 +405,14 @@ export interface CreateEscrowInput {
   amount: number;
 }
 
-// Simulate on-chain propagation delay for demo realism.
-async function chainDelay(min = 4000, max = 7000) {
-  await new Promise((r) => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
-}
-
-export function useCreateEscrow() {
+export function useSetupEscrowSettlement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: CreateEscrowInput) => {
+    mutationFn: async (input: EscrowSettlementInput) => {
       await chainDelay(5000, 8000);
       const escrowNumber = nextNumber("ESC");
       const wallet = fakeWalletAddress();
-      const { error: eErr } = await supabase.from("escrows").insert({
+      const { error: eErr, data: esc } = await supabase.from("escrows").insert({
         escrow_number: escrowNumber,
         ar_id: input.arId,
         wallet_address: wallet,
@@ -298,180 +422,219 @@ export function useCreateEscrow() {
         buyer_funded_amount: 0,
         financed_amount: 0,
         maturity_date: input.maturityDate,
-      });
+      }).select().single();
       if (eErr) throw eErr;
+      await supabase.from("settlement_config").insert({
+        ar_id: input.arId,
+        settlement_method: "escrow",
+        settlement_wallet: wallet,
+        assignment_status: "Linked",
+        repayment_status: "Pending",
+        settlement_status: "Escrow Created",
+        due_date: input.maturityDate,
+      });
       await supabase.from("accounts_receivable").update({ apr: input.apr }).eq("id", input.arId);
-      await advanceStage(input.arId, "Approved", "Escrow Created", `Escrow ${escrowNumber} deployed at ${wallet}`);
+      await advanceStage(input.arId, "Approved", "Settlement Setup", `Escrow ${escrowNumber} deployed at ${wallet}`);
+      return esc;
     },
     onSuccess: () => invalidateAll(qc),
   });
 }
 
-export function useShareEscrow() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ arId, escrowId }: { arId: string; escrowId: string }) => {
+// ---------- Financing send ----------
 
-      await supabase
-        .from("escrows")
-        .update({ escrow_status: "Shared", shared_with_buyer_at: new Date().toISOString() })
-        .eq("id", escrowId);
-      await advanceStage(arId, "Escrow Created", "Escrow Shared With Buyer", "Payment instructions sent to buyer");
-    },
-    onSuccess: () => invalidateAll(qc),
-  });
-}
-
-export function useSimulateBuyerFunding() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      arId, escrowId, escrowWallet, amount,
-    }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
-      await chainDelay(5000, 9000);
-      const txHash = fakeTxHash();
-      await supabase
-        .from("escrows")
-        .update({
-          escrow_status: "Funded",
-          buyer_funded_amount: amount,
-          buyer_funded_at: new Date().toISOString(),
-        })
-        .eq("id", escrowId);
-      await supabase.from("transactions").insert({
-        tx_number: nextNumber("TX"),
-        tx_hash: txHash,
-        ar_id: arId,
-        escrow_id: escrowId,
-        tx_type: "Escrow Funded by Buyer",
-        amount,
-        status: "Confirmed",
-        block_number: fakeBlockNumber(),
-        network: "Polygon",
-        from_address: "0xBuyer",
-        to_address: escrowWallet,
-      });
-      await advanceStage(arId, "Escrow Shared With Buyer", "Buyer Funded Escrow", "Buyer payment confirmed on-chain");
-    },
-    onSuccess: () => invalidateAll(qc),
-  });
-}
-
-// Trigger the public webhook (same effect as simulate, but via HTTP — proves the integration path).
-export function useWebhookBuyerFunding() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ escrowNumber, amount }: { escrowNumber: string; amount: number }) => {
-      const res = await fetch("/api/public/escrow-funded", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ escrow_number: escrowNumber, amount }),
-      });
-      if (!res.ok) throw new Error(`Webhook failed: ${res.status} ${await res.text()}`);
-      return res.json();
-    },
-    onSuccess: () => invalidateAll(qc),
-  });
+export interface SendFinancingInput {
+  arId: string;
+  merchantId: string;
+  amount: number;
+  apr: number;
+  escrowId?: string | null;
 }
 
 export function useSendFinancing() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({
-      arId, escrowId, merchantId, amount, apr,
-    }: { arId: string; escrowId: string; merchantId: string; amount: number; apr: number }) => {
+    mutationFn: async (input: SendFinancingInput) => {
       await chainDelay(6000, 9000);
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
-        supabase.from("wallets").select("*").eq("user_id", merchantId).maybeSingle(),
+        supabase.from("wallets").select("*").eq("user_id", input.merchantId).maybeSingle(),
       ]);
       if (financierWallet) {
-        await supabase
-          .from("wallets")
-          .update({ balance: Number(financierWallet.balance) - amount })
+        await supabase.from("wallets")
+          .update({ balance: Number(financierWallet.balance) - input.amount })
           .eq("id", financierWallet.id);
       }
       if (merchantWallet) {
-        await supabase
-          .from("wallets")
-          .update({ balance: Number(merchantWallet.balance) + amount })
+        await supabase.from("wallets")
+          .update({ balance: Number(merchantWallet.balance) + input.amount })
           .eq("id", merchantWallet.id);
       }
       await supabase.from("financing_positions").insert({
         position_number: nextNumber("POS"),
-        ar_id: arId,
+        ar_id: input.arId,
         financier_id: DEMO_FINANCIER_ID,
-        principal_amount: amount,
-        apr,
+        principal_amount: input.amount,
+        apr: input.apr,
         financing_status: "Active",
       });
-      await supabase
-        .from("escrows")
-        .update({ escrow_status: "Financed", financed_amount: amount })
-        .eq("id", escrowId);
+      if (input.escrowId) {
+        await supabase.from("escrows")
+          .update({ escrow_status: "Financed", financed_amount: input.amount })
+          .eq("id", input.escrowId);
+      }
       await supabase.from("transactions").insert({
         tx_number: nextNumber("TX"),
         tx_hash: fakeTxHash(),
-        ar_id: arId,
-        escrow_id: escrowId,
+        ar_id: input.arId,
+        escrow_id: input.escrowId ?? null,
         tx_type: "Financing Sent to Merchant",
-        amount,
+        amount: input.amount,
         status: "Confirmed",
         block_number: fakeBlockNumber(),
         network: "Polygon",
         from_address: financierWallet?.wallet_address ?? "0xFinancier",
         to_address: merchantWallet?.wallet_address ?? "0xMerchant",
       });
-      await advanceStage(arId, "Buyer Funded Escrow", "Financing Sent To Merchant", "Capital transferred to merchant");
-      await advanceStage(arId, "Financing Sent To Merchant", "Awaiting Shipment Completion", "Merchant notified; awaiting fulfillment");
+      await advanceStage(input.arId, "Settlement Setup", "Financing Sent", "Capital transferred to merchant");
+      await advanceStage(input.arId, "Financing Sent", "Awaiting Repayment", "Awaiting buyer repayment");
     },
     onSuccess: () => invalidateAll(qc),
   });
+}
+
+// ---------- Repayment + release ----------
+
+export interface RecordRepaymentInput {
+  arId: string;
+  amount: number;
+  settlementWallet: string;
+}
+
+export function useRecordRepayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: RecordRepaymentInput) => {
+      await chainDelay(4000, 7000);
+      await supabase.from("transactions").insert({
+        tx_number: nextNumber("TX"),
+        tx_hash: fakeTxHash(),
+        ar_id: input.arId,
+        tx_type: "Buyer Repayment Received",
+        amount: input.amount,
+        status: "Confirmed",
+        block_number: fakeBlockNumber(),
+        network: "Polygon",
+        from_address: "0xBuyer",
+        to_address: input.settlementWallet,
+      });
+      await supabase.from("settlement_config")
+        .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
+        .eq("ar_id", input.arId);
+      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Buyer repayment received");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export interface ReleaseEscrowInput {
+  arId: string;
+  escrowId: string;
+  escrowWallet: string;
+  amount: number;
 }
 
 export function useReleaseEscrow() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({
-      arId, escrowId, escrowWallet, amount,
-    }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+    mutationFn: async (input: ReleaseEscrowInput) => {
       await chainDelay(5000, 8000);
-      await supabase
-        .from("escrows")
+      await supabase.from("escrows")
         .update({ escrow_status: "Released", released_at: new Date().toISOString() })
-        .eq("id", escrowId);
+        .eq("id", input.escrowId);
       await supabase.from("transactions").insert({
         tx_number: nextNumber("TX"),
         tx_hash: fakeTxHash(),
-        ar_id: arId,
-        escrow_id: escrowId,
+        ar_id: input.arId,
+        escrow_id: input.escrowId,
         tx_type: "Escrow Released",
-        amount,
+        amount: input.amount,
         status: "Confirmed",
         block_number: fakeBlockNumber(),
         network: "Polygon",
-        from_address: escrowWallet,
+        from_address: input.escrowWallet,
         to_address: "0xFinancier",
       });
-      await supabase
-        .from("financing_positions")
-        .update({ financing_status: "Settled", closed_at: new Date().toISOString() })
-        .eq("ar_id", arId);
-      await advanceStage(arId, "Awaiting Shipment Completion", "Escrow Released", "Settlement finalized on-chain");
+      await supabase.from("settlement_config")
+        .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
+        .eq("ar_id", input.arId);
+      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Escrow released on-chain");
     },
     onSuccess: () => invalidateAll(qc),
   });
 }
 
-export function useClosePosition() {
+// ---------- Distribute & close ----------
+
+export interface DistributeSettlementInput {
+  arId: string;
+  totalAmount: number;
+  financierPrincipal: number;
+  financierInterest: number;
+  merchantResidual: number;
+  fee: number;
+  merchantId: string;
+  settlementWallet: string;
+}
+
+export function useDistributeSettlement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => {
-      await supabase
-        .from("financing_positions")
-        .update({ financing_status: "Closed" })
-        .eq("ar_id", arId);
-      await advanceStage(arId, "Escrow Released", "Closed", "Position archived");
+    mutationFn: async (input: DistributeSettlementInput) => {
+      await chainDelay(3000, 5500);
+      const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
+        supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
+        supabase.from("wallets").select("*").eq("user_id", input.merchantId).maybeSingle(),
+      ]);
+      const finCredit = input.financierPrincipal + input.financierInterest;
+      if (financierWallet) {
+        await supabase.from("wallets")
+          .update({ balance: Number(financierWallet.balance) + finCredit })
+          .eq("id", financierWallet.id);
+      }
+      if (merchantWallet && input.merchantResidual > 0) {
+        await supabase.from("wallets")
+          .update({ balance: Number(merchantWallet.balance) + input.merchantResidual })
+          .eq("id", merchantWallet.id);
+      }
+      const inserts = [
+        {
+          tx_number: nextNumber("TX"), tx_hash: fakeTxHash(), ar_id: input.arId,
+          tx_type: "Financier Settlement", amount: finCredit, status: "Confirmed",
+          block_number: fakeBlockNumber(), network: "Polygon",
+          from_address: input.settlementWallet, to_address: financierWallet?.wallet_address ?? "0xFinancier",
+        },
+      ];
+      if (input.merchantResidual > 0) inserts.push({
+        tx_number: nextNumber("TX"), tx_hash: fakeTxHash(), ar_id: input.arId,
+        tx_type: "Merchant Residual Payout", amount: input.merchantResidual, status: "Confirmed",
+        block_number: fakeBlockNumber(), network: "Polygon",
+        from_address: input.settlementWallet, to_address: merchantWallet?.wallet_address ?? "0xMerchant",
+      });
+      if (input.fee > 0) inserts.push({
+        tx_number: nextNumber("TX"), tx_hash: fakeTxHash(), ar_id: input.arId,
+        tx_type: "Platform Fee", amount: input.fee, status: "Confirmed",
+        block_number: fakeBlockNumber(), network: "Polygon",
+        from_address: input.settlementWallet, to_address: "0xTreasury",
+      });
+      await supabase.from("transactions").insert(inserts);
+      await supabase.from("financing_positions")
+        .update({ financing_status: "Settled", closed_at: new Date().toISOString() })
+        .eq("ar_id", input.arId);
+      await supabase.from("settlement_config")
+        .update({ settlement_status: "Distributed" })
+        .eq("ar_id", input.arId);
+      await advanceStage(input.arId, "Settlement Completed", "Closed", "Settlement distributed, lifecycle closed");
     },
     onSuccess: () => invalidateAll(qc),
   });
@@ -599,6 +762,56 @@ export function useWalletAction() {
       }).select().single();
       if (error) throw error;
       return tx;
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Legacy escrow helpers (kept for backwards-compat with old in-flight ARs) ----------
+// These let older demo records still progress through the legacy stages.
+
+export function useShareEscrow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ arId, escrowId }: { arId: string; escrowId: string }) => {
+      await supabase.from("escrows")
+        .update({ escrow_status: "Shared", shared_with_buyer_at: new Date().toISOString() })
+        .eq("id", escrowId);
+      await advanceStage(arId, "Escrow Created", "Settlement Setup", "Escrow shared with buyer");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useSimulateBuyerFunding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      arId, escrowId, escrowWallet, amount,
+    }: { arId: string; escrowId: string; escrowWallet: string; amount: number }) => {
+      await chainDelay(5000, 9000);
+      await supabase.from("escrows").update({
+        escrow_status: "Funded", buyer_funded_amount: amount, buyer_funded_at: new Date().toISOString(),
+      }).eq("id", escrowId);
+      await supabase.from("transactions").insert({
+        tx_number: nextNumber("TX"), tx_hash: fakeTxHash(), ar_id: arId, escrow_id: escrowId,
+        tx_type: "Escrow Funded by Buyer", amount, status: "Confirmed",
+        block_number: fakeBlockNumber(), network: "Polygon",
+        from_address: "0xBuyer", to_address: escrowWallet,
+      });
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useClosePosition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await supabase.from("financing_positions")
+        .update({ financing_status: "Closed" })
+        .eq("ar_id", arId);
+      await advanceStage(arId, "Settlement Completed", "Closed", "Position archived");
     },
     onSuccess: () => invalidateAll(qc),
   });

@@ -5,19 +5,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SectionCard } from "@/components/portal-shell";
 import {
-  ArrowLeft, Check, X, Lock, Banknote, Send, ShieldCheck, Copy, CheckCircle2,
-  ArrowRight, Share2, FileQuestion, AlertCircle, Activity, Loader2, ExternalLink, Fuel, Hash,
+  ArrowLeft, Check, X, Send, ShieldCheck, Copy, CheckCircle2,
+  ArrowRight, FileQuestion, Activity, Loader2, ExternalLink, Fuel, Hash,
   FileCheck, Building2, Users, Wallet, Truck, Package, MapPin, Calendar,
+  Banknote, Route as RouteIcon, Lock, Fingerprint, HandCoins, Split,
 } from "lucide-react";
 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { AR_STAGES, nextActionFor, type ARStage } from "@/lib/lifecycle";
 import {
-  useAR, useStartReview, useApproveAR, useRejectAR, useCreateEscrow,
-  useShareEscrow, useSimulateBuyerFunding, useSendFinancing, useReleaseEscrow, useClosePosition,
+  AR_STAGES, nextActionFor, normalizeStage, receivableFingerprint,
+  fakeWalletAddress, type ARStage, type SettlementMethod,
+} from "@/lib/lifecycle";
+import {
+  useAR, useStartReview, useRunVerification, useRecordBuyerConfirmation,
+  useRecordAssignment, useApproveAR, useRejectAR,
+  useSetupPaymentRouting, useSetupEscrowSettlement,
+  useSendFinancing, useRecordRepayment, useReleaseEscrow, useDistributeSettlement,
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 
@@ -26,8 +33,10 @@ export const Route = createFileRoute("/financer/pipeline/$arId")({
 });
 
 type Action =
-  | null | "review" | "approve" | "reject" | "evidence" | "create-escrow"
-  | "share" | "simulate-funding" | "send-financing" | "release" | "close";
+  | null | "review" | "verify" | "confirm-buyer" | "record-assignment"
+  | "approve" | "reject" | "evidence"
+  | "setup-routing" | "setup-escrow"
+  | "send-financing" | "record-repayment" | "release-escrow" | "distribute";
 
 function PipelineDetail() {
   const { arId } = Route.useParams();
@@ -36,8 +45,26 @@ function PipelineDetail() {
 
   const [action, setAction] = useState<Action>(null);
   const [note, setNote] = useState("");
+  const [settlementTab, setSettlementTab] = useState<SettlementMethod>("payment_routing");
 
-  // Create-escrow form state
+  // Buyer confirmation form
+  const [bcAmount, setBcAmount] = useState("");
+  const [bcDue, setBcDue] = useState("");
+  const [bcDispute, setBcDispute] = useState(false);
+  const [bcAck, setBcAck] = useState(true);
+
+  // Assignment form
+  const [asnType, setAsnType] = useState("Receivable Assignment");
+  const [asnNotice, setAsnNotice] = useState(true);
+  const [asnAck, setAsnAck] = useState(true);
+
+  // Routing form
+  const [rWallet, setRWallet] = useState("");
+  const [rAccount, setRAccount] = useState("");
+  const [rInstruction, setRInstruction] = useState("");
+  const [rRules, setRRules] = useState("Sweep to financier on receipt; residual to merchant.");
+
+  // Escrow form
   const [eAsset, setEAsset] = useState("USDC");
   const [eNetwork, setENetwork] = useState("Polygon");
   const [eApr, setEApr] = useState("9.5");
@@ -48,40 +75,60 @@ function PipelineDetail() {
   const [eAmount, setEAmount] = useState("");
 
   const startReview = useStartReview();
+  const runVerify = useRunVerification();
+  const recordConfirm = useRecordBuyerConfirmation();
+  const recordAssign = useRecordAssignment();
   const approve = useApproveAR();
   const reject = useRejectAR();
-  const createEscrow = useCreateEscrow();
-  const shareEscrow = useShareEscrow();
-  const simulate = useSimulateBuyerFunding();
+  const setupRouting = useSetupPaymentRouting();
+  const setupEscrow = useSetupEscrowSettlement();
   const sendFin = useSendFinancing();
-  const release = useReleaseEscrow();
-  const close = useClosePosition();
+  const recordRepay = useRecordRepayment();
+  const releaseEscrow = useReleaseEscrow();
+  const distribute = useDistributeSettlement();
 
-  const busy = startReview.isPending || approve.isPending || reject.isPending ||
-    createEscrow.isPending || shareEscrow.isPending || simulate.isPending ||
-    sendFin.isPending || release.isPending || close.isPending;
+  const busy = startReview.isPending || runVerify.isPending || recordConfirm.isPending
+    || recordAssign.isPending || approve.isPending || reject.isPending
+    || setupRouting.isPending || setupEscrow.isPending || sendFin.isPending
+    || recordRepay.isPending || releaseEscrow.isPending || distribute.isPending;
 
   if (isLoading) return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
   if (!data?.ar) {
     return (
       <div className="p-8">
         <div className="rounded-2xl border bg-card p-6 max-w-xl">
-          <h2 className="text-xl font-semibold">AR {arId} not found</h2>
+          <h2 className="text-xl font-semibold">Receivable {arId} not found</h2>
           <Link to="/financer/pipeline" className="text-primary text-sm mt-2 inline-block">Back to pipeline</Link>
         </div>
       </div>
     );
   }
 
-  const { ar, escrow, transactions, merchant } = data;
-  const stage = ar.current_stage as ARStage;
+  const { ar, escrow, transactions, merchant, settlement, confirmation, assignment } = data;
+  const rawStage = ar.current_stage as string;
+  const stage = normalizeStage(rawStage);
   const next = nextActionFor(stage);
   const stageIdx = AR_STAGES.indexOf(stage);
+  const method: SettlementMethod = (settlement?.settlement_method as SettlementMethod) ?? (escrow ? "escrow" : "payment_routing");
+  const fingerprint = receivableFingerprint({
+    arNumber: ar.ar_number, buyer: ar.buyer_name, amount: Number(ar.invoice_amount),
+    dueDate: ar.due_date, merchantId: ar.merchant_id,
+  });
 
   function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
+
   function openAction(a: Action) {
     setAction(a);
-    if (a === "create-escrow") setEAmount(String(ar.invoice_amount));
+    if (a === "confirm-buyer") {
+      setBcAmount(String(ar.invoice_amount));
+      setBcDue(ar.due_date);
+    }
+    if (a === "setup-routing") {
+      setRWallet(fakeWalletAddress());
+      setRAccount("ACH ••• 4729 · Treasury Collection");
+      setRInstruction(`Pay ${ar.invoice_amount} ${"USD"} to settlement wallet on ${ar.due_date}. Reference: ${ar.ar_number}`);
+    }
+    if (a === "setup-escrow") setEAmount(String(ar.invoice_amount));
   }
   function closeDialog() { setAction(null); setNote(""); }
 
@@ -89,52 +136,78 @@ function PipelineDetail() {
     try {
       switch (action) {
         case "review":
-          await startReview.mutateAsync(ar.id); toast.success("Review started"); break;
+          await startReview.mutateAsync(ar.id); toast.success("Verification opened"); break;
+        case "verify":
+          await runVerify.mutateAsync(ar.id); toast.success("Verification complete"); break;
+        case "confirm-buyer":
+          await recordConfirm.mutateAsync({
+            arId: ar.id, buyerName: ar.buyer_name,
+            confirmedAmount: Number(bcAmount) || Number(ar.invoice_amount),
+            confirmedDueDate: bcDue || ar.due_date,
+            dispute: bcDispute, acknowledged: bcAck,
+          });
+          toast.success(bcDispute ? "Dispute logged" : "Buyer confirmation recorded");
+          break;
+        case "record-assignment":
+          await recordAssign.mutateAsync({
+            arId: ar.id, assignmentType: asnType,
+            noticeSent: asnNotice, buyerAcknowledged: asnAck,
+          });
+          toast.success("Receivable assignment recorded"); break;
         case "approve":
-          await approve.mutateAsync(ar.id); toast.success("AR approved"); break;
+          await approve.mutateAsync(ar.id); toast.success("Financing approved"); break;
         case "reject":
-          await reject.mutateAsync({ arId: ar.id, currentStage: stage }); toast.success("AR rejected"); break;
+          await reject.mutateAsync({ arId: ar.id, currentStage: stage }); toast.success("Receivable rejected"); break;
         case "evidence":
-          toast.success("Evidence request sent to merchant"); break;
-        case "create-escrow":
-          await createEscrow.mutateAsync({
-            arId: ar.id,
-            stablecoin: eAsset,
-            network: eNetwork,
-            apr: Number(eApr),
-            maturityDate: eMaturity,
-            amount: Number(eAmount) || Number(ar.financing_amount),
+          toast.success("Document request sent to merchant"); break;
+        case "setup-routing":
+          await setupRouting.mutateAsync({
+            arId: ar.id, settlementWallet: rWallet, repaymentAccount: rAccount,
+            buyerPaymentInstruction: rInstruction, dueDate: ar.due_date, routingRules: rRules,
+          });
+          toast.success("Payment routing instruction created"); break;
+        case "setup-escrow":
+          await setupEscrow.mutateAsync({
+            arId: ar.id, stablecoin: eAsset, network: eNetwork,
+            apr: Number(eApr), maturityDate: eMaturity,
+            amount: Number(eAmount) || Number(ar.invoice_amount),
           });
           toast.success("Escrow contract deployed"); break;
-        case "share": {
-          if (!escrow) return;
-          await shareEscrow.mutateAsync({ arId: ar.id, escrowId: escrow.id });
-          toast.success("Escrow shared with buyer on-chain");
-          break;
-        }
-        case "simulate-funding":
-          if (!escrow) return;
-          await simulate.mutateAsync({
-            arId: ar.id, escrowId: escrow.id, escrowWallet: escrow.wallet_address,
-            amount: Number(ar.invoice_amount),
-          });
-          toast.success("Buyer funding confirmed on-chain"); break;
         case "send-financing":
-          if (!escrow) return;
           await sendFin.mutateAsync({
-            arId: ar.id, escrowId: escrow.id, merchantId: ar.merchant_id,
+            arId: ar.id, merchantId: ar.merchant_id,
             amount: Number(ar.financing_amount), apr: Number(ar.apr),
+            escrowId: escrow?.id ?? null,
           });
           toast.success("Financing sent to merchant"); break;
-        case "release":
+        case "record-repayment":
+          await recordRepay.mutateAsync({
+            arId: ar.id, amount: Number(ar.invoice_amount),
+            settlementWallet: settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
+          });
+          toast.success("Buyer repayment recorded"); break;
+        case "release-escrow":
           if (!escrow) return;
-          await release.mutateAsync({
+          await releaseEscrow.mutateAsync({
             arId: ar.id, escrowId: escrow.id, escrowWallet: escrow.wallet_address,
-            amount: Number(escrow.buyer_funded_amount),
+            amount: Number(escrow.buyer_funded_amount) || Number(ar.invoice_amount),
           });
           toast.success("Escrow released"); break;
-        case "close":
-          await close.mutateAsync(ar.id); toast.success("Position closed"); break;
+        case "distribute": {
+          const total = Number(ar.invoice_amount);
+          const principal = Number(ar.financing_amount);
+          const interest = Math.round(principal * Number(ar.apr) / 100 * 0.16); // ~60 days
+          const fee = Math.round(total * 0.005);
+          const residual = Math.max(0, total - principal - interest - fee);
+          await distribute.mutateAsync({
+            arId: ar.id, totalAmount: total,
+            financierPrincipal: principal, financierInterest: interest,
+            merchantResidual: residual, fee, merchantId: ar.merchant_id,
+            settlementWallet: settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
+          });
+          toast.success("Settlement distributed · lifecycle closed");
+          break;
+        }
       }
       closeDialog();
       router.invalidate();
@@ -147,7 +220,7 @@ function PipelineDetail() {
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/financer/pipeline" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> AR Pipeline
+          <ArrowLeft className="size-4" /> Receivables Pipeline
         </Link>
         <Link to="/ar-verification/$arId" params={{ arId: ar.ar_number }}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
@@ -208,38 +281,83 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
-          <SectionCard title="Risk Analysis" description="Underwriting score derived from buyer credit, merchant performance, and exposure.">
-            <RiskBar label="Underwriting score" value={ar.risk_score} />
-            <RiskBar label="Buyer credit proxy" value={Math.max(0, ar.risk_score - 4)} />
-            <RiskBar label="Collateral coverage" value={Math.min(100, Math.round((Number(ar.financing_amount) / Number(ar.invoice_amount)) * 100))} />
-            <div className="mt-4 grid sm:grid-cols-3 gap-4">
-              <Fact label="Risk band" value={ar.risk_score >= 80 ? "Low" : ar.risk_score >= 65 ? "Medium" : "High"} />
-              <Fact label="Insurance" value="Coface (90%)" />
-              <Fact label="Net at-risk" value={`$${Math.round(Number(ar.financing_amount) * 0.1).toLocaleString()}`} />
+          <SectionCard title="Verification Layer" description="Invoice cross-checked against trade data, shipment, buyer profile and prior financing.">
+            <div className="grid sm:grid-cols-2 gap-3 mb-4">
+              <CheckRow label="Invoice ↔ contract match" ok />
+              <CheckRow label="Invoice ↔ shipment match" ok />
+              <CheckRow label="Buyer profile validated" ok />
+              <CheckRow label="Delivery confirmed" ok={stageIdx >= AR_STAGES.indexOf("Verified")} />
+              <CheckRow label="No duplicate financing" ok />
+              <CheckRow label="No active disputes" ok={!confirmation || confirmation.dispute_status === "None"} />
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
+                <Fingerprint className="size-3" /> Receivable fingerprint
+              </div>
+              <button onClick={() => copy(fingerprint)} className="font-mono text-xs hover:text-primary inline-flex items-center gap-2">
+                {fingerprint} <Copy className="size-3" />
+              </button>
             </div>
           </SectionCard>
 
-          <SectionCard title="Uploaded Documents" description="Source documents and verification engines.">
-            <ul className="divide-y text-sm">
-              {[
-                { name: "Invoice PDF", source: "Merchant upload", check: "Hash anchored", status: "Verified" },
-                { name: "Bill of Lading", source: "Carrier API (Maersk)", check: "OCR matched", status: "Verified" },
-                { name: "Purchase Order", source: "Buyer EDI", check: "Acknowledged", status: "Verified" },
-                { name: "KYB Pack", source: "Sumsub", check: "ACRA + UBO", status: "Cleared" },
-                { name: "Pledge agreement", source: "DocuSign", check: "Counter-signed", status: "Sealed" },
-              ].map((doc) => (
-                <li key={doc.name} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileCheck className="size-4 text-primary shrink-0" />
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{doc.name}</div>
-                      <div className="text-[11px] text-muted-foreground">{doc.source} · {doc.check}</div>
-                    </div>
+          <SectionCard title="Buyer Confirmation" description="Buyer must confirm invoice authenticity, amount, due date, and acknowledge repayment destination.">
+            {confirmation ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <Fact label="Status" value={confirmation.confirmation_status} />
+                <Fact label="Confirmed amount" value={`$${Number(confirmation.confirmed_amount ?? 0).toLocaleString()}`} />
+                <Fact label="Confirmed due date" value={confirmation.confirmed_due_date ?? "—"} />
+                <Fact label="Dispute" value={confirmation.dispute_status} />
+                <Fact label="Repayment acknowledged" value={confirmation.repayment_acknowledged ? "Yes" : "No"} />
+                <Fact label="Confirmed at" value={confirmation.confirmed_at ? new Date(confirmation.confirmed_at).toLocaleString() : "—"} />
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground italic">Awaiting buyer confirmation.</div>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Receivable Assignment" description="Payment rights clarity: assignment, notice, and buyer acknowledgement.">
+            {assignment ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <Fact label="Type" value={assignment.assignment_type} />
+                <Fact label="Status" value={assignment.assignment_status} />
+                <Fact label="Notice sent" value={assignment.notice_sent ? "Yes" : "No"} />
+                <Fact label="Buyer acknowledged" value={assignment.buyer_acknowledged ? "Yes" : "No"} />
+                <Fact label="Repayment rights" value={assignment.repayment_rights_status} />
+                <Fact label="Assigned at" value={assignment.assigned_at ? new Date(assignment.assigned_at).toLocaleString() : "—"} />
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground italic">No assignment recorded yet.</div>
+            )}
+          </SectionCard>
+
+          <SectionCard title="Settlement Configuration" description="Default: controlled repayment routing. Escrow is an optional smart-contract layer.">
+            {settlement ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold",
+                    method === "payment_routing" ? "bg-primary/10 text-primary" : "bg-fuchsia-100 text-fuchsia-700")}>
+                    {method === "payment_routing" ? <RouteIcon className="size-3" /> : <Lock className="size-3" />}
+                    {method === "payment_routing" ? "Controlled Payment Routing" : "Smart Contract Escrow"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  <Fact label="Settlement wallet" value={settlement.settlement_wallet ? `${settlement.settlement_wallet.slice(0, 10)}…${settlement.settlement_wallet.slice(-6)}` : "—"} mono />
+                  <Fact label="Repayment account" value={settlement.repayment_account ?? "—"} />
+                  <Fact label="Assignment" value={settlement.assignment_status} />
+                  <Fact label="Repayment" value={settlement.repayment_status} />
+                  <Fact label="Settlement" value={settlement.settlement_status} />
+                  <Fact label="Due date" value={settlement.due_date ?? ar.due_date} />
+                </div>
+                {settlement.buyer_payment_instruction && (
+                  <div className="rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div className="font-semibold mb-1">Buyer payment instruction</div>
+                    {settlement.buyer_payment_instruction}
                   </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-success bg-success/10 ring-1 ring-success/20 rounded-full px-2 py-0.5">{doc.status}</span>
-                </li>
-              ))}
-            </ul>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground italic">No settlement method chosen yet.</div>
+            )}
           </SectionCard>
 
           <SectionCard title="Counterparties">
@@ -250,8 +368,8 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
-          {stageIdx >= AR_STAGES.indexOf("Awaiting Shipment Completion") && (
-            <SectionCard title="Shipment & Fulfilment" description="Logistics evidence required before escrow release.">
+          {stageIdx >= AR_STAGES.indexOf("Awaiting Repayment") && (
+            <SectionCard title="Shipment & Fulfilment" description="Logistics evidence backing this receivable.">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
                 <Fact label="Carrier" value="Maersk Line" />
                 <Fact label="BoL #" value="MAEU-784512309" mono />
@@ -266,8 +384,8 @@ function PipelineDetail() {
                 {[
                   { icon: <Package className="size-3" />, label: "Cargo loaded", at: "Shenzhen Yantian", done: true },
                   { icon: <Truck className="size-3" />, label: "Departed origin port", at: "ETD confirmed", done: true },
-                  { icon: <MapPin className="size-3" />, label: "In transit", at: "South China Sea", done: stage !== "Awaiting Shipment Completion" },
-                  { icon: <CheckCircle2 className="size-3" />, label: "Arrived destination", at: "Buyer signed POD", done: stageIdx >= AR_STAGES.indexOf("Escrow Released") },
+                  { icon: <MapPin className="size-3" />, label: "In transit", at: "South China Sea", done: true },
+                  { icon: <CheckCircle2 className="size-3" />, label: "Arrived destination", at: "Buyer signed POD", done: stageIdx >= AR_STAGES.indexOf("Settlement Completed") },
                 ].map((ev) => (
                   <li key={ev.label} className="ml-3 relative">
                     <span className={cn("absolute -left-[14px] top-1 size-2.5 rounded-full", ev.done ? "bg-success" : "bg-muted-foreground/40")} />
@@ -277,20 +395,19 @@ function PipelineDetail() {
                 ))}
               </ol>
               <div className="mt-4 rounded-lg border bg-muted/30 p-3 text-xs">
-                <div className="flex items-center gap-2 font-semibold mb-1"><Calendar className="size-3.5" /> Release pre-conditions</div>
+                <div className="flex items-center gap-2 font-semibold mb-1"><Calendar className="size-3.5" /> Repayment pre-conditions</div>
                 <ul className="space-y-1 text-muted-foreground">
-                  <li>✓ Buyer escrow funded in full</li>
-                  <li>✓ Bill of Lading uploaded &amp; verified</li>
-                  <li>✓ Proof of Delivery received from carrier</li>
-                  <li>✓ No dispute window flags raised</li>
+                  <li>✓ Buyer confirmation on file</li>
+                  <li>✓ Assignment notice acknowledged</li>
+                  <li>✓ Bill of Lading verified</li>
+                  <li>✓ Proof of Delivery received</li>
                 </ul>
               </div>
             </SectionCard>
           )}
 
-
           {escrow && (
-            <SectionCard title="Escrow" description="Integrated escrow lifecycle for this AR">
+            <SectionCard title="Escrow Contract" description="Optional smart-contract settlement layer for this receivable.">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
                 <Fact label="Escrow ID" value={escrow.escrow_number} />
                 <Fact label="Status" value={escrow.escrow_status} />
@@ -300,7 +417,7 @@ function PipelineDetail() {
                 <Fact label="Financed" value={`$${Number(escrow.financed_amount).toLocaleString()}`} />
               </div>
               <div className="rounded-lg border bg-muted/30 p-3">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Buyer payment address</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Escrow wallet address</div>
                 <button onClick={() => copy(escrow.wallet_address)} className="font-mono text-xs hover:text-primary inline-flex items-center gap-2">
                   {escrow.wallet_address}<Copy className="size-3" />
                 </button>
@@ -308,7 +425,7 @@ function PipelineDetail() {
             </SectionCard>
           )}
 
-          <SectionCard title="Transactions" description="On-chain activity for this AR">
+          <SectionCard title="Transactions" description="On-chain activity for this receivable">
             {transactions.length === 0 ? (
               <div className="text-sm text-muted-foreground italic">No transactions yet</div>
             ) : (
@@ -366,54 +483,75 @@ function PipelineDetail() {
               )}
               {stage === "Under Review" && (
                 <>
-                  <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
-                    <Check className="size-4 mr-1.5" /> Approve AR
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("verify")} disabled={busy}>
+                    <ShieldCheck className="size-4 mr-1.5" /> Run Verification
                   </Button>
                   <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
-                    <FileQuestion className="size-4 mr-1.5" /> Request Evidence
+                    <FileQuestion className="size-4 mr-1.5" /> Request Documents
                   </Button>
                   <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
                     <X className="size-4 mr-1.5" /> Reject
                   </Button>
                 </>
               )}
+              {stage === "Verified" && (
+                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("confirm-buyer")} disabled={busy}>
+                  <Users className="size-4 mr-1.5" /> Record Buyer Confirmation
+                </Button>
+              )}
+              {stage === "Buyer Confirmed" && (
+                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("record-assignment")} disabled={busy}>
+                  <FileCheck className="size-4 mr-1.5" /> Record Receivable Assignment
+                </Button>
+              )}
+              {stage === "Receivable Assigned" && (
+                <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
+                  <Check className="size-4 mr-1.5" /> Approve Financing
+                </Button>
+              )}
               {stage === "Approved" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("create-escrow")} disabled={busy}>
-                  <Lock className="size-4 mr-1.5" /> Create Escrow Account
-                </Button>
-              )}
-              {stage === "Escrow Created" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("share")} disabled={busy}>
-                  <Share2 className="size-4 mr-1.5" /> Share Escrow With Buyer
-                </Button>
-              )}
-              {stage === "Escrow Shared With Buyer" && (
                 <>
-                  <div className="rounded-lg bg-warning/10 border border-warning/20 p-3 text-xs text-warning-foreground">
-                    <AlertCircle className="size-3.5 inline mr-1" />
-                    Waiting for buyer to fund escrow.
+                  <div className="rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div className="font-semibold mb-1">Choose Settlement Method</div>
+                    <div className="text-muted-foreground">Default is controlled payment routing. Escrow is optional.</div>
                   </div>
-                  <Button variant="outline" className="w-full" onClick={() => openAction("simulate-funding")} disabled={busy}>
-                    <Activity className="size-4 mr-1.5" /> Simulate Buyer Funding (demo)
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => { setSettlementTab("payment_routing"); openAction("setup-routing"); }} disabled={busy}>
+                    <RouteIcon className="size-4 mr-1.5" /> Controlled Payment Routing
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={() => { setSettlementTab("escrow"); openAction("setup-escrow"); }} disabled={busy}>
+                    <Lock className="size-4 mr-1.5" /> Smart Contract Escrow (optional)
                   </Button>
                 </>
               )}
-              {stage === "Buyer Funded Escrow" && (
+              {stage === "Settlement Setup" && (
                 <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
                   <Send className="size-4 mr-1.5" /> Send Financing To Merchant
                 </Button>
               )}
-              {stage === "Awaiting Shipment Completion" && (
+              {stage === "Financing Sent" && (
+                <div className="rounded-lg bg-muted/40 p-3 text-xs">Awaiting auto-progression to repayment monitoring…</div>
+              )}
+              {stage === "Awaiting Repayment" && (
                 <>
-                  <div className="rounded-lg bg-muted/40 p-3 text-xs">Merchant is fulfilling the order. Release escrow once shipment is confirmed.</div>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("release")} disabled={busy}>
-                    <Banknote className="size-4 mr-1.5" /> Release Escrow
-                  </Button>
+                  <div className="rounded-lg bg-muted/40 p-3 text-xs">
+                    {method === "escrow"
+                      ? "Escrow holds buyer funds. Release on shipment/POD."
+                      : "Monitoring buyer repayment via routing account."}
+                  </div>
+                  {method === "escrow" && escrow ? (
+                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("release-escrow")} disabled={busy}>
+                      <Banknote className="size-4 mr-1.5" /> Release Escrow
+                    </Button>
+                  ) : (
+                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("record-repayment")} disabled={busy}>
+                      <HandCoins className="size-4 mr-1.5" /> Record Buyer Repayment
+                    </Button>
+                  )}
                 </>
               )}
-              {stage === "Escrow Released" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("close")} disabled={busy}>
-                  <CheckCircle2 className="size-4 mr-1.5" /> Close Position
+              {stage === "Settlement Completed" && (
+                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("distribute")} disabled={busy}>
+                  <Split className="size-4 mr-1.5" /> Distribute Settlement & Close
                 </Button>
               )}
               {stage === "Closed" && (
@@ -423,8 +561,9 @@ function PipelineDetail() {
               )}
 
               <div className="border-t pt-3 mt-3 text-[10px] text-muted-foreground space-y-1">
-                <div className="flex items-center gap-1.5"><Lock className="size-3" /> Escrow must exist before buyer funding</div>
-                <div className="flex items-center gap-1.5"><Send className="size-3" /> Financing only after buyer funds escrow</div>
+                <div className="flex items-center gap-1.5"><Users className="size-3" /> Buyer confirmation required before financing</div>
+                <div className="flex items-center gap-1.5"><FileCheck className="size-3" /> Assignment captures payment rights</div>
+                <div className="flex items-center gap-1.5"><Split className="size-3" /> Distribution allocates principal, interest, residual & fees</div>
               </div>
             </div>
           </div>
@@ -434,9 +573,9 @@ function PipelineDetail() {
       <Dialog open={action !== null} onOpenChange={o => { if (!o && !busy) closeDialog(); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{busy ? "Submitting on-chain…" : "Confirm action"}</DialogTitle>
+            <DialogTitle>{busy ? "Processing…" : "Confirm action"}</DialogTitle>
             <DialogDescription>
-              {busy ? "Your transaction is being broadcast and confirmed. Do not close this window." : next.hint}
+              {busy ? "Please wait while the transaction is processed." : next.hint}
             </DialogDescription>
           </DialogHeader>
 
@@ -449,7 +588,62 @@ function PipelineDetail() {
             />
           ) : (
             <>
-              {action === "create-escrow" && (
+              {action === "confirm-buyer" && (
+                <div className="grid gap-3 py-1">
+                  <div className="space-y-1.5"><Label>Confirmed amount (USD)</Label>
+                    <Input value={bcAmount} onChange={e => setBcAmount(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5"><Label>Confirmed due date</Label>
+                    <Input type="date" value={bcDue} onChange={e => setBcDue(e.target.value)} />
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <Checkbox checked={bcAck} onCheckedChange={(v) => setBcAck(!!v)} />
+                    Buyer acknowledged repayment destination
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <Checkbox checked={bcDispute} onCheckedChange={(v) => setBcDispute(!!v)} />
+                    Buyer raised a dispute
+                  </label>
+                </div>
+              )}
+
+              {action === "record-assignment" && (
+                <div className="grid gap-3 py-1">
+                  <div className="space-y-1.5"><Label>Assignment type</Label>
+                    <select value={asnType} onChange={e => setAsnType(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+                      <option>Receivable Assignment</option>
+                      <option>Notice of Assignment</option>
+                      <option>Payment Undertaking</option>
+                      <option>Repayment Instruction Acceptance</option>
+                    </select>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <Checkbox checked={asnNotice} onCheckedChange={v => setAsnNotice(!!v)} /> Notice of assignment sent to buyer
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm">
+                    <Checkbox checked={asnAck} onCheckedChange={v => setAsnAck(!!v)} /> Buyer acknowledged payment rights
+                  </label>
+                </div>
+              )}
+
+              {action === "setup-routing" && (
+                <div className="grid gap-3 py-1">
+                  <div className="space-y-1.5"><Label>Settlement wallet</Label>
+                    <Input value={rWallet} onChange={e => setRWallet(e.target.value)} className="font-mono text-xs" />
+                  </div>
+                  <div className="space-y-1.5"><Label>Repayment / collection account</Label>
+                    <Input value={rAccount} onChange={e => setRAccount(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5"><Label>Buyer payment instruction</Label>
+                    <Textarea rows={3} value={rInstruction} onChange={e => setRInstruction(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5"><Label>Routing rules</Label>
+                    <Textarea rows={2} value={rRules} onChange={e => setRRules(e.target.value)} />
+                  </div>
+                </div>
+              )}
+
+              {action === "setup-escrow" && (
                 <div className="grid gap-3 py-1">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5"><Label>Stablecoin</Label>
@@ -478,7 +672,7 @@ function PipelineDetail() {
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog} disabled={busy}>Cancel</Button>
             <Button className="bg-brand-gradient text-white min-w-[110px]" onClick={confirm} disabled={busy}>
-              {busy ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Broadcasting…</> : "Confirm"}
+              {busy ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Processing…</> : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -488,7 +682,13 @@ function PipelineDetail() {
 }
 
 const BLOCKCHAIN_STEPS: Record<string, string[]> = {
-  "create-escrow": [
+  "verify": [
+    "Fetching trade data + invoice fingerprint",
+    "Matching invoice to contract & shipment",
+    "Cross-checking buyer profile",
+    "Running duplicate-financing detector",
+  ],
+  "setup-escrow": [
     "Compiling escrow contract bytecode",
     "Estimating gas on selected network",
     "Signing deployment transaction",
@@ -496,13 +696,11 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Awaiting block confirmation",
     "Indexing deployed contract address",
   ],
-  // "share" intentionally omitted — sending escrow to buyer does not require an on-chain confirmation modal.
-
-  "simulate-funding": [
-    "Detecting incoming USDC transfer",
-    "Validating ERC-20 token approval",
-    "Awaiting 6 block confirmations",
-    "Updating escrow vault balance",
+  "setup-routing": [
+    "Provisioning settlement wallet",
+    "Linking collection account",
+    "Registering buyer payment instruction",
+    "Activating routing rules",
   ],
   "send-financing": [
     "Locking financier wallet nonce",
@@ -512,25 +710,40 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Awaiting 12 block confirmations",
     "Crediting merchant wallet balance",
   ],
-  "release": [
+  "record-repayment": [
+    "Detecting incoming settlement transfer",
+    "Reconciling against buyer payment instruction",
+    "Posting settlement to position ledger",
+    "Awaiting finality",
+  ],
+  "release-escrow": [
     "Verifying shipment attestation",
     "Unlocking escrow vault contract",
     "Signing release transaction",
     "Broadcasting settlement to network",
     "Confirming final settlement on-chain",
   ],
+  "distribute": [
+    "Computing distribution waterfall",
+    "Signing financier settlement transfer",
+    "Signing merchant residual transfer",
+    "Posting platform fee",
+    "Finalizing position",
+  ],
 };
 
 const ACTION_DURATION: Record<string, number> = {
-  "create-escrow": 7000,
-  "simulate-funding": 7500,
+  "verify": 3500,
+  "setup-escrow": 7000,
+  "setup-routing": 4500,
   "send-financing": 8500,
-  "release": 7000,
+  "record-repayment": 5500,
+  "release-escrow": 7000,
+  "distribute": 4500,
 };
 
-
 function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | null): BlockchainMeta {
-  const network = action === "create-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
+  const network = action === "setup-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
   const gasMap: Record<string, string> = {
     Ethereum: "~ 0.0042 ETH",
     Polygon: "~ 0.018 MATIC",
@@ -538,10 +751,7 @@ function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | n
     Arbitrum: "~ 0.00021 ETH",
   };
   const gwei: Record<string, string> = {
-    Ethereum: "24",
-    Polygon: "82",
-    Base: "0.3",
-    Arbitrum: "0.1",
+    Ethereum: "24", Polygon: "82", Base: "0.3", Arbitrum: "0.1",
   };
   return {
     network,
@@ -560,17 +770,13 @@ function Fact({ label, value, mono }: { label: string; value: string; mono?: boo
   );
 }
 
-function RiskBar({ label, value }: { label: string; value: number }) {
-  const tone = value >= 80 ? "bg-success" : value >= 65 ? "bg-warning" : "bg-destructive";
+function CheckRow({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <div className="mb-3">
-      <div className="flex justify-between text-xs mb-1">
-        <span>{label}</span>
-        <span className="font-mono text-muted-foreground">{value}/100</span>
-      </div>
-      <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-        <div className={cn("h-full", tone)} style={{ width: `${value}%` }} />
-      </div>
+    <div className="flex items-center gap-2 text-sm">
+      <span className={cn("size-5 rounded-full grid place-items-center shrink-0", ok ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
+        {ok ? <Check className="size-3" /> : <Loader2 className="size-3 animate-spin" />}
+      </span>
+      <span className={cn(ok ? "text-foreground" : "text-muted-foreground")}>{label}</span>
     </div>
   );
 }
@@ -587,4 +793,3 @@ function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string;
     </div>
   );
 }
-
