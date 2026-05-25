@@ -130,13 +130,7 @@ function MerchantDashboard() {
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="min-w-0">
                         {ar?.buyer_name ? (
-                          <Link
-                            to="/merchant/buyers/$buyer"
-                            params={{ buyer: ar.buyer_name }}
-                            className="font-medium truncate hover:text-primary hover:underline block"
-                          >
-                            {ar.buyer_name}
-                          </Link>
+                          <div className="font-medium truncate">{ar.buyer_name}</div>
                         ) : (
                           <div className="font-medium truncate">Buyer</div>
                         )}
