@@ -49,7 +49,8 @@ function WalletPage() {
   const address = wallet?.wallet_address ?? "";
 
   // Derived KPIs from live transaction log
-  const inbound = txs.filter(t => t.tx_type === "Financing Sent to Merchant" || t.tx_type === "Escrow Released");
+  const INBOUND_TYPES = ["Financing Sent to Merchant", "Escrow Released", "Buyer Repayment Received", "Settlement Distribution"];
+  const inbound = txs.filter(t => INBOUND_TYPES.includes(t.tx_type));
   const outbound = txs.filter(t => t.tx_type === "Wallet Withdrawal" || t.tx_type === "Wallet Transfer");
   const totalReceived = inbound.reduce((s, t) => s + Number(t.amount), 0);
   const totalSent = outbound.reduce((s, t) => s + Number(t.amount), 0);
