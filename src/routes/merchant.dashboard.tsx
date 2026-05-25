@@ -90,7 +90,7 @@ function MerchantDashboard() {
                       <div className="min-w-0">
                         <Link
                           to="/merchant/buyers/$buyer"
-                          params={{ buyer: encodeURIComponent(a.buyer_name) }}
+                          params={{ buyer: a.buyer_name }}
                           onClick={(e: React.MouseEvent) => e.stopPropagation()}
                           className="font-medium truncate hover:text-primary hover:underline block"
                         >
@@ -125,7 +125,7 @@ function MerchantDashboard() {
                         {ar?.buyer_name ? (
                           <Link
                             to="/merchant/buyers/$buyer"
-                            params={{ buyer: encodeURIComponent(ar.buyer_name) }}
+                            params={{ buyer: ar.buyer_name }}
                             className="font-medium truncate hover:text-primary hover:underline block"
                           >
                             {ar.buyer_name}
@@ -175,7 +175,7 @@ function MerchantDashboard() {
                     <div className="min-w-0">
                       <Link
                         to="/merchant/buyers/$buyer"
-                        params={{ buyer: encodeURIComponent(a.buyer_name) }}
+                        params={{ buyer: a.buyer_name }}
                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
                         className="font-medium truncate hover:text-primary hover:underline block"
                       >

@@ -363,7 +363,7 @@ function PipelineDetail() {
           <SectionCard title="Counterparties">
             <div className="grid sm:grid-cols-3 gap-3">
               <Party icon={<Building2 className="size-4" />} role="Merchant" name={merchant?.company_name ?? "—"} sub={merchant?.email ?? ""} />
-              <Link to="/financer/buyers/$buyer" params={{ buyer: encodeURIComponent(ar.buyer_name) }} className="block">
+              <Link to="/financer/buyers/$buyer" params={{ buyer: ar.buyer_name }} className="block">
                 <Party
                   icon={<Users className="size-4" />}
                   role="Buyer · View Profile"

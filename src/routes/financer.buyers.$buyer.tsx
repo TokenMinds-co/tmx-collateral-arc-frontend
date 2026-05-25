@@ -9,7 +9,7 @@ function FinancerBuyerProfile() {
   const { buyer } = Route.useParams();
   return (
     <BuyerProfileView
-      buyerName={decodeURIComponent(buyer)}
+      buyerName={buyer}
       backHref="/financer/pipeline"
       backLabel="AR Pipeline"
       arDetailFor="financer"
