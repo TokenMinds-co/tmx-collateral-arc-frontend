@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2 } from "lucide-react";
+import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2, Users } from "lucide-react";
 import { useARList, useEscrowsForMerchant, useTransactionsForMerchant, useWallet } from "@/lib/ar-queries";
 import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { getSession } from "@/lib/auth";
@@ -249,6 +249,48 @@ function MerchantDashboard() {
           </ul>
         )}
       </SectionCard>
+
+      <div className="mt-6 sm:mt-8">
+        <SectionCard
+          title="Buyer Profiles"
+          description="Counterparties tied to your receivables — KYB, payment reliability, risk band."
+        >
+          {(() => {
+            const buyersMap = new Map<string, { count: number; total: number }>();
+            ars.forEach(a => {
+              const prev = buyersMap.get(a.buyer_name) ?? { count: 0, total: 0 };
+              buyersMap.set(a.buyer_name, { count: prev.count + 1, total: prev.total + Number(a.financing_amount) });
+            });
+            const buyers = Array.from(buyersMap.entries());
+            if (buyers.length === 0) return <Empty msg="No buyers yet — submit a receivable to add one." />;
+            return (
+              <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {buyers.map(([name, stats]) => (
+                  <li key={name}>
+                    <Link
+                      to="/merchant/buyers/$buyer"
+                      params={{ buyer: name }}
+                      className="block rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="size-9 rounded-lg bg-brand-gradient grid place-items-center text-white shrink-0">
+                          <Users className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-medium truncate text-sm">{name}</div>
+                          <div className="text-[11px] text-muted-foreground">{stats.count} receivable{stats.count > 1 ? "s" : ""} · {fmt(stats.total)}</div>
+                        </div>
+                        <ArrowRight className="size-3.5 text-muted-foreground ml-auto shrink-0" />
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            );
+          })()}
+        </SectionCard>
+      </div>
+
 
       <Dialog open={kycOpen} onOpenChange={(v) => (v ? setKycOpen(true) : closeKyc())}>
         <DialogContent className="max-w-md">
