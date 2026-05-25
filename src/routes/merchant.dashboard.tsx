@@ -249,6 +249,44 @@ function MerchantDashboard() {
           </ul>
         )}
       </SectionCard>
+
+      <Dialog open={kycOpen} onOpenChange={(v) => (v ? setKycOpen(true) : closeKyc())}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Merchant KYC / KYB Verification</DialogTitle>
+          </DialogHeader>
+          {kycStage === "intro" && (
+            <div className="space-y-3 py-2">
+              <p className="text-sm text-muted-foreground">Verify your business registry, beneficial owners, and AML status. Required to enable receivable financing.</p>
+              <ul className="text-xs space-y-1.5">
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Business registry lookup (UEN / Companies House)</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO &amp; directors verification</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Sanctions, PEP &amp; adverse media screening</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Bank account &amp; wallet attestation</li>
+              </ul>
+            </div>
+          )}
+          {kycStage === "verifying" && (
+            <div className="py-6 flex flex-col items-center gap-3 text-sm">
+              <Loader2 className="size-8 text-primary animate-spin" />
+              <span>Running KYB · UBO · AML screening…</span>
+            </div>
+          )}
+          {kycStage === "done" && (
+            <div className="py-6 flex flex-col items-center gap-2 text-center">
+              <CheckCircle2 className="size-12 text-success" />
+              <div className="font-semibold">Verification cleared</div>
+              <div className="text-xs text-muted-foreground">All checks passed. Ongoing monitoring active.</div>
+            </div>
+          )}
+          <DialogFooter>
+            {kycStage === "intro" && (
+              <Button onClick={startKyc} className="bg-brand-gradient text-white"><ShieldCheck className="size-4 mr-1.5" /> Start Verification</Button>
+            )}
+            {kycStage === "done" && <Button onClick={closeKyc}>Close</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
