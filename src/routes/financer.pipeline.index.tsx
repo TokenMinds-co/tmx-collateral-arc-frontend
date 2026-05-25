@@ -27,8 +27,8 @@ function PipelineBoard() {
 
   const byStage = useMemo(() => {
     const m = new Map<ARStage, ARRow[]>();
-    AR_STAGES.forEach(s => m.set(s, []));
-    filtered.forEach(i => m.get(i.current_stage as ARStage)?.push(i));
+    DISPLAY_STAGES.forEach(s => m.set(s, []));
+    filtered.forEach(i => m.get(displayStageFor(i.current_stage))?.push(i));
     return m;
   }, [filtered]);
 
