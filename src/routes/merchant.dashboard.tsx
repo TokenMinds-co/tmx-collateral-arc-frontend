@@ -67,6 +67,9 @@ function MerchantDashboard() {
                 <Button asChild className="bg-white text-primary hover:bg-white/90 shadow-glow">
                   <Link to="/merchant/receivables"><Plus className="size-4 mr-1" /> Add Receivable</Link>
                 </Button>
+                <Button onClick={() => setKycOpen(true)} className="bg-white/15 text-white border border-white/40 hover:bg-white/25">
+                  <ShieldCheck className="size-4 mr-1" /> Verify KYC / KYB
+                </Button>
                 <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
                   <Link to="/merchant/wallet"><Wallet className="size-4 mr-1" /> View Wallet</Link>
                 </Button>
