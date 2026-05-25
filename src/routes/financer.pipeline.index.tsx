@@ -191,7 +191,7 @@ function PipelineCard({ item, onOpen }: { item: ARRow; onOpen: () => void }) {
       <div className="font-mono text-[11px] text-muted-foreground">{item.ar_number}</div>
       <Link
         to="/financer/buyers/$buyer"
-        params={{ buyer: encodeURIComponent(item.buyer_name) }}
+        params={{ buyer: item.buyer_name }}
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
         className="font-semibold text-sm leading-tight text-foreground truncate hover:text-primary hover:underline block"
       >

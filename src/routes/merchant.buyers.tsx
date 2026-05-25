@@ -82,7 +82,7 @@ function MerchantBuyers() {
               const riskLabel = p.riskScore <= 25 ? "Low" : p.riskScore <= 40 ? "Medium" : "High";
               return (
                 <li key={b.name}>
-                  <Link to="/merchant/buyers/$buyer" params={{ buyer: encodeURIComponent(b.name) }}
+                  <Link to="/merchant/buyers/$buyer" params={{ buyer: b.name }}
                     className="flex items-center justify-between gap-3 py-3 hover:bg-muted/30 -mx-2 px-2 rounded-md transition">
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="size-10 rounded-lg bg-card-muted grid place-items-center shrink-0">
