@@ -80,17 +80,30 @@ function MerchantDashboard() {
           ) : (
             <ul className="space-y-2">
               {submitted.map(a => (
-                <li key={a.id} className="rounded-lg border bg-card p-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{a.buyer_name}</div>
-                      <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                <li key={a.id}>
+                  <Link
+                    to="/merchant/receivables/$arId"
+                    params={{ arId: a.ar_number }}
+                    className="block rounded-lg border bg-card p-3 text-sm hover:border-primary/40 hover:shadow-soft transition"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to="/merchant/buyers/$buyer"
+                          params={{ buyer: encodeURIComponent(a.buyer_name) }}
+                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                          className="font-medium truncate hover:text-primary hover:underline block"
+                        >
+                          {a.buyer_name}
+                        </Link>
+                        <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
+                        <div className="text-[10px] text-sky-700">{merchantStageLabel(a.current_stage as ARStage)}</div>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
-                      <div className="text-[10px] text-sky-700">{merchantStageLabel(a.current_stage as ARStage)}</div>
-                    </div>
-                  </div>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -109,8 +122,28 @@ function MerchantDashboard() {
                   <li key={e.id} className="rounded-lg border bg-card p-3 text-sm">
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="min-w-0">
-                        <div className="font-medium truncate">{ar?.buyer_name ?? "Buyer"}</div>
-                        <div className="text-[11px] text-muted-foreground font-mono">{e.escrow_number} · {ar?.ar_number}</div>
+                        {ar?.buyer_name ? (
+                          <Link
+                            to="/merchant/buyers/$buyer"
+                            params={{ buyer: encodeURIComponent(ar.buyer_name) }}
+                            className="font-medium truncate hover:text-primary hover:underline block"
+                          >
+                            {ar.buyer_name}
+                          </Link>
+                        ) : (
+                          <div className="font-medium truncate">Buyer</div>
+                        )}
+                        {ar?.ar_number ? (
+                          <Link
+                            to="/merchant/receivables/$arId"
+                            params={{ arId: ar.ar_number }}
+                            className="text-[11px] text-muted-foreground font-mono hover:text-primary block"
+                          >
+                            {e.escrow_number} · {ar.ar_number}
+                          </Link>
+                        ) : (
+                          <div className="text-[11px] text-muted-foreground font-mono">{e.escrow_number}</div>
+                        )}
                       </div>
                       <span className="text-sm font-semibold shrink-0">{fmt(Number(ar?.financing_amount ?? 0))}</span>
                     </div>
@@ -133,15 +166,28 @@ function MerchantDashboard() {
           ) : (
             <ul className="space-y-2">
               {incoming.map(a => (
-                <li key={a.id} className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm">
-                  <div className="min-w-0">
-                    <div className="font-medium truncate">{a.buyer_name}</div>
-                    <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
-                    <div className="text-[10px] text-amber-600">{merchantStageLabel(a.current_stage as ARStage)}</div>
-                  </div>
+                <li key={a.id}>
+                  <Link
+                    to="/merchant/receivables/$arId"
+                    params={{ arId: a.ar_number }}
+                    className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm hover:border-primary/40 transition"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        to="/merchant/buyers/$buyer"
+                        params={{ buyer: encodeURIComponent(a.buyer_name) }}
+                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                        className="font-medium truncate hover:text-primary hover:underline block"
+                      >
+                        {a.buyer_name}
+                      </Link>
+                      <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-semibold">{fmt(Number(a.financing_amount))}</div>
+                      <div className="text-[10px] text-amber-600">{merchantStageLabel(a.current_stage as ARStage)}</div>
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
