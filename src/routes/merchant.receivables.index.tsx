@@ -158,7 +158,7 @@ function MerchantReceivables() {
                     {step < 4 ? (
                       <Button
                         onClick={() => setStep(step + 1)}
-                        disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid)}
+                        disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid) || (step === 3 && !step3Valid)}
                         className="bg-brand-gradient text-primary-foreground"
                       >Continue</Button>
                     ) : (
