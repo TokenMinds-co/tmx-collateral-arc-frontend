@@ -105,7 +105,7 @@ function MerchantReceivables() {
   const buyers = Array.from(new Set(rows.map(r => r.buyer))).map(v => ({ label: v, value: v }));
   const statuses = Array.from(new Set(rows.map(r => r.status))).map(v => ({ label: v, value: v }));
 
-  const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim() && form.buyer.trim());
+  const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim());
   const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
 
   return (
@@ -138,7 +138,7 @@ function MerchantReceivables() {
                   <div className="py-3 min-h-[260px]">
                     {step === 1 && <Step1 form={form} update={update} />}
                     {step === 2 && <Step2 form={form} update={update} />}
-                    {step === 3 && <Step3 />}
+                    {step === 3 && <Step3 form={form} update={update} />}
                     {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
                   </div>
                   <DialogFooter className="flex justify-between sm:justify-between">
@@ -250,10 +250,6 @@ function Step1({ form, update }: { form: FormState; update: (p: Partial<FormStat
       </div>
       <Field required label="Due Date" type="date" value={form.dueDate}
         onChange={(e) => update({ dueDate: e.target.value })} />
-      <div className="sm:col-span-2">
-        <Field required label="Buyer Company" placeholder="Buyer company name" value={form.buyer}
-          onChange={(e) => update({ buyer: e.target.value })} />
-      </div>
       <div className="sm:col-span-2"><Upload label="Invoice PDF" /></div>
     </div>
   );
@@ -305,8 +301,7 @@ function SumsubBanner({ product }: { product: string }) {
   );
 }
 
-function Step3({ form }: { form?: FormState }) {
-  void form;
+function Step3({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
   const [stage, setStage] = useState<"intro" | "verifying" | "done">("intro");
 
   function start() {

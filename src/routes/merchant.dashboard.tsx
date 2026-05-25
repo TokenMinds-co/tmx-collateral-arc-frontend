@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
-import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2 } from "lucide-react";
 import { useARList, useEscrowsForMerchant, useTransactionsForMerchant, useWallet } from "@/lib/ar-queries";
 import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { getSession } from "@/lib/auth";
@@ -17,6 +19,15 @@ function MerchantDashboard() {
   const session = getSession();
   const merchantId = session?.userId;
   const navigate = useNavigate();
+  const [kycOpen, setKycOpen] = useState(false);
+  const [kycStage, setKycStage] = useState<"intro" | "verifying" | "done">("intro");
+
+  function startKyc() {
+    setKycStage("verifying");
+    setTimeout(() => setKycStage("done"), 2200);
+  }
+  function closeKyc() { setKycOpen(false); setTimeout(() => setKycStage("intro"), 250); }
+
 
   const { data: ars = [] } = useARList(merchantId);
   const { data: escrows = [] } = useEscrowsForMerchant(merchantId);
@@ -56,6 +67,9 @@ function MerchantDashboard() {
                 <Button asChild className="bg-white text-primary hover:bg-white/90 shadow-glow">
                   <Link to="/merchant/receivables"><Plus className="size-4 mr-1" /> Add Receivable</Link>
                 </Button>
+                <Button onClick={() => setKycOpen(true)} className="bg-white/15 text-white border border-white/40 hover:bg-white/25">
+                  <ShieldCheck className="size-4 mr-1" /> Verify KYC / KYB
+                </Button>
                 <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
                   <Link to="/merchant/wallet"><Wallet className="size-4 mr-1" /> View Wallet</Link>
                 </Button>
@@ -88,14 +102,7 @@ function MerchantDashboard() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <Link
-                          to="/merchant/buyers/$buyer"
-                          params={{ buyer: a.buyer_name }}
-                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                          className="font-medium truncate hover:text-primary hover:underline block"
-                        >
-                          {a.buyer_name}
-                        </Link>
+                        <div className="font-medium truncate">{a.buyer_name}</div>
                         <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
                       </div>
                       <div className="text-right shrink-0">
@@ -123,13 +130,7 @@ function MerchantDashboard() {
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <div className="min-w-0">
                         {ar?.buyer_name ? (
-                          <Link
-                            to="/merchant/buyers/$buyer"
-                            params={{ buyer: ar.buyer_name }}
-                            className="font-medium truncate hover:text-primary hover:underline block"
-                          >
-                            {ar.buyer_name}
-                          </Link>
+                          <div className="font-medium truncate">{ar.buyer_name}</div>
                         ) : (
                           <div className="font-medium truncate">Buyer</div>
                         )}
@@ -173,14 +174,7 @@ function MerchantDashboard() {
                     className="rounded-lg border bg-card p-3 flex items-center justify-between gap-2 text-sm hover:border-primary/40 transition"
                   >
                     <div className="min-w-0">
-                      <Link
-                        to="/merchant/buyers/$buyer"
-                        params={{ buyer: a.buyer_name }}
-                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                        className="font-medium truncate hover:text-primary hover:underline block"
-                      >
-                        {a.buyer_name}
-                      </Link>
+                      <div className="font-medium truncate">{a.buyer_name}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{a.ar_number}</div>
                     </div>
                     <div className="text-right shrink-0">
@@ -255,6 +249,44 @@ function MerchantDashboard() {
           </ul>
         )}
       </SectionCard>
+
+      <Dialog open={kycOpen} onOpenChange={(v) => (v ? setKycOpen(true) : closeKyc())}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Merchant KYC / KYB Verification</DialogTitle>
+          </DialogHeader>
+          {kycStage === "intro" && (
+            <div className="space-y-3 py-2">
+              <p className="text-sm text-muted-foreground">Verify your business registry, beneficial owners, and AML status. Required to enable receivable financing.</p>
+              <ul className="text-xs space-y-1.5">
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Business registry lookup (UEN / Companies House)</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO &amp; directors verification</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Sanctions, PEP &amp; adverse media screening</li>
+                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Bank account &amp; wallet attestation</li>
+              </ul>
+            </div>
+          )}
+          {kycStage === "verifying" && (
+            <div className="py-6 flex flex-col items-center gap-3 text-sm">
+              <Loader2 className="size-8 text-primary animate-spin" />
+              <span>Running KYB · UBO · AML screening…</span>
+            </div>
+          )}
+          {kycStage === "done" && (
+            <div className="py-6 flex flex-col items-center gap-2 text-center">
+              <CheckCircle2 className="size-12 text-success" />
+              <div className="font-semibold">Verification cleared</div>
+              <div className="text-xs text-muted-foreground">All checks passed. Ongoing monitoring active.</div>
+            </div>
+          )}
+          <DialogFooter>
+            {kycStage === "intro" && (
+              <Button onClick={startKyc} className="bg-brand-gradient text-white"><ShieldCheck className="size-4 mr-1.5" /> Start Verification</Button>
+            )}
+            {kycStage === "done" && <Button onClick={closeKyc}>Close</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

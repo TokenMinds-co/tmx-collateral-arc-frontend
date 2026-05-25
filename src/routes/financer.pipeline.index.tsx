@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { AR_STAGES, STAGE_TONE, nextActionFor, type ARStage } from "@/lib/lifecycle";
+import { DISPLAY_STAGES, displayStageFor, STAGE_TONE, nextActionFor, type ARStage } from "@/lib/lifecycle";
 import { useARList, type ARRow } from "@/lib/ar-queries";
 import { Search, Filter, ArrowRight, ShieldCheck, Wallet, Banknote, CheckCircle2, ChevronLeft, ChevronRight as ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,8 +27,8 @@ function PipelineBoard() {
 
   const byStage = useMemo(() => {
     const m = new Map<ARStage, ARRow[]>();
-    AR_STAGES.forEach(s => m.set(s, []));
-    filtered.forEach(i => m.get(i.current_stage as ARStage)?.push(i));
+    DISPLAY_STAGES.forEach(s => m.set(s, []));
+    filtered.forEach(i => m.get(displayStageFor(i.current_stage))?.push(i));
     return m;
   }, [filtered]);
 
@@ -68,7 +68,7 @@ function PipelineBoard() {
         <div className="text-sm text-muted-foreground p-8 text-center">Loading pipeline…</div>
       ) : (
         <PipelineBoardScroller>
-          {AR_STAGES.map(stage => {
+          {DISPLAY_STAGES.map(stage => {
             const stageItems = byStage.get(stage) ?? [];
             const tone = STAGE_TONE[stage];
             return (
