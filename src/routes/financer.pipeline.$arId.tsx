@@ -27,6 +27,7 @@ import {
   useSendFinancing, useRecordRepayment, useReleaseEscrow, useDistributeSettlement,
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
+import { BuyerProfileInline } from "@/components/buyer-profile-inline";
 
 export const Route = createFileRoute("/financer/pipeline/$arId")({
   component: PipelineDetail,
@@ -125,8 +126,8 @@ function PipelineDetail() {
     }
     if (a === "setup-routing") {
       setRWallet(fakeWalletAddress());
-      setRAccount("ACH ••• 4729 · Treasury Collection");
-      setRInstruction(`Pay ${ar.invoice_amount} ${"USD"} to settlement wallet on ${ar.due_date}. Reference: ${ar.ar_number}`);
+      setRAccount(ar.buyer_wallet ?? fakeWalletAddress());
+      setRInstruction(`Send ${ar.invoice_amount} USDC to settlement wallet on or before ${ar.due_date}. Reference: ${ar.ar_number}.`);
     }
     if (a === "setup-escrow") setEAmount(String(ar.invoice_amount));
   }
@@ -363,18 +364,17 @@ function PipelineDetail() {
           <SectionCard title="Counterparties">
             <div className="grid sm:grid-cols-3 gap-3">
               <Party icon={<Building2 className="size-4" />} role="Merchant" name={merchant?.company_name ?? "—"} sub={merchant?.email ?? ""} />
-              <Link to="/financer/buyers/$buyer" params={{ buyer: ar.buyer_name }} className="block">
-                <Party
-                  icon={<Users className="size-4" />}
-                  role="Buyer · View Profile"
-                  name={ar.buyer_name}
-                  sub={ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 10)}…${ar.buyer_wallet.slice(-6)}` : "Click for KYB · payment history · risk"}
-                  interactive
-                />
-              </Link>
+              <Party
+                icon={<Users className="size-4" />}
+                role="Buyer"
+                name={ar.buyer_name}
+                sub={ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 10)}…${ar.buyer_wallet.slice(-6)}` : "Profile inlined below"}
+              />
               <Party icon={<Wallet className="size-4" />} role="Financier" name="TMX Treasury" sub="Fireblocks · 3-of-5" />
             </div>
           </SectionCard>
+
+          <BuyerProfileInline buyerName={ar.buyer_name} />
 
           {stageIdx >= AR_STAGES.indexOf("Awaiting Repayment") && (
             <SectionCard title="Shipment & Fulfilment" description="Logistics evidence backing this receivable.">
@@ -636,11 +636,11 @@ function PipelineDetail() {
 
               {action === "setup-routing" && (
                 <div className="grid gap-3 py-1">
-                  <div className="space-y-1.5"><Label>Settlement wallet</Label>
+                  <div className="space-y-1.5"><Label>Settlement wallet (financier)</Label>
                     <Input value={rWallet} onChange={e => setRWallet(e.target.value)} className="font-mono text-xs" />
                   </div>
-                  <div className="space-y-1.5"><Label>Repayment / collection account</Label>
-                    <Input value={rAccount} onChange={e => setRAccount(e.target.value)} />
+                  <div className="space-y-1.5"><Label>Buyer payment wallet (on-chain destination)</Label>
+                    <Input value={rAccount} onChange={e => setRAccount(e.target.value)} className="font-mono text-xs" placeholder="0x…" />
                   </div>
                   <div className="space-y-1.5"><Label>Buyer payment instruction</Label>
                     <Textarea rows={3} value={rInstruction} onChange={e => setRInstruction(e.target.value)} />
@@ -705,9 +705,9 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Indexing deployed contract address",
   ],
   "setup-routing": [
-    "Provisioning settlement wallet",
-    "Linking collection account",
-    "Registering buyer payment instruction",
+    "Provisioning settlement wallet on-chain",
+    "Registering buyer payment wallet destination",
+    "Publishing on-chain payment instruction",
     "Activating routing rules",
   ],
   "send-financing": [
