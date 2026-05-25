@@ -460,7 +460,7 @@ function TransactionsTable({ txs, onOpen }: { txs: any[]; onOpen: (txNumber: str
           </thead>
           <tbody>
             {slice.map((t: any, i: number) => {
-              const inboundRow = t.tx_type === "Financing Sent to Merchant" || t.tx_type === "Escrow Released";
+              const inboundRow = ["Financing Sent to Merchant", "Escrow Released", "Buyer Repayment Received", "Settlement Distribution"].includes(t.tx_type);
               return (
                 <tr key={t.id} onClick={() => onOpen(t.tx_number)} className="border-b last:border-0 hover:bg-muted/40 cursor-pointer transition">
                   <td className="px-2 py-2.5 text-xs text-muted-foreground font-mono">{safePage * pageSize + i + 1}</td>
