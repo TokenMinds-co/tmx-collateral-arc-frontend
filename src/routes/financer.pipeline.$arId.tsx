@@ -491,33 +491,18 @@ function PipelineDetail() {
                   <ShieldCheck className="size-4 mr-1.5" /> Start Review
                 </Button>
               )}
-              {stage === "Under Review" && (
+              {(stage === "Under Review" || stage === "Verified" || stage === "Buyer Confirmed" || stage === "Receivable Assigned") && (
                 <>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("verify")} disabled={busy}>
-                    <ShieldCheck className="size-4 mr-1.5" /> Run Verification
+                  <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
+                    <Check className="size-4 mr-1.5" /> Approve Financing
                   </Button>
                   <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
-                    <FileQuestion className="size-4 mr-1.5" /> Request Documents
+                    <FileQuestion className="size-4 mr-1.5" /> Request Details
                   </Button>
                   <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
                     <X className="size-4 mr-1.5" /> Reject
                   </Button>
                 </>
-              )}
-              {stage === "Verified" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("confirm-buyer")} disabled={busy}>
-                  <Users className="size-4 mr-1.5" /> Record Buyer Confirmation
-                </Button>
-              )}
-              {stage === "Buyer Confirmed" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("record-assignment")} disabled={busy}>
-                  <FileCheck className="size-4 mr-1.5" /> Record Receivable Assignment
-                </Button>
-              )}
-              {stage === "Receivable Assigned" && (
-                <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
-                  <Check className="size-4 mr-1.5" /> Approve Financing
-                </Button>
               )}
               {stage === "Approved" && (
                 <>
