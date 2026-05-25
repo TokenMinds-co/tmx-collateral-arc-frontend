@@ -293,37 +293,70 @@ function MerchantDashboard() {
 
 
       <Dialog open={kycOpen} onOpenChange={(v) => (v ? setKycOpen(true) : closeKyc())}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Merchant KYC / KYB Verification</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              Merchant KYC / KYB Verification
+              <span className="text-[10px] font-semibold uppercase tracking-wider rounded-full bg-primary/10 text-primary px-2 py-0.5">
+                Powered by Sumsub
+              </span>
+            </DialogTitle>
           </DialogHeader>
           {kycStage === "intro" && (
-            <div className="space-y-3 py-2">
-              <p className="text-sm text-muted-foreground">Verify your business registry, beneficial owners, and AML status. Required to enable receivable financing.</p>
-              <ul className="text-xs space-y-1.5">
-                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Business registry lookup (UEN / Companies House)</li>
-                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> UBO &amp; directors verification</li>
-                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Sanctions, PEP &amp; adverse media screening</li>
-                <li className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Bank account &amp; wallet attestation</li>
-              </ul>
+            <div className="space-y-4 py-2">
+              <p className="text-sm text-muted-foreground">
+                A regulated identity-verification flow delivered via <span className="font-semibold text-foreground">Sumsub</span> — used by 4,000+ financial institutions worldwide. Verify your business registry, beneficial owners, and AML status to enable receivable financing.
+              </p>
+
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">What Sumsub will run</div>
+                <ul className="text-xs space-y-1.5">
+                  <li className="flex items-start gap-2"><BadgeCheck className="size-3.5 text-success mt-0.5 shrink-0" /> <span><span className="font-medium text-foreground">KYB · Corporate verification</span> — registry lookup (UEN / Companies House / OpenCorporates), incorporation docs, good-standing certificate.</span></li>
+                  <li className="flex items-start gap-2"><BadgeCheck className="size-3.5 text-success mt-0.5 shrink-0" /> <span><span className="font-medium text-foreground">UBO &amp; directors KYC</span> — government ID + liveness/biometric check for every 25%+ beneficial owner.</span></li>
+                  <li className="flex items-start gap-2"><BadgeCheck className="size-3.5 text-success mt-0.5 shrink-0" /> <span><span className="font-medium text-foreground">AML screening</span> — sanctions (OFAC, EU, UN, UK HMT), PEP and adverse-media checks with daily re-screening.</span></li>
+                  <li className="flex items-start gap-2"><BadgeCheck className="size-3.5 text-success mt-0.5 shrink-0" /> <span><span className="font-medium text-foreground">Source-of-funds &amp; wallet attestation</span> — bank statement parsing + on-chain wallet ownership proof.</span></li>
+                  <li className="flex items-start gap-2"><BadgeCheck className="size-3.5 text-success mt-0.5 shrink-0" /> <span><span className="font-medium text-foreground">Ongoing monitoring</span> — perpetual KYB refresh, sanctions delta alerts, transaction-monitoring webhooks.</span></li>
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-[11px]">
+                <div className="rounded-md border p-2 bg-card">
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Avg. completion</div>
+                  <div className="font-semibold">~6 min</div>
+                </div>
+                <div className="rounded-md border p-2 bg-card">
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Pass rate</div>
+                  <div className="font-semibold">94%</div>
+                </div>
+                <div className="rounded-md border p-2 bg-card">
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Compliance</div>
+                  <div className="font-semibold">SOC 2 · ISO 27001</div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-muted-foreground">
+                You'll be redirected to Sumsub's secure widget. Documents are encrypted in transit and at rest; we never store raw ID images on our servers.
+              </p>
             </div>
           )}
           {kycStage === "verifying" && (
             <div className="py-6 flex flex-col items-center gap-3 text-sm">
               <Loader2 className="size-8 text-primary animate-spin" />
-              <span>Running KYB · UBO · AML screening…</span>
+              <span>Connecting to Sumsub · Running KYB · UBO · AML screening…</span>
+              <div className="text-[11px] text-muted-foreground">applicantId: <span className="font-mono">sub_demo_a1b2c3d4</span></div>
             </div>
           )}
           {kycStage === "done" && (
             <div className="py-6 flex flex-col items-center gap-2 text-center">
               <CheckCircle2 className="size-12 text-success" />
-              <div className="font-semibold">Verification cleared</div>
-              <div className="text-xs text-muted-foreground">All checks passed. Ongoing monitoring active.</div>
+              <div className="font-semibold">Verification cleared by Sumsub</div>
+              <div className="text-xs text-muted-foreground">KYB · UBO · AML all GREEN. Ongoing monitoring active.</div>
+              <div className="text-[11px] text-muted-foreground mt-1">reviewAnswer: <span className="font-mono text-success">GREEN</span> · level: <span className="font-mono">basic-kyb-aml</span></div>
             </div>
           )}
           <DialogFooter>
             {kycStage === "intro" && (
-              <Button onClick={startKyc} className="bg-brand-gradient text-white"><ShieldCheck className="size-4 mr-1.5" /> Start Verification</Button>
+              <Button onClick={startKyc} className="bg-brand-gradient text-white"><ShieldCheck className="size-4 mr-1.5" /> Start Sumsub Verification</Button>
             )}
             {kycStage === "done" && <Button onClick={closeKyc}>Close</Button>}
           </DialogFooter>
