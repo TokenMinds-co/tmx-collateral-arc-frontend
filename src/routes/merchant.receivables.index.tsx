@@ -301,8 +301,7 @@ function SumsubBanner({ product }: { product: string }) {
   );
 }
 
-function Step3({ form }: { form?: FormState }) {
-  void form;
+function Step3({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
   const [stage, setStage] = useState<"intro" | "verifying" | "done">("intro");
 
   function start() {
