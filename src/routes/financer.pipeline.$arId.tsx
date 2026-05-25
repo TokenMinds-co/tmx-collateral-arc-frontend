@@ -17,7 +17,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  AR_STAGES, nextActionFor, normalizeStage, receivableFingerprint,
+  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint,
   fakeWalletAddress, type ARStage, type SettlementMethod,
 } from "@/lib/lifecycle";
 import {
@@ -242,9 +242,11 @@ function PipelineDetail() {
 
         {/* Stage progress */}
         <div className="flex items-center gap-1 overflow-x-auto pb-1">
-          {AR_STAGES.map((s, idx) => {
-            const reached = idx <= stageIdx;
-            const current = idx === stageIdx;
+          {DISPLAY_STAGES.map((s, idx) => {
+            const currentDisplay = displayStageFor(stage);
+            const currentIdx = DISPLAY_STAGES.indexOf(currentDisplay);
+            const reached = idx <= currentIdx;
+            const current = idx === currentIdx;
             return (
               <div key={s} className="flex items-center gap-1 shrink-0">
                 <div className={cn(
@@ -256,11 +258,12 @@ function PipelineDetail() {
                   {reached && !current && <CheckCircle2 className="size-2.5 inline mr-1" />}
                   {s}
                 </div>
-                {idx < AR_STAGES.length - 1 && <ArrowRight className="size-3 text-muted-foreground/50" />}
+                {idx < DISPLAY_STAGES.length - 1 && <ArrowRight className="size-3 text-muted-foreground/50" />}
               </div>
             );
           })}
         </div>
+
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -351,7 +354,6 @@ function PipelineDetail() {
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   <Fact label="Settlement wallet" value={settlement.settlement_wallet ? `${settlement.settlement_wallet.slice(0, 10)}…${settlement.settlement_wallet.slice(-6)}` : "—"} mono />
-                  <Fact label="Repayment account" value={settlement.repayment_account ?? "—"} />
                   <Fact label="Assignment" value={settlement.assignment_status} />
                   <Fact label="Repayment" value={settlement.repayment_status} />
                   <Fact label="Settlement" value={settlement.settlement_status} />
