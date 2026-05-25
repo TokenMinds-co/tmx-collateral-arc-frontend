@@ -789,9 +789,12 @@ function CheckRow({ label, ok }: { label: string; ok: boolean }) {
   );
 }
 
-function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string; name: string; sub: string }) {
+function Party({ icon, role, name, sub, interactive }: { icon: React.ReactNode; role: string; name: string; sub: string; interactive?: boolean }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-3">
+    <div className={cn(
+      "flex items-start gap-3 rounded-lg border p-3 transition",
+      interactive ? "bg-card hover:border-primary/40 hover:bg-primary/5 cursor-pointer" : "bg-muted/20",
+    )}>
       <span className="size-9 rounded-lg bg-card grid place-items-center shrink-0">{icon}</span>
       <div className="min-w-0">
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{role}</div>
