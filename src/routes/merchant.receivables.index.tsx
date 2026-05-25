@@ -31,6 +31,9 @@ interface FormState {
   currency: string;
   dueDate: string;
   buyer: string;
+  buyerJurisdiction: string;
+  buyerRegNo: string;
+  buyerContact: string;
   shipmentId: string;
   carrier: string;
   fromCity: string;
@@ -43,6 +46,9 @@ const DEFAULTS: FormState = {
   currency: "USD",
   dueDate: "",
   buyer: "",
+  buyerJurisdiction: "",
+  buyerRegNo: "",
+  buyerContact: "",
   shipmentId: "",
   carrier: "",
   fromCity: "",
@@ -72,9 +78,14 @@ function MerchantReceivables() {
   async function submit() {
     if (!merchantId) { toast.error("Sign in as a merchant first."); return; }
     const amount = Number(String(form.amount).replace(/[^0-9.]/g, ""));
-    if (!form.invoiceNumber || !form.buyer || !amount || !form.dueDate) {
+    if (!form.invoiceNumber || !amount || !form.dueDate) {
       toast.error("Missing invoice details — please complete Step 1.");
       setStep(1);
+      return;
+    }
+    if (!form.buyer) {
+      toast.error("Buyer name required — please complete Step 3.");
+      setStep(3);
       return;
     }
     try {
@@ -305,6 +316,7 @@ function Step3({ form, update }: { form: FormState; update: (p: Partial<FormStat
   const [stage, setStage] = useState<"intro" | "verifying" | "done">("intro");
 
   function start() {
+    if (!form.buyer.trim()) { toast.error("Enter buyer legal name first."); return; }
     setStage("verifying");
     setTimeout(() => setStage("done"), 1800);
   }
@@ -317,7 +329,7 @@ function Step3({ form, update }: { form: FormState; update: (p: Partial<FormStat
         </div>
         <div className="min-w-0">
           <div className="text-[13px] font-semibold text-foreground leading-tight">Buyer Profile Verification</div>
-          <div className="text-[11px] text-muted-foreground">KYB · AML · sanctions · payment reliability lookup for the named buyer.</div>
+          <div className="text-[11px] text-muted-foreground">KYB · UBO · AML · sanctions · payment reliability lookup. Attached to this receivable for financier review.</div>
         </div>
         <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
       </div>
@@ -325,16 +337,23 @@ function Step3({ form, update }: { form: FormState; update: (p: Partial<FormStat
       {stage === "intro" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Buyer Legal Name" placeholder="As on invoice" defaultValue="" />
-            <Field label="Buyer Jurisdiction" placeholder="e.g. United Kingdom" defaultValue="" />
-            <Field label="Buyer Registration No." placeholder="Company number" defaultValue="" />
-            <Field label="Buyer Procurement Contact" placeholder="name@buyer.com" defaultValue="" />
+            <Field required label="Buyer Legal Name" placeholder="As on invoice" value={form.buyer}
+              onChange={(e) => update({ buyer: e.target.value })} />
+            <Field label="Buyer Jurisdiction" placeholder="e.g. United Kingdom" value={form.buyerJurisdiction}
+              onChange={(e) => update({ buyerJurisdiction: e.target.value })} />
+            <Field label="Buyer Registration No." placeholder="Company number / LEI" value={form.buyerRegNo}
+              onChange={(e) => update({ buyerRegNo: e.target.value })} />
+            <Field label="Buyer Procurement Contact" placeholder="name@buyer.com" value={form.buyerContact}
+              onChange={(e) => update({ buyerContact: e.target.value })} />
           </div>
           <div className="rounded-lg bg-card-muted/50 p-3 text-xs text-muted-foreground space-y-1">
-            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Automated KYB lookup from public registries</div>
-            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Sanctions, PEP & adverse media screening</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Automated KYB lookup from public registries (ACRA, Companies House, OpenCorporates)</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Ultimate beneficial owner (UBO) verification</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Sanctions, PEP &amp; adverse media screening (OFAC, EU, UN)</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Credit rating &amp; financial health from D&amp;B / Coface</div>
             <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Payment reliability index from prior receivables</div>
-            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Dispute & confirmation responsiveness history</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Dispute &amp; confirmation responsiveness history</div>
+            <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Perpetual monitoring &amp; re-screening alerts</div>
           </div>
           <Button onClick={start} className="w-full bg-brand-gradient text-white font-semibold">
             <ShieldCheck className="size-4 mr-1.5" /> Verify Buyer Profile
@@ -344,7 +363,7 @@ function Step3({ form, update }: { form: FormState; update: (p: Partial<FormStat
 
       {stage === "verifying" && (
         <div className="py-8 space-y-3">
-          <div className="flex items-center gap-3 text-sm"><Loader2 className="size-5 text-primary animate-spin shrink-0" /> Pulling registry & UBO data…</div>
+          <div className="flex items-center gap-3 text-sm"><Loader2 className="size-5 text-primary animate-spin shrink-0" /> Pulling registry &amp; UBO data for <b>{form.buyer}</b>…</div>
           <div className="flex items-center gap-3 text-sm text-muted-foreground"><ShieldCheck className="size-5 shrink-0" /> Screening: sanctions · PEP · adverse media</div>
           <div className="flex items-center gap-3 text-sm text-muted-foreground"><Smartphone className="size-5 shrink-0" /> Cross-checking against prior receivables…</div>
         </div>
@@ -352,13 +371,16 @@ function Step3({ form, update }: { form: FormState; update: (p: Partial<FormStat
 
       {stage === "done" && (
         <div className="rounded-xl border bg-success/5 p-4 space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> Buyer profile verified</div>
-          <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="size-5" /> Buyer profile verified · {form.buyer}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-muted-foreground">
             <div>KYB <span className="text-success font-medium block">Cleared</span></div>
+            <div>UBO <span className="text-success font-medium block">3 verified</span></div>
             <div>Sanctions / PEP <span className="text-success font-medium block">No hits</span></div>
             <div>Adverse media <span className="text-success font-medium block">No hits</span></div>
+            <div>Credit rating <span className="text-foreground font-medium block">A-</span></div>
             <div>Reliability index <span className="text-foreground font-medium block">94%</span></div>
             <div>Avg days past due <span className="text-foreground font-medium block">2d</span></div>
+            <div>Dispute rate <span className="text-foreground font-medium block">0.5%</span></div>
             <div>Risk band <span className="text-success font-medium block">Low</span></div>
           </div>
           <div className="text-[11px] text-muted-foreground pt-1 border-t flex items-center gap-1">

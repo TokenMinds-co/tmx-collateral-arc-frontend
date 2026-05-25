@@ -4,6 +4,7 @@ import { SectionCard, StatusBadge } from "@/components/portal-shell";
 import { ArrowLeft, FileText, ExternalLink, Wallet } from "lucide-react";
 import { useAR } from "@/lib/ar-queries";
 import { AR_STAGES, merchantStageLabel, type ARStage } from "@/lib/lifecycle";
+import { BuyerProfileInline } from "@/components/buyer-profile-inline";
 
 export const Route = createFileRoute("/merchant/receivables/$arId")({
   component: ARDetail,
@@ -76,6 +77,10 @@ function ARDetail() {
         <Kpi label="Financing" value={fmt(Number(ar.financing_amount))} hint={`${ar.apr}% APR`} />
         <Kpi label="Risk score" value={String(ar.risk_score)} hint="lower is better" />
         <Kpi label="Submitted" value={new Date(ar.created_at).toLocaleDateString()} hint="lifecycle start" />
+      </div>
+
+      <div className="mb-6">
+        <BuyerProfileInline buyerName={ar.buyer_name} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
