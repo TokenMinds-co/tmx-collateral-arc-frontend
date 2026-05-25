@@ -250,10 +250,6 @@ function Step1({ form, update }: { form: FormState; update: (p: Partial<FormStat
       </div>
       <Field required label="Due Date" type="date" value={form.dueDate}
         onChange={(e) => update({ dueDate: e.target.value })} />
-      <div className="sm:col-span-2">
-        <Field required label="Buyer Company" placeholder="Buyer company name" value={form.buyer}
-          onChange={(e) => update({ buyer: e.target.value })} />
-      </div>
       <div className="sm:col-span-2"><Upload label="Invoice PDF" /></div>
     </div>
   );
