@@ -268,14 +268,34 @@ function Step1({ form, update }: { form: FormState; update: (p: Partial<FormStat
   );
 }
 
+const MATCH_CHECKS = [
+  "Carrier tracking (Maersk · DHL · FedEx APIs)",
+  "Port / customs feed (UN/LOCODE · ICEGate)",
+  "Bill of Lading registry match",
+  "Invoice ↔ packing list line-item parity",
+  "Duplicate-financing check (Marco Polo · Contour)",
+  "Document authenticity (OCR + tamper hash)",
+];
+
 function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; update: (p: Partial<FormState>) => void; confirmed: boolean; setConfirmed: (v: boolean) => void }) {
   const [stage, setStage] = useState<"intro" | "matching" | "done">(confirmed ? "done" : "intro");
+  const [progress, setProgress] = useState<number>(confirmed ? MATCH_CHECKS.length : 0);
   const baseValid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+
+  function reset() { setConfirmed(false); setStage("intro"); setProgress(0); }
 
   function runMatch() {
     if (!baseValid) { toast.error("Complete shipment fields first."); return; }
     setStage("matching");
-    setTimeout(() => { setStage("done"); setConfirmed(true); }, 1600);
+    setProgress(0);
+    MATCH_CHECKS.forEach((_, i) => {
+      setTimeout(() => {
+        setProgress(i + 1);
+        if (i === MATCH_CHECKS.length - 1) {
+          setTimeout(() => { setStage("done"); setConfirmed(true); }, 350);
+        }
+      }, (i + 1) * 500);
+    });
   }
 
   return (
@@ -286,18 +306,9 @@ function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; upd
         </div>
         <div className="min-w-0">
           <div className="text-[13px] font-semibold text-foreground leading-tight">Shipment & Invoice Match</div>
-          <div className="text-[11px] text-muted-foreground">External API cross-checks before continuing.</div>
+          <div className="text-[11px] text-muted-foreground">External API cross-checks run before you can continue.</div>
         </div>
         <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
-      </div>
-
-      <div className="rounded-lg bg-card-muted/50 p-3 text-xs text-muted-foreground grid sm:grid-cols-2 gap-y-1 gap-x-3">
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Carrier tracking (Maersk · DHL · FedEx APIs)</div>
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Port / customs feed (UN/LOCODE, ICEGate)</div>
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Bill of Lading registry match</div>
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Invoice ↔ packing list line-item parity</div>
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Duplicate-financing check (Marco Polo / Contour)</div>
-        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Document authenticity (OCR + tamper hash)</div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -305,30 +316,50 @@ function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; upd
         <Upload label="Packing List" />
         <Upload label="AWB" />
         <Field required label="Shipment ID" placeholder="SHP-771" value={form.shipmentId}
-          onChange={(e) => { update({ shipmentId: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+          onChange={(e) => { update({ shipmentId: e.target.value }); reset(); }} />
         <Field required label="Carrier" placeholder="Maersk" value={form.carrier}
-          onChange={(e) => { update({ carrier: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+          onChange={(e) => { update({ carrier: e.target.value }); reset(); }} />
         <div className="grid grid-cols-2 gap-3 sm:col-span-2">
           <Field required label="From (Origin)" placeholder="Singapore" value={form.fromCity}
-            onChange={(e) => { update({ fromCity: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+            onChange={(e) => { update({ fromCity: e.target.value }); reset(); }} />
           <Field required label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
-            onChange={(e) => { update({ toCity: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+            onChange={(e) => { update({ toCity: e.target.value }); reset(); }} />
         </div>
       </div>
 
       {stage === "intro" && (
         <Button onClick={runMatch} disabled={!baseValid} className="w-full bg-brand-gradient text-white font-semibold">
-          <ShieldCheck className="size-4 mr-1.5" /> Confirm details match invoice
+          <ShieldCheck className="size-4 mr-1.5" /> Run external verification & confirm match
         </Button>
       )}
-      {stage === "matching" && (
-        <div className="py-4 space-y-2 text-sm">
-          <div className="flex items-center gap-3"><Loader2 className="size-5 text-primary animate-spin shrink-0" />
-            Matching shipment <b>{form.shipmentId}</b> ({form.carrier}) against invoice trade data…</div>
-          <div className="flex items-center gap-3 text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Cross-checking carrier API & port feed</div>
-          <div className="flex items-center gap-3 text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Running duplicate-financing & tamper checks</div>
+
+      {(stage === "matching" || stage === "done") && (
+        <div className="rounded-xl border bg-card-muted/40 p-3 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            {stage === "matching"
+              ? <><Loader2 className="size-4 text-primary animate-spin" /> Cross-checking shipment <span className="text-primary">{form.shipmentId}</span> ({form.carrier}) · {form.fromCity} → {form.toCity}</>
+              : <><CheckCircle2 className="size-4 text-success" /> All external checks passed</>}
+          </div>
+          <div className="space-y-1.5">
+            {MATCH_CHECKS.map((label, i) => {
+              const done = i < progress;
+              const active = i === progress && stage === "matching";
+              return (
+                <div key={label} className={`flex items-center gap-2 text-xs ${done ? "text-success" : active ? "text-foreground" : "text-muted-foreground/60"}`}>
+                  {done
+                    ? <BadgeCheck className="size-3.5 shrink-0" />
+                    : active
+                      ? <Loader2 className="size-3.5 animate-spin shrink-0" />
+                      : <div className="size-3.5 rounded-full border border-muted-foreground/30 shrink-0" />}
+                  <span>{label}</span>
+                  {done && <span className="ml-auto text-[10px] font-mono">OK</span>}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
+
       {stage === "done" && (
         <div className="rounded-xl border bg-success/5 p-3 flex items-center gap-2 text-sm font-semibold text-success">
           <CheckCircle2 className="size-5" /> Shipment matches invoice — you can continue
