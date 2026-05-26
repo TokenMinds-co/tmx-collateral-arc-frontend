@@ -585,9 +585,9 @@ function PipelineDetail() {
       <Dialog open={action !== null} onOpenChange={o => { if (!o && !busy) closeDialog(); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{busy ? "Processing…" : "Confirm action"}</DialogTitle>
+            <DialogTitle>{busy ? "Processing…" : (action && ACTION_COPY[action]?.title) || "Confirm action"}</DialogTitle>
             <DialogDescription>
-              {busy ? "Please wait while the transaction is processed." : next.hint}
+              {busy ? "Please wait while the transaction is processed." : (action && ACTION_COPY[action]?.description) || next.hint}
             </DialogDescription>
           </DialogHeader>
 
