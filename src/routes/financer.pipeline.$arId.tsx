@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Send, ShieldCheck, Copy, CheckCircle2,
   ArrowRight, FileQuestion, Activity, Loader2, ExternalLink, Fuel, Hash,
-  Building2, Users, Wallet, Calendar,
+  Building2, Users, Wallet, Calendar, Banknote, Link2,
   Route as RouteIcon, Lock, Fingerprint, AlertTriangle, FileText, Mail, Download,
 } from "lucide-react";
 
@@ -450,33 +450,18 @@ function PipelineDetail() {
             </div>
             <div className="p-5 space-y-2.5">
               {(stage === "Submitted" || stage === "Buyer Not Verified") && (
-                <>
-                  <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1.5">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Step · Buyer Confirmation</div>
-                    <div className="text-foreground">
-                      The merchant has submitted the receivable with buyer profile, invoice and shipment details (verified merchant-side). Confirm the buyer to move into review.
-                    </div>
-                  </div>
-                  <Button
-                    className="w-full bg-brand-gradient text-white"
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
-                        toast.success("Buyer confirmed — moved to Review");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                  >
-                    <ShieldCheck className="size-4 mr-1.5" /> Confirm Buyer
-                  </Button>
-                  <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
-                    <FileQuestion className="size-4 mr-1.5" /> Request Details
-                  </Button>
-                  <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
-                    <X className="size-4 mr-1.5" /> Reject Receivable
-                  </Button>
-                </>
+                <SubmittedBuyerConfirmation
+                  busy={busy}
+                  onSimulate={async () => {
+                    try {
+                      await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
+                      toast.success("Buyer confirmed — moved to Review");
+                      router.invalidate();
+                    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                  }}
+                  onRequestDetails={() => openAction("evidence")}
+                  onReject={() => openAction("reject")}
+                />
               )}
 
               {isReviewable && (
@@ -511,6 +496,11 @@ function PipelineDetail() {
                   buyerAcknowledged={buyerAcknowledged}
                   noticeSentAt={settlement?.notice_sent_at ?? null}
                   busy={busy}
+                  buyerLink={buyerLink}
+                  buyerEmail={settlement?.buyer_email ?? ""}
+                  hasNoticeDoc={!!settlement?.notice_of_assignment}
+                  hasInstructionDoc={!!settlement?.buyer_payment_instruction}
+                  onCopyLink={() => copy(buyerLink)}
                   onSendNotice={() => openAction("send-notice")}
                   onAck={async () => {
                     try {
@@ -551,8 +541,8 @@ function PipelineDetail() {
                   <Button variant="outline" className="w-full" onClick={() => openAction("send-notice")} disabled={busy}>
                     <Mail className="size-4 mr-1.5" /> Resend Payment Instructions
                   </Button>
-                  <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => openAction(method === "escrow" && escrow ? "release-escrow" : "record-repayment")} disabled={busy}>
-                    Record Manual Payment
+                  <Button variant="secondary" className="w-full" onClick={() => openAction(method === "escrow" && escrow ? "release-escrow" : "record-repayment")} disabled={busy}>
+                    <Banknote className="size-4 mr-1.5" /> Record Manual Payment
                   </Button>
                 </>
               )}
@@ -765,35 +755,61 @@ function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string;
 
 function PaymentRouteSteps({
   stage, buyerAcknowledged, noticeSentAt, busy,
-  onSendNotice, onAck, onSendFinancing,
+  buyerLink, buyerEmail, hasNoticeDoc, hasInstructionDoc,
+  onCopyLink, onSendNotice, onAck, onSendFinancing,
 }: {
   stage: ARStage;
   buyerAcknowledged: boolean;
   noticeSentAt: string | null;
   busy: boolean;
+  buyerLink: string;
+  buyerEmail: string;
+  hasNoticeDoc: boolean;
+  hasInstructionDoc: boolean;
+  onCopyLink: () => void;
   onSendNotice: () => void;
   onAck: () => void;
   onSendFinancing: () => void;
 }) {
-  // Step completion driven by stage
   const step1Done = stage === "Notice Sent" || stage === "Buyer Acknowledged" || !!noticeSentAt;
   const step2Done = stage === "Buyer Acknowledged" || buyerAcknowledged;
-  // Visible steps progressively reveal
   const showStep2 = step1Done;
   const showStep3 = step2Done;
+
+  function fakeDownload(name: string) {
+    const blob = new Blob([`Mock document: ${name}\nGenerated ${new Date().toISOString()}\n`], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`${name} downloaded`);
+  }
 
   return (
     <div className="space-y-0">
       <StepCard
         index={1}
         title="Send Buyer Instructions"
-        hint="Email the notice of assignment and repayment instructions to the buyer."
+        hint={buyerEmail ? `Will be emailed to ${buyerEmail}` : "Email the notice of assignment and repayment instructions to the buyer."}
         done={step1Done}
         active={!step1Done}
         actionLabel="Send to Buyer"
         actionIcon={<Send className="size-4 mr-1.5" />}
         onAction={onSendNotice}
         busy={busy}
+        extras={
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button size="sm" variant="outline" className="text-[11px] h-7" disabled={!hasNoticeDoc && !step1Done} onClick={() => fakeDownload("notice-of-assignment.pdf")}>
+              <Download className="size-3 mr-1" /> Notice of Assignment
+            </Button>
+            <Button size="sm" variant="outline" className="text-[11px] h-7" disabled={!hasInstructionDoc && !step1Done} onClick={() => fakeDownload("payment-instructions.pdf")}>
+              <Download className="size-3 mr-1" /> Payment Instructions
+            </Button>
+            <Button size="sm" variant="outline" className="text-[11px] h-7 col-span-2" onClick={onCopyLink}>
+              <Link2 className="size-3 mr-1" /> Copy Buyer Confirmation Link
+            </Button>
+          </div>
+        }
       />
       {showStep2 && (
         <>
@@ -809,6 +825,16 @@ function PaymentRouteSteps({
             onAction={onAck}
             busy={busy}
             actionClass="bg-success text-white hover:bg-success/90"
+            extras={
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button size="sm" variant="outline" className="text-[11px] h-7" onClick={onCopyLink}>
+                  <Link2 className="size-3 mr-1" /> Copy Link
+                </Button>
+                <Button size="sm" variant="outline" className="text-[11px] h-7" onClick={onSendNotice} disabled={busy}>
+                  <Mail className="size-3 mr-1" /> Resend Instructions
+                </Button>
+              </div>
+            }
           />
         </>
       )}
@@ -825,6 +851,11 @@ function PaymentRouteSteps({
             actionIcon={<Send className="size-4 mr-1.5" />}
             onAction={onSendFinancing}
             busy={busy}
+            extras={
+              <Button size="sm" variant="outline" className="text-[11px] h-7 w-full" onClick={() => fakeDownload("disbursement-sheet.pdf")}>
+                <Download className="size-3 mr-1" /> Download Disbursement Sheet
+              </Button>
+            }
           />
         </>
       )}
@@ -845,7 +876,7 @@ function StepArrow() {
 }
 
 function StepCard({
-  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass,
+  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass, extras,
 }: {
   index: number;
   title: string;
@@ -857,6 +888,7 @@ function StepCard({
   onAction: () => void;
   busy: boolean;
   actionClass?: string;
+  extras?: React.ReactNode;
 }) {
   return (
     <div className={cn(
@@ -886,6 +918,62 @@ function StepCard({
       >
         {done ? <><Check className="size-4 mr-1.5" /> Completed</> : <>{actionIcon}{actionLabel}</>}
       </Button>
+      {extras && <div className="pt-1">{extras}</div>}
     </div>
+  );
+}
+
+function SubmittedBuyerConfirmation({
+  busy, onSimulate, onRequestDetails, onReject,
+}: {
+  busy: boolean;
+  onSimulate: () => void;
+  onRequestDetails: () => void;
+  onReject: () => void;
+}) {
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  async function sendConfirmation() {
+    setSending(true);
+    await new Promise(r => setTimeout(r, 900));
+    setSending(false);
+    setSent(true);
+    toast.success("Buyer confirmation request sent");
+  }
+
+  return (
+    <>
+      <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1.5">
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Step · Buyer Confirmation</div>
+        <div className="text-foreground">
+          Merchant has submitted the receivable with invoice, shipment and buyer profile (verified merchant-side). Send a confirmation request to the buyer, then await their confirmation.
+        </div>
+      </div>
+      <Button
+        className="w-full bg-brand-gradient text-white"
+        disabled={busy || sending || sent}
+        onClick={sendConfirmation}
+      >
+        {sending ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Sending…</> :
+         sent ? <><Check className="size-4 mr-1.5" /> Confirmation Sent · Awaiting Buyer</> :
+         <><Send className="size-4 mr-1.5" /> Send Confirmation to Buyer</>}
+      </Button>
+      <Button
+        variant="outline"
+        className="w-full border-dashed"
+        disabled={busy || !sent}
+        onClick={onSimulate}
+        title={!sent ? "Send the confirmation request first" : ""}
+      >
+        <ShieldCheck className="size-4 mr-1.5" /> Simulate Buyer Confirmation
+      </Button>
+      <Button variant="outline" className="w-full" onClick={onRequestDetails} disabled={busy}>
+        <FileQuestion className="size-4 mr-1.5" /> Request Details
+      </Button>
+      <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={onReject} disabled={busy}>
+        <X className="size-4 mr-1.5" /> Reject Receivable
+      </Button>
+    </>
   );
 }
