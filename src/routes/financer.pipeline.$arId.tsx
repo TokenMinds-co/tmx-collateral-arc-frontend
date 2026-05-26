@@ -536,8 +536,8 @@ function PipelineDetail() {
                   <Button variant="outline" className="w-full" onClick={() => openAction("send-notice")} disabled={busy}>
                     <Mail className="size-4 mr-1.5" /> Resend Payment Instructions
                   </Button>
-                  <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => openAction(method === "escrow" && escrow ? "release-escrow" : "record-repayment")} disabled={busy}>
-                    Record Manual Payment
+                  <Button variant="secondary" className="w-full" onClick={() => openAction(method === "escrow" && escrow ? "release-escrow" : "record-repayment")} disabled={busy}>
+                    <Banknote className="size-4 mr-1.5" /> Record Manual Payment
                   </Button>
                 </>
               )}
