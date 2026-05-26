@@ -550,7 +550,7 @@ function PipelineDetail() {
                     <div className="text-[10px] text-muted-foreground">Last checked just now</div>
                   </div>
                   {settlement?.settlement_wallet && (
-                    <Button variant="outline" className="w-full" onClick={() => copy(settlement.settlement_wallet ?? "")}>
+                    <Button variant="outline" className="w-full" onClick={() => document.getElementById("buyer-payment-route")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                       <RouteIcon className="size-4 mr-1.5" /> View Payment Route
                     </Button>
                   )}
