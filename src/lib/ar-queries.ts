@@ -271,7 +271,35 @@ async function chainDelay(min = 4000, max = 7000) {
 export function useStartReview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Under Review", "Verification opened"); },
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Review Pending", "Review opened"); },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// Submitted → Review Pending (pass) OR Submitted → Buyer Not Verified (fail)
+export function useRunBuyerVerification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ arId, currentStage, passed }: { arId: string; currentStage: string; passed: boolean }) => {
+      await chainDelay(2000, 3500);
+      const target: ARStage = passed ? "Review Pending" : "Buyer Not Verified";
+      const note = passed
+        ? "Buyer, invoice, shipment, documents verified via external sources."
+        : "External verification incomplete — missing or failed checks.";
+      await advanceStage(arId, currentStage, target, note);
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// Buyer Not Verified → Review Pending (manual override / simulation)
+export function useSimulateBuyerVerified() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await chainDelay(1200, 2200);
+      await advanceStage(arId, "Buyer Not Verified", "Review Pending", "Buyer verification completed (simulated)");
+    },
     onSuccess: () => invalidateAll(qc),
   });
 }
