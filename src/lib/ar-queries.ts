@@ -502,11 +502,11 @@ export function useBuyerAcknowledge() {
 export function useBuyerDispute() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ arId, reason }: { arId: string; reason?: string }) => {
+    mutationFn: async ({ arId, reason, fromStage }: { arId: string; reason?: string; fromStage?: string }) => {
       await supabase.from("settlement_config")
         .update({ buyer_dispute_reason: reason ?? "Buyer disputed" })
         .eq("ar_id", arId);
-      await advanceStage(arId, "Notice Sent", "Buyer Dispute", reason ? `Buyer dispute: ${reason}` : "Buyer raised a dispute");
+      await advanceStage(arId, fromStage ?? "Payment Route Ready", "Buyer Dispute", reason ? `Buyer dispute: ${reason}` : "Buyer raised a dispute");
     },
     onSuccess: () => invalidateAll(qc),
   });
