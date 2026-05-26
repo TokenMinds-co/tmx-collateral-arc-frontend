@@ -876,7 +876,7 @@ function StepArrow() {
 }
 
 function StepCard({
-  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass,
+  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass, extras,
 }: {
   index: number;
   title: string;
@@ -888,6 +888,7 @@ function StepCard({
   onAction: () => void;
   busy: boolean;
   actionClass?: string;
+  extras?: React.ReactNode;
 }) {
   return (
     <div className={cn(
@@ -917,6 +918,64 @@ function StepCard({
       >
         {done ? <><Check className="size-4 mr-1.5" /> Completed</> : <>{actionIcon}{actionLabel}</>}
       </Button>
+      {extras && <div className="pt-1">{extras}</div>}
     </div>
+  );
+}
+
+function SubmittedBuyerConfirmation({
+  busy, onSimulate, onRequestDetails, onReject,
+}: {
+  busy: boolean;
+  onSimulate: () => void;
+  onRequestDetails: () => void;
+  onReject: () => void;
+}) {
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  async function sendConfirmation() {
+    setSending(true);
+    await new Promise(r => setTimeout(r, 900));
+    setSending(false);
+    setSent(true);
+    toast.success("Buyer confirmation request sent");
+  }
+
+  return (
+    <>
+      <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1.5">
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Step · Buyer Confirmation</div>
+        <div className="text-foreground">
+          Merchant has submitted the receivable with invoice, shipment and buyer profile (verified merchant-side). Send a confirmation request to the buyer, then await their confirmation.
+        </div>
+      </div>
+      <Button
+        className="w-full bg-brand-gradient text-white"
+        disabled={busy || sending || sent}
+        onClick={sendConfirmation}
+      >
+        {sending ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Sending…</> :
+         sent ? <><Check className="size-4 mr-1.5" /> Confirmation Sent · Awaiting Buyer</> :
+         <><Send className="size-4 mr-1.5" /> Send Confirmation to Buyer</>}
+      </Button>
+      <Button
+        variant="outline"
+        className="w-full border-dashed"
+        disabled={busy || !sent}
+        onClick={onSimulate}
+        title={!sent ? "Send the confirmation request first" : ""}
+      >
+        <ShieldCheck className="size-4 mr-1.5" /> Simulate Buyer Confirmation
+      </Button>
+      <Button variant="outline" className="w-full" onClick={onRequestDetails} disabled={busy}>
+        <FileQuestion className="size-4 mr-1.5" /> Request Details
+      </Button>
+      <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={onReject} disabled={busy}>
+        <X className="size-4 mr-1.5" /> Reject Receivable
+      </Button>
+    </>
+  );
+}
   );
 }
