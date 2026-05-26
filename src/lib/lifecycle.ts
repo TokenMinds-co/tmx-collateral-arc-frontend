@@ -35,7 +35,6 @@ export const DISPLAY_STAGES: ARStage[] = [
   "Under Review",
   "Approved",
   "Payment Route Ready",
-  "Notice Sent",
   "Buyer Acknowledged",
   "Financing Sent",
   "Awaiting Repayment",
