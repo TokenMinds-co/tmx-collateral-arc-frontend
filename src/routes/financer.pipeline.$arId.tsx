@@ -236,7 +236,7 @@ function PipelineDetail() {
                   "bg-muted/40 text-muted-foreground ring-border",
                 )}>
                   {reached && !current && <CheckCircle2 className="size-2.5 inline mr-1" />}
-                  {s}
+                  {stageLabel(s)}
                 </div>
                 {idx < DISPLAY_STAGES.length - 1 && <ArrowRight className="size-3 text-muted-foreground/50" />}
               </div>
