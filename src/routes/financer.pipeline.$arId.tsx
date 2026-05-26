@@ -977,5 +977,3 @@ function SubmittedBuyerConfirmation({
     </>
   );
 }
-  );
-}
