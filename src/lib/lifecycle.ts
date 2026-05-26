@@ -63,7 +63,7 @@ export function normalizeStage(raw: string): ARStage {
 export function displayStageFor(stage: ARStage | string): ARStage {
   const s = normalizeStage(stage);
   if (s === "Buyer Not Verified") return "Submitted";
-  if (s === "Under Review" || s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned" || s === "Details Requested") return "Review Pending";
+  if (s === "Under Review" || s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned" || s === "Details Requested" || s === "Approved") return "Review Pending";
   if (s === "Rejected") return "Submitted";
   if (s === "Settlement Setup") return "Payment Route Ready";
   if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute") return "Payment Route Ready";
