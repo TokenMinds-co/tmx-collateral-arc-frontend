@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint,
+  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint, stageLabel,
   type ARStage, type SettlementMethod,
 } from "@/lib/lifecycle";
 import {
