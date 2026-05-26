@@ -26,13 +26,12 @@ export const AR_STAGES = [
 
 export type ARStage = (typeof AR_STAGES)[number];
 
-// Simplified pipeline (Submitted column also covers Buyer Not Verified):
-// Submitted → Review Pending → Approved (shown as "Approve Financing")
+// Simplified pipeline:
+// Submitted (Buyer Confirmation Required) → Review & Approve Financing
 // → Payment Route Ready → Financing Sent → Settlement Completed → Closed
 export const DISPLAY_STAGES: ARStage[] = [
   "Submitted",
   "Review Pending",
-  "Approved",
   "Payment Route Ready",
   "Financing Sent",
   "Settlement Completed",
@@ -41,7 +40,9 @@ export const DISPLAY_STAGES: ARStage[] = [
 
 // Human-friendly column / chip label per display stage.
 export function stageLabel(s: ARStage | string): string {
-  if (s === "Approved") return "Approve Financing";
+  if (s === "Submitted") return "Submitted · Buyer Confirmation Required";
+  if (s === "Review Pending") return "Review & Approve Financing";
+  if (s === "Approved") return "Review & Approve Financing";
   return s as string;
 }
 
