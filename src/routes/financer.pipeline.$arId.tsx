@@ -16,7 +16,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint,
+  AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint, stageLabel,
   type ARStage, type SettlementMethod,
 } from "@/lib/lifecycle";
 import {
@@ -217,7 +217,7 @@ function PipelineDetail() {
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Current Status</div>
-            <div className="px-3 py-1.5 rounded-full bg-brand-gradient text-white text-xs font-semibold shadow-soft">{stage}</div>
+            <div className="px-3 py-1.5 rounded-full bg-brand-gradient text-white text-xs font-semibold shadow-soft">{stageLabel(stage)}</div>
           </div>
         </div>
 
@@ -236,7 +236,7 @@ function PipelineDetail() {
                   "bg-muted/40 text-muted-foreground ring-border",
                 )}>
                   {reached && !current && <CheckCircle2 className="size-2.5 inline mr-1" />}
-                  {s}
+                  {stageLabel(s)}
                 </div>
                 {idx < DISPLAY_STAGES.length - 1 && <ArrowRight className="size-3 text-muted-foreground/50" />}
               </div>
@@ -449,81 +449,29 @@ function PipelineDetail() {
               <div className="text-[11px] opacity-80 mt-0.5">{next.hint}</div>
             </div>
             <div className="p-5 space-y-2.5">
-              {stage === "Submitted" && (
+              {(stage === "Submitted" || stage === "Buyer Not Verified") && (
                 <>
+                  <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1.5">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Step · Buyer Confirmation</div>
+                    <div className="text-foreground">
+                      The merchant has submitted the receivable with buyer profile, invoice and shipment details (verified merchant-side). Confirm the buyer to move into review.
+                    </div>
+                  </div>
                   <Button
                     className="w-full bg-brand-gradient text-white"
                     disabled={busy}
                     onClick={async () => {
                       try {
-                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: false });
-                        toast.success("Verification incomplete — moved to Buyer Not Verified");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                  >
-                    <ShieldCheck className="size-4 mr-1.5" /> Run Buyer Verification
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
                         await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
-                        toast.success("Verification passed — moved to Review Pending");
+                        toast.success("Buyer confirmed — moved to Review");
                         router.invalidate();
                       } catch (e: any) { toast.error(e?.message ?? "Failed"); }
                     }}
                   >
-                    <Check className="size-4 mr-1.5" /> Simulate Verification Pass
+                    <ShieldCheck className="size-4 mr-1.5" /> Confirm Buyer
                   </Button>
-                </>
-              )}
-
-              {stage === "Buyer Not Verified" && (
-                <>
-                  <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 space-y-1.5">
-                    <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="size-3.5" /> Missing or failed checks</div>
-                    <ul className="space-y-0.5 text-[11px]">
-                      <li>• Buyer identity (KYB)</li>
-                      <li>• Business / tax ID</li>
-                      <li>• Shipment tracking</li>
-                      <li>• Invoice match</li>
-                      <li>• Document match</li>
-                      <li>• Duplicate financing check</li>
-                      <li>• Risk check</li>
-                    </ul>
-                  </div>
                   <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
                     <FileQuestion className="size-4 mr-1.5" /> Request Details
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: false });
-                        toast.success("Verification retried — still incomplete");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                  >
-                    <ShieldCheck className="size-4 mr-1.5" /> Retry Verification
-                  </Button>
-                  <Button
-                    className="w-full bg-success text-white hover:bg-success/90"
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        await simulateVerified.mutateAsync(ar.id);
-                        toast.success("Buyer verified (simulated) — moved to Review Pending");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                  >
-                    <Check className="size-4 mr-1.5" /> Simulate Buyer Verification
                   </Button>
                   <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
                     <X className="size-4 mr-1.5" /> Reject Receivable
@@ -558,54 +506,21 @@ function PipelineDetail() {
               )}
 
               {(stage === "Approved" || stage === "Payment Route Ready" || stage === "Settlement Setup" || stage === "Notice Sent" || stage === "Buyer Acknowledged") && (
-                <>
-                  <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Buyer Acknowledgement</div>
-                    <div className="font-semibold">
-                      {stage === "Buyer Acknowledged" || buyerAcknowledged ? "Acknowledged" :
-                       stage === "Notice Sent" || settlement?.notice_sent_at ? "Sent" :
-                       "Not Sent"}
-                    </div>
-                  </div>
-                  {!(stage === "Buyer Acknowledged" || buyerAcknowledged) && (
-                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
-                      <Send className="size-4 mr-1.5" /> Send to Buyer
-                    </Button>
-                  )}
-                  <Button variant="outline" className="w-full" onClick={() => copy(buyerLink)} disabled={busy}>
-                    <Copy className="size-4 mr-1.5" /> Copy Buyer Link
-                  </Button>
-                  <Button variant="outline" className="w-full" onClick={() => toast.success("Notice downloaded")} disabled={busy}>
-                    <Download className="size-4 mr-1.5" /> Download Notice
-                  </Button>
-                  {escrow && (
-                    <Button asChild variant="outline" className="w-full">
-                      <Link to="/financer/escrow/$escrowId" params={{ escrowId: escrow.escrow_number }}>
-                        <Lock className="size-4 mr-1.5" /> View Contract
-                      </Link>
-                    </Button>
-                  )}
-                  {stage === "Notice Sent" && !buyerAcknowledged && (
-                    <Button
-                      className="w-full bg-success text-white hover:bg-success/90"
-                      onClick={async () => {
-                        try {
-                          await ackBuyer.mutateAsync(ar.id);
-                          toast.success("Buyer acknowledged (simulated)");
-                          router.invalidate();
-                        } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                      }}
-                      disabled={busy}
-                    >
-                      <Check className="size-4 mr-1.5" /> Simulate Buyer Acknowledgement
-                    </Button>
-                  )}
-                  {(stage === "Buyer Acknowledged" || buyerAcknowledged) && (
-                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
-                      <Send className="size-4 mr-1.5" /> Send Financing to Merchant
-                    </Button>
-                  )}
-                </>
+                <PaymentRouteSteps
+                  stage={stage}
+                  buyerAcknowledged={buyerAcknowledged}
+                  noticeSentAt={settlement?.notice_sent_at ?? null}
+                  busy={busy}
+                  onSendNotice={() => openAction("send-notice")}
+                  onAck={async () => {
+                    try {
+                      await ackBuyer.mutateAsync(ar.id);
+                      toast.success("Buyer acknowledged (simulated)");
+                      router.invalidate();
+                    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                  }}
+                  onSendFinancing={() => openAction("send-financing")}
+                />
               )}
 
               {stage === "Buyer Dispute" && (
@@ -844,6 +759,133 @@ function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string;
         <div className="font-medium truncate text-sm">{name}</div>
         {sub && <div className="text-[11px] text-muted-foreground truncate">{sub}</div>}
       </div>
+    </div>
+  );
+}
+
+function PaymentRouteSteps({
+  stage, buyerAcknowledged, noticeSentAt, busy,
+  onSendNotice, onAck, onSendFinancing,
+}: {
+  stage: ARStage;
+  buyerAcknowledged: boolean;
+  noticeSentAt: string | null;
+  busy: boolean;
+  onSendNotice: () => void;
+  onAck: () => void;
+  onSendFinancing: () => void;
+}) {
+  // Step completion driven by stage
+  const step1Done = stage === "Notice Sent" || stage === "Buyer Acknowledged" || !!noticeSentAt;
+  const step2Done = stage === "Buyer Acknowledged" || buyerAcknowledged;
+  // Visible steps progressively reveal
+  const showStep2 = step1Done;
+  const showStep3 = step2Done;
+
+  return (
+    <div className="space-y-0">
+      <StepCard
+        index={1}
+        title="Send Buyer Instructions"
+        hint="Email the notice of assignment and repayment instructions to the buyer."
+        done={step1Done}
+        active={!step1Done}
+        actionLabel="Send to Buyer"
+        actionIcon={<Send className="size-4 mr-1.5" />}
+        onAction={onSendNotice}
+        busy={busy}
+      />
+      {showStep2 && (
+        <>
+          <StepArrow />
+          <StepCard
+            index={2}
+            title="Await Buyer Acknowledgement"
+            hint="Waiting for the buyer to confirm the repayment instruction."
+            done={step2Done}
+            active={step1Done && !step2Done}
+            actionLabel="Simulate Buyer Acknowledgement"
+            actionIcon={<Check className="size-4 mr-1.5" />}
+            onAction={onAck}
+            busy={busy}
+            actionClass="bg-success text-white hover:bg-success/90"
+          />
+        </>
+      )}
+      {showStep3 && (
+        <>
+          <StepArrow />
+          <StepCard
+            index={3}
+            title="Send Financing to Merchant"
+            hint="Disburse the advance to the merchant's wallet."
+            done={false}
+            active={step2Done}
+            actionLabel="Send Financing"
+            actionIcon={<Send className="size-4 mr-1.5" />}
+            onAction={onSendFinancing}
+            busy={busy}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function StepArrow() {
+  return (
+    <div className="flex justify-center py-1.5" aria-hidden>
+      <div className="flex flex-col items-center text-muted-foreground/60">
+        <div className="w-px h-3 bg-border" />
+        <ArrowRight className="size-3.5 rotate-90 -my-0.5" />
+        <div className="w-px h-3 bg-border" />
+      </div>
+    </div>
+  );
+}
+
+function StepCard({
+  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass,
+}: {
+  index: number;
+  title: string;
+  hint: string;
+  done: boolean;
+  active: boolean;
+  actionLabel: string;
+  actionIcon: React.ReactNode;
+  onAction: () => void;
+  busy: boolean;
+  actionClass?: string;
+}) {
+  return (
+    <div className={cn(
+      "rounded-lg border p-3 space-y-2",
+      done ? "bg-success/5 border-success/30" :
+      active ? "bg-card border-primary/40 shadow-soft" :
+      "bg-muted/30 border-border opacity-70",
+    )}>
+      <div className="flex items-start gap-2.5">
+        <div className={cn(
+          "size-6 rounded-full grid place-items-center text-[11px] font-bold shrink-0",
+          done ? "bg-success text-white" :
+          active ? "bg-brand-gradient text-white" :
+          "bg-muted text-muted-foreground",
+        )}>
+          {done ? <Check className="size-3.5" /> : index}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold leading-tight">{title}</div>
+          <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
+        </div>
+      </div>
+      <Button
+        className={cn("w-full", actionClass ?? "bg-brand-gradient text-white")}
+        disabled={!active || busy}
+        onClick={onAction}
+      >
+        {done ? <><Check className="size-4 mr-1.5" /> Completed</> : <>{actionIcon}{actionLabel}</>}
+      </Button>
     </div>
   );
 }

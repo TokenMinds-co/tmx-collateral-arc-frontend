@@ -26,12 +26,11 @@ export const AR_STAGES = [
 
 export type ARStage = (typeof AR_STAGES)[number];
 
-// New simplified pipeline:
-// Submitted → Buyer Not Verified → Review Pending → Approved
+// Simplified pipeline (Submitted column also covers Buyer Not Verified):
+// Submitted → Review Pending → Approved (shown as "Approve Financing")
 // → Payment Route Ready → Financing Sent → Settlement Completed → Closed
 export const DISPLAY_STAGES: ARStage[] = [
   "Submitted",
-  "Buyer Not Verified",
   "Review Pending",
   "Approved",
   "Payment Route Ready",
@@ -39,6 +38,12 @@ export const DISPLAY_STAGES: ARStage[] = [
   "Settlement Completed",
   "Closed",
 ];
+
+// Human-friendly column / chip label per display stage.
+export function stageLabel(s: ARStage | string): string {
+  if (s === "Approved") return "Approve Financing";
+  return s as string;
+}
 
 export const LEGACY_STAGE_MAP: Record<string, ARStage> = {
   "Escrow Created": "Payment Route Ready",
@@ -56,9 +61,9 @@ export function normalizeStage(raw: string): ARStage {
 
 export function displayStageFor(stage: ARStage | string): ARStage {
   const s = normalizeStage(stage);
-  // Fold legacy & sub-status stages into the new 8-column pipeline
+  if (s === "Buyer Not Verified") return "Submitted";
   if (s === "Under Review" || s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned" || s === "Details Requested") return "Review Pending";
-  if (s === "Rejected") return "Buyer Not Verified";
+  if (s === "Rejected") return "Submitted";
   if (s === "Settlement Setup") return "Payment Route Ready";
   if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute") return "Payment Route Ready";
   if (s === "Awaiting Repayment" || s === "Payment Overdue") return "Financing Sent";

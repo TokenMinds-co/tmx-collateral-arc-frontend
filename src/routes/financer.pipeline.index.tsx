@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, KpiCard } from "@/components/portal-shell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { DISPLAY_STAGES, displayStageFor, STAGE_TONE, nextActionFor, type ARStage } from "@/lib/lifecycle";
+import { DISPLAY_STAGES, displayStageFor, STAGE_TONE, nextActionFor, stageLabel, type ARStage } from "@/lib/lifecycle";
 import { useARList, type ARRow } from "@/lib/ar-queries";
 import { Search, Filter, ArrowRight, ShieldCheck, Wallet, Banknote, CheckCircle2, ChevronLeft, ChevronRight as ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -100,7 +100,7 @@ function StageColumn({
   return (
     <div className="w-[270px] shrink-0">
       <div className={cn("rounded-t-xl border border-b-0 px-3 py-2.5 flex items-center justify-between", tone.bar)}>
-        <div className={cn("text-xs font-semibold uppercase tracking-wider", tone.chip)}>{stage}</div>
+        <div className={cn("text-xs font-semibold uppercase tracking-wider", tone.chip)}>{stageLabel(stage)}</div>
         <span className="text-[10px] font-bold rounded-full bg-white/70 px-1.5 py-0.5 text-foreground/70 ring-1 ring-border/60">
           {items.length}
         </span>
