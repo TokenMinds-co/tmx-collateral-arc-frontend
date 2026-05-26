@@ -23,6 +23,7 @@ import {
   useAR, useStartReview, useApproveAndCreateRoute, useRejectAR, useRequestDetails,
   useSendBuyerNotice, useBuyerAcknowledge, useBuyerDispute,
   useSendFinancing, useRecordRepayment, useReleaseEscrow, useDistributeSettlement,
+  useRunBuyerVerification, useSimulateBuyerVerified,
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 import { BuyerProfileInline } from "@/components/buyer-profile-inline";
