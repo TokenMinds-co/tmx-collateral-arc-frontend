@@ -496,6 +496,11 @@ function PipelineDetail() {
                   buyerAcknowledged={buyerAcknowledged}
                   noticeSentAt={settlement?.notice_sent_at ?? null}
                   busy={busy}
+                  buyerLink={buyerLink}
+                  buyerEmail={settlement?.buyer_email ?? ""}
+                  hasNoticeDoc={!!settlement?.notice_of_assignment}
+                  hasInstructionDoc={!!settlement?.buyer_payment_instruction}
+                  onCopyLink={() => copy(buyerLink)}
                   onSendNotice={() => openAction("send-notice")}
                   onAck={async () => {
                     try {
