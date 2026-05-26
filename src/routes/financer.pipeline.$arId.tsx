@@ -393,6 +393,8 @@ function PipelineDetail() {
             </div>
           </SectionCard>
 
+          <MerchantProfileInline merchantName={merchant?.company_name ?? "Merchant"} email={merchant?.email ?? undefined} />
+
           <BuyerProfileInline buyerName={ar.buyer_name} />
 
           {stageIdx >= AR_STAGES.indexOf("Awaiting Repayment") && (
