@@ -349,7 +349,7 @@ export function useApproveAR() {
   return useMutation({
     mutationFn: async (input: string | { arId: string; fromStage?: string }) => {
       const arId = typeof input === "string" ? input : input.arId;
-      const fromStage = typeof input === "string" ? "Receivable Assigned" : (input.fromStage ?? "Receivable Assigned");
+      const fromStage = typeof input === "string" ? "Under Review" : (input.fromStage ?? "Under Review");
       await advanceStage(arId, fromStage, "Approved", "Financing approved");
     },
     onSuccess: () => invalidateAll(qc),
@@ -359,8 +359,126 @@ export function useApproveAR() {
 export function useRejectAR() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ arId, currentStage }: { arId: string; currentStage: string }) => {
-      await advanceStage(arId, currentStage, "Closed", "Rejected by financier");
+    mutationFn: async ({ arId, currentStage, reason }: { arId: string; currentStage: string; reason?: string }) => {
+      await advanceStage(arId, currentStage, "Rejected", reason ? `Rejected: ${reason}` : "Rejected by financier");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useRequestDetails() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ arId, currentStage, note }: { arId: string; currentStage: string; note?: string }) => {
+      await advanceStage(arId, currentStage, "Details Requested", note ? `Details requested: ${note}` : "Additional details requested from merchant");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Approve + automatically create payment route ----------
+
+export interface ApproveAndCreateRouteInput {
+  arId: string;
+  fromStage: string;
+  financingAmount: number;
+  apr: number;
+  dueDate: string;
+  merchantPayoutAccount: string;
+  buyerEmail: string;
+  settlementMethod: SettlementMethod;
+  arNumber: string;
+}
+
+export function useApproveAndCreateRoute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ApproveAndCreateRouteInput) => {
+      await advanceStage(input.arId, input.fromStage, "Approved", "Financing approved");
+      await chainDelay(2500, 4500);
+
+      const settlementWallet = fakeWalletAddress();
+      const buyerWallet = fakeWalletAddress();
+      const instruction = `Send ${input.financingAmount} USDC to ${settlementWallet} on or before ${input.dueDate}. Reference: ${input.arNumber}.`;
+      const noa = `NOTICE OF ASSIGNMENT — Receivable ${input.arNumber}. The merchant has assigned all rights to payment under this receivable to TMX Capital. All payments must be remitted to the address above on or before ${input.dueDate}.`;
+
+      let escrowId: string | null = null;
+      if (input.settlementMethod === "escrow") {
+        const { data: esc } = await supabase.from("escrows").insert({
+          escrow_number: nextNumber("ESC"),
+          ar_id: input.arId,
+          wallet_address: settlementWallet,
+          stablecoin: "USDC",
+          network: "Polygon",
+          escrow_status: "Created",
+          buyer_funded_amount: 0,
+          financed_amount: 0,
+          maturity_date: input.dueDate,
+        }).select().single();
+        escrowId = esc?.id ?? null;
+      }
+
+      await supabase.from("settlement_config").insert({
+        ar_id: input.arId,
+        settlement_method: input.settlementMethod,
+        settlement_wallet: settlementWallet,
+        repayment_account: buyerWallet,
+        buyer_payment_instruction: instruction,
+        notice_of_assignment: noa,
+        buyer_email: input.buyerEmail,
+        assignment_status: "Linked",
+        repayment_status: "Pending",
+        settlement_status: input.settlementMethod === "escrow" ? "Escrow Created" : "Routing Active",
+        due_date: input.dueDate,
+        routing_rules: "Sweep to financier on receipt; residual to merchant.",
+      });
+
+      await supabase.from("accounts_receivable")
+        .update({ financing_amount: input.financingAmount, apr: input.apr, due_date: input.dueDate })
+        .eq("id", input.arId);
+
+      await advanceStage(input.arId, "Approved", "Payment Route Ready", "Payment route created automatically");
+      return { settlementWallet, escrowId };
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useSendBuyerNotice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await chainDelay(1800, 3000);
+      await supabase.from("settlement_config")
+        .update({ notice_sent_at: new Date().toISOString() })
+        .eq("ar_id", arId);
+      await advanceStage(arId, "Payment Route Ready", "Notice Sent", "Buyer notice and payment instructions sent");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useBuyerAcknowledge() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await supabase.from("settlement_config")
+        .update({ buyer_acknowledged_at: new Date().toISOString(), assignment_status: "Acknowledged" })
+        .eq("ar_id", arId);
+      await advanceStage(arId, "Notice Sent", "Buyer Acknowledged", "Buyer acknowledged receivable and repayment destination");
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useBuyerDispute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ arId, reason }: { arId: string; reason?: string }) => {
+      await supabase.from("settlement_config")
+        .update({ buyer_dispute_reason: reason ?? "Buyer disputed" })
+        .eq("ar_id", arId);
+      await advanceStage(arId, "Notice Sent", "Buyer Dispute", reason ? `Buyer dispute: ${reason}` : "Buyer raised a dispute");
     },
     onSuccess: () => invalidateAll(qc),
   });
