@@ -294,7 +294,9 @@ function PipelineDetail() {
 
           {/* Payment route & buyer notice — shown after approval */}
           {settlement && (
+            <div id="buyer-payment-route" className="scroll-mt-24">
             <SectionCard title="Buyer Payment Route" description="Auto-generated on approval. Send notice + instructions to the buyer.">
+
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-sm">
                   <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold",
