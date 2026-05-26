@@ -271,7 +271,35 @@ async function chainDelay(min = 4000, max = 7000) {
 export function useStartReview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Under Review", "Verification opened"); },
+    mutationFn: async (arId: string) => { await advanceStage(arId, "Submitted", "Review Pending", "Review opened"); },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// Submitted → Review Pending (pass) OR Submitted → Buyer Not Verified (fail)
+export function useRunBuyerVerification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ arId, currentStage, passed }: { arId: string; currentStage: string; passed: boolean }) => {
+      await chainDelay(2000, 3500);
+      const target: ARStage = passed ? "Review Pending" : "Buyer Not Verified";
+      const note = passed
+        ? "Buyer, invoice, shipment, documents verified via external sources."
+        : "External verification incomplete — missing or failed checks.";
+      await advanceStage(arId, currentStage, target, note);
+    },
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// Buyer Not Verified → Review Pending (manual override / simulation)
+export function useSimulateBuyerVerified() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (arId: string) => {
+      await chainDelay(1200, 2200);
+      await advanceStage(arId, "Buyer Not Verified", "Review Pending", "Buyer verification completed (simulated)");
+    },
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -474,11 +502,11 @@ export function useBuyerAcknowledge() {
 export function useBuyerDispute() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ arId, reason }: { arId: string; reason?: string }) => {
+    mutationFn: async ({ arId, reason, fromStage }: { arId: string; reason?: string; fromStage?: string }) => {
       await supabase.from("settlement_config")
         .update({ buyer_dispute_reason: reason ?? "Buyer disputed" })
         .eq("ar_id", arId);
-      await advanceStage(arId, "Notice Sent", "Buyer Dispute", reason ? `Buyer dispute: ${reason}` : "Buyer raised a dispute");
+      await advanceStage(arId, fromStage ?? "Payment Route Ready", "Buyer Dispute", reason ? `Buyer dispute: ${reason}` : "Buyer raised a dispute");
     },
     onSuccess: () => invalidateAll(qc),
   });
@@ -576,7 +604,7 @@ export interface SendFinancingInput {
 export function useSendFinancing() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: SendFinancingInput) => {
+    mutationFn: async (input: SendFinancingInput & { fromStage?: string }) => {
       await chainDelay(6000, 9000);
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
@@ -618,8 +646,10 @@ export function useSendFinancing() {
         from_address: financierWallet?.wallet_address ?? "0xFinancier",
         to_address: merchantWallet?.wallet_address ?? "0xMerchant",
       });
-      await advanceStage(input.arId, "Buyer Acknowledged", "Financing Sent", "Capital transferred to merchant");
-      await advanceStage(input.arId, "Financing Sent", "Awaiting Repayment", "Awaiting buyer repayment");
+      await supabase.from("settlement_config")
+        .update({ repayment_status: "Awaiting Repayment" })
+        .eq("ar_id", input.arId);
+      await advanceStage(input.arId, input.fromStage ?? "Buyer Acknowledged", "Financing Sent", "Capital transferred to merchant · awaiting buyer repayment");
     },
     onSuccess: () => invalidateAll(qc),
   });
@@ -653,7 +683,7 @@ export function useRecordRepayment() {
       await supabase.from("settlement_config")
         .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
         .eq("ar_id", input.arId);
-      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Buyer repayment received");
+      await advanceStage(input.arId, "Financing Sent", "Settlement Completed", "Buyer repayment received");
     },
     onSuccess: () => invalidateAll(qc),
   });
@@ -690,7 +720,7 @@ export function useReleaseEscrow() {
       await supabase.from("settlement_config")
         .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
         .eq("ar_id", input.arId);
-      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Escrow released on-chain");
+      await advanceStage(input.arId, "Financing Sent", "Settlement Completed", "Escrow released on-chain");
     },
     onSuccess: () => invalidateAll(qc),
   });

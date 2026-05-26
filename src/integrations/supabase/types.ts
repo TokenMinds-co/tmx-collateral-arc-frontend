@@ -518,6 +518,8 @@ export type Database = {
         | "Buyer Dispute"
         | "Payment Overdue"
         | "Settlement Failed"
+        | "Buyer Not Verified"
+        | "Review Pending"
       settlement_method: "payment_routing" | "escrow"
     }
     CompositeTypes: {
@@ -672,6 +674,8 @@ export const Constants = {
         "Buyer Dispute",
         "Payment Overdue",
         "Settlement Failed",
+        "Buyer Not Verified",
+        "Review Pending",
       ],
       settlement_method: ["payment_routing", "escrow"],
     },
