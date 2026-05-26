@@ -450,12 +450,88 @@ function PipelineDetail() {
             </div>
             <div className="p-5 space-y-2.5">
               {stage === "Submitted" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("review")} disabled={busy}>
-                  <ShieldCheck className="size-4 mr-1.5" /> Start Review
-                </Button>
+                <>
+                  <Button
+                    className="w-full bg-brand-gradient text-white"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: false });
+                        toast.success("Verification incomplete — moved to Buyer Not Verified");
+                        router.invalidate();
+                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                    }}
+                  >
+                    <ShieldCheck className="size-4 mr-1.5" /> Run Buyer Verification
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
+                        toast.success("Verification passed — moved to Review Pending");
+                        router.invalidate();
+                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                    }}
+                  >
+                    <Check className="size-4 mr-1.5" /> Simulate Verification Pass
+                  </Button>
+                </>
               )}
 
-              {isReviewable && stage !== "Submitted" && (
+              {stage === "Buyer Not Verified" && (
+                <>
+                  <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 space-y-1.5">
+                    <div className="font-semibold flex items-center gap-1.5"><AlertTriangle className="size-3.5" /> Missing or failed checks</div>
+                    <ul className="space-y-0.5 text-[11px]">
+                      <li>• Buyer identity (KYB)</li>
+                      <li>• Business / tax ID</li>
+                      <li>• Shipment tracking</li>
+                      <li>• Invoice match</li>
+                      <li>• Document match</li>
+                      <li>• Duplicate financing check</li>
+                      <li>• Risk check</li>
+                    </ul>
+                  </div>
+                  <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
+                    <FileQuestion className="size-4 mr-1.5" /> Request Details
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: false });
+                        toast.success("Verification retried — still incomplete");
+                        router.invalidate();
+                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                    }}
+                  >
+                    <ShieldCheck className="size-4 mr-1.5" /> Retry Verification
+                  </Button>
+                  <Button
+                    className="w-full bg-success text-white hover:bg-success/90"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await simulateVerified.mutateAsync(ar.id);
+                        toast.success("Buyer verified (simulated) — moved to Review Pending");
+                        router.invalidate();
+                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                    }}
+                  >
+                    <Check className="size-4 mr-1.5" /> Simulate Buyer Verification
+                  </Button>
+                  <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
+                    <X className="size-4 mr-1.5" /> Reject Receivable
+                  </Button>
+                </>
+              )}
+
+              {isReviewable && (
                 <>
                   <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
                     <Check className="size-4 mr-1.5" /> Approve Financing
@@ -481,11 +557,21 @@ function PipelineDetail() {
                 </div>
               )}
 
-              {(stage === "Approved" || stage === "Payment Route Ready" || stage === "Settlement Setup") && (
+              {(stage === "Approved" || stage === "Payment Route Ready" || stage === "Settlement Setup" || stage === "Notice Sent" || stage === "Buyer Acknowledged") && (
                 <>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
-                    <Send className="size-4 mr-1.5" /> Send to Buyer
-                  </Button>
+                  <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Buyer Acknowledgement</div>
+                    <div className="font-semibold">
+                      {stage === "Buyer Acknowledged" || buyerAcknowledged ? "Acknowledged" :
+                       stage === "Notice Sent" || settlement?.notice_sent_at ? "Sent" :
+                       "Not Sent"}
+                    </div>
+                  </div>
+                  {!(stage === "Buyer Acknowledged" || buyerAcknowledged) && (
+                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
+                      <Send className="size-4 mr-1.5" /> Send to Buyer
+                    </Button>
+                  )}
                   <Button variant="outline" className="w-full" onClick={() => copy(buyerLink)} disabled={busy}>
                     <Copy className="size-4 mr-1.5" /> Copy Buyer Link
                   </Button>
@@ -499,40 +585,27 @@ function PipelineDetail() {
                       </Link>
                     </Button>
                   )}
+                  {stage === "Notice Sent" && !buyerAcknowledged && (
+                    <Button
+                      className="w-full bg-success text-white hover:bg-success/90"
+                      onClick={async () => {
+                        try {
+                          await ackBuyer.mutateAsync(ar.id);
+                          toast.success("Buyer acknowledged (simulated)");
+                          router.invalidate();
+                        } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                      }}
+                      disabled={busy}
+                    >
+                      <Check className="size-4 mr-1.5" /> Simulate Buyer Acknowledgement
+                    </Button>
+                  )}
+                  {(stage === "Buyer Acknowledged" || buyerAcknowledged) && (
+                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
+                      <Send className="size-4 mr-1.5" /> Send Financing to Merchant
+                    </Button>
+                  )}
                 </>
-              )}
-
-              {stage === "Notice Sent" && (
-                <>
-                  <div className="rounded-lg bg-muted/40 p-3 text-xs">
-                    Waiting for buyer to acknowledge or raise a dispute.
-                  </div>
-                  <Button
-                    className="w-full bg-success text-white hover:bg-success/90"
-                    onClick={async () => {
-                      try {
-                        await ackBuyer.mutateAsync(ar.id);
-                        toast.success("Buyer acknowledged (simulated)");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                    disabled={busy}
-                  >
-                    <Check className="size-4 mr-1.5" /> Simulate Buyer Confirmation
-                  </Button>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
-                    <Mail className="size-4 mr-1.5" /> Resend Notice
-                  </Button>
-                  <Button asChild variant="outline" className="w-full">
-                    <a href={buyerLink} target="_blank" rel="noreferrer"><ExternalLink className="size-4 mr-1.5" /> View Buyer Link</a>
-                  </Button>
-                </>
-              )}
-
-              {stage === "Buyer Acknowledged" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
-                  <Send className="size-4 mr-1.5" /> Send Financing to Merchant
-                </Button>
               )}
 
               {stage === "Buyer Dispute" && (
