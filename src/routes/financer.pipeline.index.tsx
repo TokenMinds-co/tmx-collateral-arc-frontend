@@ -33,8 +33,8 @@ function PipelineBoard() {
   }, [filtered]);
 
   const counts = {
-    review: items.filter(i => ["Submitted", "Buyer Not Verified", "Review Pending", "Under Review", "Verified"].includes(i.current_stage as string)).length,
-    setup: ["Approved", "Payment Route Ready", "Notice Sent", "Buyer Acknowledged", "Settlement Setup"].filter(x => !["Approved"].includes(x)).length && false ? 0 : items.filter(i => ["Payment Route Ready", "Notice Sent", "Buyer Acknowledged", "Settlement Setup"].includes(i.current_stage as string)).length,
+    review: items.filter(i => ["Submitted", "Buyer Not Verified", "Review Pending", "Under Review", "Verified", "Approved"].includes(i.current_stage as string)).length,
+    setup: items.filter(i => ["Payment Route Ready", "Notice Sent", "Buyer Acknowledged", "Settlement Setup"].includes(i.current_stage as string)).length,
     active: items.filter(i => ["Financing Sent", "Awaiting Repayment"].includes(i.current_stage as string)).length,
     done: items.filter(i => ["Settlement Completed", "Closed"].includes(i.current_stage as string)).length,
   };
