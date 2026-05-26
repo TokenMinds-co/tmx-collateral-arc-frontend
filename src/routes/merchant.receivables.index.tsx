@@ -286,9 +286,18 @@ function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; upd
         </div>
         <div className="min-w-0">
           <div className="text-[13px] font-semibold text-foreground leading-tight">Shipment & Invoice Match</div>
-          <div className="text-[11px] text-muted-foreground">Cross-checks shipment docs against the invoice before continuing.</div>
+          <div className="text-[11px] text-muted-foreground">External API cross-checks before continuing.</div>
         </div>
         <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
+      </div>
+
+      <div className="rounded-lg bg-card-muted/50 p-3 text-xs text-muted-foreground grid sm:grid-cols-2 gap-y-1 gap-x-3">
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Carrier tracking (Maersk · DHL · FedEx APIs)</div>
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Port / customs feed (UN/LOCODE, ICEGate)</div>
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Bill of Lading registry match</div>
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Invoice ↔ packing list line-item parity</div>
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Duplicate-financing check (Marco Polo / Contour)</div>
+        <div className="flex items-center gap-2"><BadgeCheck className="size-3.5 text-success" /> Document authenticity (OCR + tamper hash)</div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -313,9 +322,11 @@ function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; upd
         </Button>
       )}
       {stage === "matching" && (
-        <div className="py-4 flex items-center gap-3 text-sm">
-          <Loader2 className="size-5 text-primary animate-spin shrink-0" />
-          Matching shipment <b>{form.shipmentId}</b> ({form.carrier}) against invoice trade data…
+        <div className="py-4 space-y-2 text-sm">
+          <div className="flex items-center gap-3"><Loader2 className="size-5 text-primary animate-spin shrink-0" />
+            Matching shipment <b>{form.shipmentId}</b> ({form.carrier}) against invoice trade data…</div>
+          <div className="flex items-center gap-3 text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Cross-checking carrier API & port feed</div>
+          <div className="flex items-center gap-3 text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Running duplicate-financing & tamper checks</div>
         </div>
       )}
       {stage === "done" && (
