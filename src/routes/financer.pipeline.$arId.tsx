@@ -156,6 +156,7 @@ function PipelineDetail() {
             arId: ar.id, merchantId: ar.merchant_id,
             amount: Number(ar.financing_amount), apr: Number(ar.apr),
             escrowId: escrow?.id ?? null,
+            fromStage: stage,
           });
           toast.success("Financing sent to merchant"); break;
         case "record-repayment":
