@@ -294,7 +294,9 @@ function PipelineDetail() {
 
           {/* Payment route & buyer notice — shown after approval */}
           {settlement && (
+            <div id="buyer-payment-route" className="scroll-mt-24">
             <SectionCard title="Buyer Payment Route" description="Auto-generated on approval. Send notice + instructions to the buyer.">
+
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-sm">
                   <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold",
@@ -345,7 +347,9 @@ function PipelineDetail() {
                 )}
               </div>
             </SectionCard>
+            </div>
           )}
+
 
           <SectionCard title="Counterparties">
             <div className="grid sm:grid-cols-3 gap-3">
@@ -546,7 +550,7 @@ function PipelineDetail() {
                     <div className="text-[10px] text-muted-foreground">Last checked just now</div>
                   </div>
                   {settlement?.settlement_wallet && (
-                    <Button variant="outline" className="w-full" onClick={() => copy(settlement.settlement_wallet ?? "")}>
+                    <Button variant="outline" className="w-full" onClick={() => document.getElementById("buyer-payment-route")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                       <RouteIcon className="size-4 mr-1.5" /> View Payment Route
                     </Button>
                   )}
@@ -565,9 +569,10 @@ function PipelineDetail() {
                     <CheckCircle2 className="size-4 mr-1.5" /> Close Case
                   </Button>
                   {settlement?.settlement_wallet && (
-                    <Button variant="outline" className="w-full" onClick={() => copy(settlement.settlement_wallet ?? "")}>
+                    <Button variant="outline" className="w-full" onClick={() => document.getElementById("buyer-payment-route")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                       <RouteIcon className="size-4 mr-1.5" /> View Settlement
                     </Button>
+
                   )}
                 </>
               )}
