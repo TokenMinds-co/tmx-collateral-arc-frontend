@@ -73,7 +73,7 @@ function MerchantReceivables() {
 
   const update = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
 
-  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); setForm(DEFAULTS); };
+  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); setForm(DEFAULTS); setStep2Confirmed(false); };
 
   async function submit() {
     if (!merchantId) { toast.error("Sign in as a merchant first."); return; }
