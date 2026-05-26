@@ -286,10 +286,15 @@ export type Database = {
         Row: {
           ar_id: string
           assignment_status: string
+          buyer_acknowledged_at: string | null
+          buyer_dispute_reason: string | null
+          buyer_email: string | null
           buyer_payment_instruction: string | null
           created_at: string
           due_date: string | null
           id: string
+          notice_of_assignment: string | null
+          notice_sent_at: string | null
           repayment_account: string | null
           repayment_status: string
           routing_rules: string | null
@@ -301,10 +306,15 @@ export type Database = {
         Insert: {
           ar_id: string
           assignment_status?: string
+          buyer_acknowledged_at?: string | null
+          buyer_dispute_reason?: string | null
+          buyer_email?: string | null
           buyer_payment_instruction?: string | null
           created_at?: string
           due_date?: string | null
           id?: string
+          notice_of_assignment?: string | null
+          notice_sent_at?: string | null
           repayment_account?: string | null
           repayment_status?: string
           routing_rules?: string | null
@@ -316,10 +326,15 @@ export type Database = {
         Update: {
           ar_id?: string
           assignment_status?: string
+          buyer_acknowledged_at?: string | null
+          buyer_dispute_reason?: string | null
+          buyer_email?: string | null
           buyer_payment_instruction?: string | null
           created_at?: string
           due_date?: string | null
           id?: string
+          notice_of_assignment?: string | null
+          notice_sent_at?: string | null
           repayment_account?: string | null
           repayment_status?: string
           routing_rules?: string | null
@@ -495,6 +510,14 @@ export type Database = {
         | "Financing Sent"
         | "Awaiting Repayment"
         | "Settlement Completed"
+        | "Details Requested"
+        | "Rejected"
+        | "Payment Route Ready"
+        | "Notice Sent"
+        | "Buyer Acknowledged"
+        | "Buyer Dispute"
+        | "Payment Overdue"
+        | "Settlement Failed"
       settlement_method: "payment_routing" | "escrow"
     }
     CompositeTypes: {
@@ -641,6 +664,14 @@ export const Constants = {
         "Financing Sent",
         "Awaiting Repayment",
         "Settlement Completed",
+        "Details Requested",
+        "Rejected",
+        "Payment Route Ready",
+        "Notice Sent",
+        "Buyer Acknowledged",
+        "Buyer Dispute",
+        "Payment Overdue",
+        "Settlement Failed",
       ],
       settlement_method: ["payment_routing", "escrow"],
     },

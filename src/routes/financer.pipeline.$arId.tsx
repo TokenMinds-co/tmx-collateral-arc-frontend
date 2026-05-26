@@ -5,25 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Send, ShieldCheck, Copy, CheckCircle2,
   ArrowRight, FileQuestion, Activity, Loader2, ExternalLink, Fuel, Hash,
-  FileCheck, Building2, Users, Wallet, Truck, Package, MapPin, Calendar,
-  Banknote, Route as RouteIcon, Lock, Fingerprint, HandCoins, Split,
+  Building2, Users, Wallet, Calendar,
+  Route as RouteIcon, Lock, Fingerprint, AlertTriangle, FileText, Mail, Download,
 } from "lucide-react";
 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   AR_STAGES, DISPLAY_STAGES, displayStageFor, nextActionFor, normalizeStage, receivableFingerprint,
-  fakeWalletAddress, type ARStage, type SettlementMethod,
+  type ARStage, type SettlementMethod,
 } from "@/lib/lifecycle";
 import {
-  useAR, useStartReview, useRunVerification, useRecordBuyerConfirmation,
-  useRecordAssignment, useApproveAR, useRejectAR,
-  useSetupPaymentRouting, useSetupEscrowSettlement,
+  useAR, useStartReview, useApproveAndCreateRoute, useRejectAR, useRequestDetails,
+  useSendBuyerNotice, useBuyerAcknowledge, useBuyerDispute,
   useSendFinancing, useRecordRepayment, useReleaseEscrow, useDistributeSettlement,
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
@@ -32,19 +30,16 @@ import { MerchantProfileInline } from "@/components/merchant-profile-inline";
 import { ARVerificationDetails } from "@/components/ar-verification-details";
 
 const ACTION_COPY: Record<string, { title: string; description: string }> = {
-  review: { title: "Start review", description: "Open this receivable for underwriting and verification." },
-  verify: { title: "Run verification", description: "Cross-check invoice against trade data, buyer EDI, and shipping records." },
-  "confirm-buyer": { title: "Record buyer confirmation", description: "Capture the buyer's confirmation of invoice amount, due date, and repayment destination." },
-  "record-assignment": { title: "Record receivable assignment", description: "Log the legal assignment, notice, and buyer acknowledgement." },
-  approve: { title: "Approve financing", description: "Greenlight capital deployment for this receivable. The merchant and buyer will be notified." },
+  review: { title: "Start review", description: "Open this receivable for underwriting." },
+  approve: { title: "Approve Financing", description: "Confirm financing terms and create the buyer repayment route." },
   reject: { title: "Reject receivable", description: "Decline this receivable. Provide a reason for the merchant." },
   evidence: { title: "Request additional details", description: "Ask the merchant to upload further documentation before a decision." },
-  "setup-routing": { title: "Configure payment routing", description: "Set the on-chain settlement wallet and buyer payment instructions." },
-  "setup-escrow": { title: "Deploy escrow contract", description: "Lock funds in a smart-contract escrow on the selected network." },
+  "send-notice": { title: "Send buyer notice", description: "Email the notice of assignment and payment instructions to the buyer." },
   "send-financing": { title: "Send financing to merchant", description: "Disburse the advance to the merchant's wallet on-chain." },
   "record-repayment": { title: "Record buyer repayment", description: "Confirm the buyer's repayment was received in the settlement wallet." },
   "release-escrow": { title: "Release escrow", description: "Release the buyer-funded escrow to the settlement wallet for distribution." },
-  distribute: { title: "Distribute settlement", description: "Allocate principal, interest, fees, and residual — then close the lifecycle." },
+  distribute: { title: "Close case", description: "Allocate principal, interest, fees, and residual — then close the lifecycle." },
+  "review-dispute": { title: "Review buyer dispute", description: "Review the buyer dispute before proceeding." },
 };
 
 export const Route = createFileRoute("/financer/pipeline/$arId")({
@@ -52,10 +47,9 @@ export const Route = createFileRoute("/financer/pipeline/$arId")({
 });
 
 type Action =
-  | null | "review" | "verify" | "confirm-buyer" | "record-assignment"
-  | "approve" | "reject" | "evidence"
-  | "setup-routing" | "setup-escrow"
-  | "send-financing" | "record-repayment" | "release-escrow" | "distribute";
+  | null | "review" | "approve" | "reject" | "evidence"
+  | "send-notice" | "send-financing" | "record-repayment"
+  | "release-escrow" | "distribute" | "review-dispute";
 
 function PipelineDetail() {
   const { arId } = Route.useParams();
@@ -64,52 +58,30 @@ function PipelineDetail() {
 
   const [action, setAction] = useState<Action>(null);
   const [note, setNote] = useState("");
-  const [settlementTab, setSettlementTab] = useState<SettlementMethod>("payment_routing");
 
-  // Buyer confirmation form
-  const [bcAmount, setBcAmount] = useState("");
-  const [bcDue, setBcDue] = useState("");
-  const [bcDispute, setBcDispute] = useState(false);
-  const [bcAck, setBcAck] = useState(true);
-
-  // Assignment form
-  const [asnType, setAsnType] = useState("Receivable Assignment");
-  const [asnNotice, setAsnNotice] = useState(true);
-  const [asnAck, setAsnAck] = useState(true);
-
-  // Routing form
-  const [rWallet, setRWallet] = useState("");
-  const [rAccount, setRAccount] = useState("");
-  const [rInstruction, setRInstruction] = useState("");
-  const [rRules, setRRules] = useState("Sweep to financier on receipt; residual to merchant.");
-
-  // Escrow form
-  const [eAsset, setEAsset] = useState("USDC");
-  const [eNetwork, setENetwork] = useState("Polygon");
-  const [eApr, setEApr] = useState("9.5");
-  const [eMaturity, setEMaturity] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() + 60);
-    return d.toISOString().split("T")[0];
-  });
-  const [eAmount, setEAmount] = useState("");
+  // Approve modal fields
+  const [aFinancing, setAFinancing] = useState("");
+  const [aApr, setAApr] = useState("");
+  const [aDue, setADue] = useState("");
+  const [aPayout, setAPayout] = useState("");
+  const [aBuyerEmail, setABuyerEmail] = useState("");
+  const [aMethod, setAMethod] = useState<SettlementMethod>("payment_routing");
 
   const startReview = useStartReview();
-  const runVerify = useRunVerification();
-  const recordConfirm = useRecordBuyerConfirmation();
-  const recordAssign = useRecordAssignment();
-  const approve = useApproveAR();
+  const approveAndCreate = useApproveAndCreateRoute();
   const reject = useRejectAR();
-  const setupRouting = useSetupPaymentRouting();
-  const setupEscrow = useSetupEscrowSettlement();
+  const requestDetails = useRequestDetails();
+  const sendNotice = useSendBuyerNotice();
+  const ackBuyer = useBuyerAcknowledge();
+  const disputeBuyer = useBuyerDispute();
   const sendFin = useSendFinancing();
   const recordRepay = useRecordRepayment();
   const releaseEscrow = useReleaseEscrow();
   const distribute = useDistributeSettlement();
 
-  const busy = startReview.isPending || runVerify.isPending || recordConfirm.isPending
-    || recordAssign.isPending || approve.isPending || reject.isPending
-    || setupRouting.isPending || setupEscrow.isPending || sendFin.isPending
-    || recordRepay.isPending || releaseEscrow.isPending || distribute.isPending;
+  const busy = startReview.isPending || approveAndCreate.isPending || reject.isPending
+    || requestDetails.isPending || sendNotice.isPending || ackBuyer.isPending || disputeBuyer.isPending
+    || sendFin.isPending || recordRepay.isPending || releaseEscrow.isPending || distribute.isPending;
 
   if (isLoading) return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
   if (!data?.ar) {
@@ -123,7 +95,7 @@ function PipelineDetail() {
     );
   }
 
-  const { ar, escrow, transactions, merchant, settlement, confirmation, assignment } = data;
+  const { ar, escrow, transactions, merchant, settlement } = data;
   const rawStage = ar.current_stage as string;
   const stage = normalizeStage(rawStage);
   const next = nextActionFor(stage);
@@ -134,20 +106,20 @@ function PipelineDetail() {
     dueDate: ar.due_date, merchantId: ar.merchant_id,
   });
 
+  const buyerLink = typeof window !== "undefined" ? `${window.location.origin}/ar-verification/${ar.ar_number}` : `/ar-verification/${ar.ar_number}`;
+
   function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Copied"); }
 
   function openAction(a: Action) {
     setAction(a);
-    if (a === "confirm-buyer") {
-      setBcAmount(String(ar.invoice_amount));
-      setBcDue(ar.due_date);
+    if (a === "approve") {
+      setAFinancing(String(ar.financing_amount));
+      setAApr(String(ar.apr));
+      setADue(ar.due_date);
+      setAPayout(merchant?.wallet_address ?? "");
+      setABuyerEmail("");
+      setAMethod("payment_routing");
     }
-    if (a === "setup-routing") {
-      setRWallet(fakeWalletAddress());
-      setRAccount(ar.buyer_wallet ?? fakeWalletAddress());
-      setRInstruction(`Send ${ar.invoice_amount} USDC to settlement wallet on or before ${ar.due_date}. Reference: ${ar.ar_number}.`);
-    }
-    if (a === "setup-escrow") setEAmount(String(ar.invoice_amount));
   }
   function closeDialog() { setAction(null); setNote(""); }
 
@@ -155,43 +127,26 @@ function PipelineDetail() {
     try {
       switch (action) {
         case "review":
-          await startReview.mutateAsync(ar.id); toast.success("Verification opened"); break;
-        case "verify":
-          await runVerify.mutateAsync(ar.id); toast.success("Verification complete"); break;
-        case "confirm-buyer":
-          await recordConfirm.mutateAsync({
-            arId: ar.id, buyerName: ar.buyer_name,
-            confirmedAmount: Number(bcAmount) || Number(ar.invoice_amount),
-            confirmedDueDate: bcDue || ar.due_date,
-            dispute: bcDispute, acknowledged: bcAck,
-          });
-          toast.success(bcDispute ? "Dispute logged" : "Buyer confirmation recorded");
-          break;
-        case "record-assignment":
-          await recordAssign.mutateAsync({
-            arId: ar.id, assignmentType: asnType,
-            noticeSent: asnNotice, buyerAcknowledged: asnAck,
-          });
-          toast.success("Receivable assignment recorded"); break;
+          await startReview.mutateAsync(ar.id); toast.success("Review opened"); break;
         case "approve":
-          await approve.mutateAsync({ arId: ar.id, fromStage: stage }); toast.success("Financing approved"); break;
+          await approveAndCreate.mutateAsync({
+            arId: ar.id, fromStage: stage, arNumber: ar.ar_number,
+            financingAmount: Number(aFinancing) || Number(ar.financing_amount),
+            apr: Number(aApr) || Number(ar.apr),
+            dueDate: aDue || ar.due_date,
+            merchantPayoutAccount: aPayout, buyerEmail: aBuyerEmail,
+            settlementMethod: aMethod,
+          });
+          toast.success("Approved · payment route created"); break;
         case "reject":
-          await reject.mutateAsync({ arId: ar.id, currentStage: stage }); toast.success("Receivable rejected"); break;
+          await reject.mutateAsync({ arId: ar.id, currentStage: stage, reason: note }); toast.success("Receivable rejected"); break;
         case "evidence":
+          await requestDetails.mutateAsync({ arId: ar.id, currentStage: stage, note });
           toast.success("Document request sent to merchant"); break;
-        case "setup-routing":
-          await setupRouting.mutateAsync({
-            arId: ar.id, settlementWallet: rWallet, repaymentAccount: rAccount,
-            buyerPaymentInstruction: rInstruction, dueDate: ar.due_date, routingRules: rRules,
-          });
-          toast.success("Payment routing instruction created"); break;
-        case "setup-escrow":
-          await setupEscrow.mutateAsync({
-            arId: ar.id, stablecoin: eAsset, network: eNetwork,
-            apr: Number(eApr), maturityDate: eMaturity,
-            amount: Number(eAmount) || Number(ar.invoice_amount),
-          });
-          toast.success("Escrow contract deployed"); break;
+        case "send-notice":
+          await sendNotice.mutateAsync(ar.id); toast.success("Notice sent to buyer"); break;
+        case "review-dispute":
+          toast.success("Dispute logged for review"); break;
         case "send-financing":
           await sendFin.mutateAsync({
             arId: ar.id, merchantId: ar.merchant_id,
@@ -215,7 +170,7 @@ function PipelineDetail() {
         case "distribute": {
           const total = Number(ar.invoice_amount);
           const principal = Number(ar.financing_amount);
-          const interest = Math.round(principal * Number(ar.apr) / 100 * 0.16); // ~60 days
+          const interest = Math.round(principal * Number(ar.apr) / 100 * 0.16);
           const fee = Math.round(total * 0.005);
           const residual = Math.max(0, total - principal - interest - fee);
           await distribute.mutateAsync({
@@ -224,7 +179,7 @@ function PipelineDetail() {
             merchantResidual: residual, fee, merchantId: ar.merchant_id,
             settlementWallet: settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
           });
-          toast.success("Settlement distributed · lifecycle closed");
+          toast.success("Settlement distributed · case closed");
           break;
         }
       }
@@ -234,6 +189,9 @@ function PipelineDetail() {
       toast.error(e?.message ?? "Action failed");
     }
   }
+
+  const isReviewable = stage === "Submitted" || stage === "Under Review"
+    || stage === "Verified" || stage === "Buyer Confirmed" || stage === "Receivable Assigned";
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -252,12 +210,11 @@ function PipelineDetail() {
             <div className="text-sm text-muted-foreground mt-0.5">Buyer · {ar.buyer_name}</div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Current Stage</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Current Status</div>
             <div className="px-3 py-1.5 rounded-full bg-brand-gradient text-white text-xs font-semibold shadow-soft">{stage}</div>
           </div>
         </div>
 
-        {/* Stage progress */}
         <div className="flex items-center gap-1 overflow-x-auto pb-1">
           {DISPLAY_STAGES.map((s, idx) => {
             const currentDisplay = displayStageFor(stage);
@@ -280,8 +237,20 @@ function PipelineDetail() {
             );
           })}
         </div>
-
       </div>
+
+      {stage === "Buyer Dispute" && (
+        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 flex items-start gap-3">
+          <AlertTriangle className="size-5 text-rose-600 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <div className="font-semibold text-rose-900">Buyer Dispute Raised</div>
+            <div className="text-rose-800/80 mt-0.5">
+              The buyer disputed the receivable or repayment instruction. Review the dispute before sending financing.
+              {settlement?.buyer_dispute_reason && <div className="mt-1 italic">"{settlement.buyer_dispute_reason}"</div>}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* LEFT */}
@@ -290,16 +259,16 @@ function PipelineDetail() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <Fact label="Invoice value" value={`$${Number(ar.invoice_amount).toLocaleString()}`} />
               <Fact label="Financing amount" value={`$${Number(ar.financing_amount).toLocaleString()}`} />
-              <Fact label="APR" value={`${ar.apr}%`} />
+              <Fact label="APR / Fee" value={`${ar.apr}%`} />
               <Fact label="Due date" value={ar.due_date} />
               <Fact label="Risk score" value={`${ar.risk_score}/100`} />
               <Fact label="Merchant" value={merchant?.company_name ?? "—"} />
-              <Fact label="Buyer wallet" value={ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 8)}…${ar.buyer_wallet.slice(-6)}` : "—"} mono />
+              <Fact label="Buyer" value={ar.buyer_name} />
               <Fact label="Submitted" value={new Date(ar.created_at).toLocaleDateString()} />
             </div>
           </SectionCard>
 
-          <SectionCard title="Receivable Fingerprint" description="Deterministic identifier for this receivable, anchored to invoice + buyer + due date.">
+          <SectionCard title="Receivable Fingerprint" description="Deterministic identifier anchored to invoice + buyer + due date.">
             <div className="rounded-lg border bg-muted/30 p-3">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Fingerprint className="size-3" /> Receivable fingerprint
@@ -320,39 +289,9 @@ function PipelineDetail() {
             events={data.events ?? []}
           />
 
-          <SectionCard title="Buyer Confirmation" description="Buyer must confirm invoice authenticity, amount, due date, and acknowledge repayment destination.">
-
-            {confirmation ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <Fact label="Status" value={confirmation.confirmation_status} />
-                <Fact label="Confirmed amount" value={`$${Number(confirmation.confirmed_amount ?? 0).toLocaleString()}`} />
-                <Fact label="Confirmed due date" value={confirmation.confirmed_due_date ?? "—"} />
-                <Fact label="Dispute" value={confirmation.dispute_status} />
-                <Fact label="Repayment acknowledged" value={confirmation.repayment_acknowledged ? "Yes" : "No"} />
-                <Fact label="Confirmed at" value={confirmation.confirmed_at ? new Date(confirmation.confirmed_at).toLocaleString() : "—"} />
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground italic">Awaiting buyer confirmation.</div>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Receivable Assignment" description="Payment rights clarity: assignment, notice, and buyer acknowledgement.">
-            {assignment ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <Fact label="Type" value={assignment.assignment_type} />
-                <Fact label="Status" value={assignment.assignment_status} />
-                <Fact label="Notice sent" value={assignment.notice_sent ? "Yes" : "No"} />
-                <Fact label="Buyer acknowledged" value={assignment.buyer_acknowledged ? "Yes" : "No"} />
-                <Fact label="Repayment rights" value={assignment.repayment_rights_status} />
-                <Fact label="Assigned at" value={assignment.assigned_at ? new Date(assignment.assigned_at).toLocaleString() : "—"} />
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground italic">No assignment recorded yet.</div>
-            )}
-          </SectionCard>
-
-          <SectionCard title="Settlement Configuration" description="Default: controlled repayment routing. Escrow is an optional smart-contract layer.">
-            {settlement ? (
+          {/* Payment route & buyer notice — shown after approval */}
+          {settlement && (
+            <SectionCard title="Buyer Payment Route" description="Auto-generated on approval. Send notice + instructions to the buyer.">
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-sm">
                   <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold",
@@ -360,35 +299,55 @@ function PipelineDetail() {
                     {method === "payment_routing" ? <RouteIcon className="size-3" /> : <Lock className="size-3" />}
                     {method === "payment_routing" ? "Controlled Payment Routing" : "Smart Contract Escrow"}
                   </span>
+                  {settlement.notice_sent_at && <span className="text-[11px] text-muted-foreground">Notice sent {new Date(settlement.notice_sent_at).toLocaleString()}</span>}
+                  {settlement.buyer_acknowledged_at && <span className="text-[11px] text-success">Buyer acknowledged {new Date(settlement.buyer_acknowledged_at).toLocaleString()}</span>}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                  <Fact label="Settlement wallet" value={settlement.settlement_wallet ? `${settlement.settlement_wallet.slice(0, 10)}…${settlement.settlement_wallet.slice(-6)}` : "—"} mono />
-                  <Fact label="Assignment" value={settlement.assignment_status} />
-                  <Fact label="Repayment" value={settlement.repayment_status} />
-                  <Fact label="Settlement" value={settlement.settlement_status} />
+                  <Fact label="Settlement method" value={method === "payment_routing" ? "Payment routing" : "Smart contract escrow"} />
                   <Fact label="Due date" value={settlement.due_date ?? ar.due_date} />
+                  <Fact label="Buyer email" value={settlement.buyer_email || "—"} />
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Buyer repayment address</div>
+                  <button onClick={() => copy(settlement.settlement_wallet ?? "")} className="font-mono text-xs hover:text-primary inline-flex items-center gap-2 break-all">
+                    {settlement.settlement_wallet} <Copy className="size-3 shrink-0" />
+                  </button>
                 </div>
                 {settlement.buyer_payment_instruction && (
                   <div className="rounded-lg border bg-muted/30 p-3 text-xs">
-                    <div className="font-semibold mb-1">Buyer payment instruction</div>
+                    <div className="font-semibold mb-1 flex items-center gap-1.5"><FileText className="size-3" /> Payment instruction</div>
                     {settlement.buyer_payment_instruction}
                   </div>
                 )}
+                {settlement.notice_of_assignment && (
+                  <div className="rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div className="font-semibold mb-1 flex items-center gap-1.5"><FileText className="size-3" /> Notice of assignment</div>
+                    {settlement.notice_of_assignment}
+                  </div>
+                )}
+                <div className="rounded-lg border bg-muted/30 p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Buyer confirmation link</div>
+                  <button onClick={() => copy(buyerLink)} className="font-mono text-[11px] hover:text-primary inline-flex items-center gap-2 break-all">
+                    {buyerLink} <Copy className="size-3 shrink-0" />
+                  </button>
+                </div>
+                {escrow && (
+                  <div className="rounded-lg border bg-fuchsia-50/60 border-fuchsia-200 p-3 text-xs">
+                    <div className="font-semibold mb-1 flex items-center gap-1.5"><Lock className="size-3" /> Smart contract escrow</div>
+                    <div className="text-muted-foreground">Contract: <span className="font-mono">{escrow.escrow_number}</span> · {escrow.network}</div>
+                    <Link to="/financer/escrow/$escrowId" params={{ escrowId: escrow.escrow_number }} className="text-primary inline-flex items-center gap-1 mt-1">
+                      View Contract <ExternalLink className="size-3" />
+                    </Link>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="text-sm text-muted-foreground italic">No settlement method chosen yet.</div>
-            )}
-          </SectionCard>
+            </SectionCard>
+          )}
 
           <SectionCard title="Counterparties">
             <div className="grid sm:grid-cols-3 gap-3">
               <Party icon={<Building2 className="size-4" />} role="Merchant" name={merchant?.company_name ?? "—"} sub={merchant?.email ?? ""} />
-              <Party
-                icon={<Users className="size-4" />}
-                role="Buyer"
-                name={ar.buyer_name}
-                sub={ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 10)}…${ar.buyer_wallet.slice(-6)}` : "Profile inlined below"}
-              />
+              <Party icon={<Users className="size-4" />} role="Buyer" name={ar.buyer_name} sub={settlement?.buyer_email || (ar.buyer_wallet ? `${ar.buyer_wallet.slice(0, 10)}…${ar.buyer_wallet.slice(-6)}` : "—")} />
               <Party icon={<Wallet className="size-4" />} role="Financier" name="TMX Treasury" sub="Fireblocks · 3-of-5" />
             </div>
           </SectionCard>
@@ -396,63 +355,6 @@ function PipelineDetail() {
           <MerchantProfileInline merchantName={merchant?.company_name ?? "Merchant"} email={merchant?.email ?? undefined} />
 
           <BuyerProfileInline buyerName={ar.buyer_name} />
-
-          {stageIdx >= AR_STAGES.indexOf("Awaiting Repayment") && (
-            <SectionCard title="Shipment & Fulfilment" description="Logistics evidence backing this receivable.">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-                <Fact label="Carrier" value="Maersk Line" />
-                <Fact label="BoL #" value="MAEU-784512309" mono />
-                <Fact label="Container" value="MSKU-2847193" mono />
-                <Fact label="Incoterms" value="CIF Singapore" />
-                <Fact label="Origin" value="Shenzhen, CN" />
-                <Fact label="Destination" value="Singapore, SG" />
-                <Fact label="ETD" value={new Date(ar.created_at).toLocaleDateString()} />
-                <Fact label="ETA" value={ar.due_date} />
-              </div>
-              <ol className="relative border-l border-border ml-2 space-y-3">
-                {[
-                  { icon: <Package className="size-3" />, label: "Cargo loaded", at: "Shenzhen Yantian", done: true },
-                  { icon: <Truck className="size-3" />, label: "Departed origin port", at: "ETD confirmed", done: true },
-                  { icon: <MapPin className="size-3" />, label: "In transit", at: "South China Sea", done: true },
-                  { icon: <CheckCircle2 className="size-3" />, label: "Arrived destination", at: "Buyer signed POD", done: stageIdx >= AR_STAGES.indexOf("Settlement Completed") },
-                ].map((ev) => (
-                  <li key={ev.label} className="ml-3 relative">
-                    <span className={cn("absolute -left-[14px] top-1 size-2.5 rounded-full", ev.done ? "bg-success" : "bg-muted-foreground/40")} />
-                    <div className="text-sm font-medium flex items-center gap-1.5">{ev.icon} {ev.label}</div>
-                    <div className="text-[11px] text-muted-foreground">{ev.at}</div>
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-4 rounded-lg border bg-muted/30 p-3 text-xs">
-                <div className="flex items-center gap-2 font-semibold mb-1"><Calendar className="size-3.5" /> Repayment pre-conditions</div>
-                <ul className="space-y-1 text-muted-foreground">
-                  <li>✓ Buyer confirmation on file</li>
-                  <li>✓ Assignment notice acknowledged</li>
-                  <li>✓ Bill of Lading verified</li>
-                  <li>✓ Proof of Delivery received</li>
-                </ul>
-              </div>
-            </SectionCard>
-          )}
-
-          {escrow && (
-            <SectionCard title="Escrow Contract" description="Optional smart-contract settlement layer for this receivable.">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
-                <Fact label="Escrow ID" value={escrow.escrow_number} />
-                <Fact label="Status" value={escrow.escrow_status} />
-                <Fact label="Stablecoin" value={`${escrow.stablecoin} · ${escrow.network}`} />
-                <Fact label="Maturity" value={escrow.maturity_date ?? "—"} />
-                <Fact label="Buyer funded" value={`$${Number(escrow.buyer_funded_amount).toLocaleString()}`} />
-                <Fact label="Financed" value={`$${Number(escrow.financed_amount).toLocaleString()}`} />
-              </div>
-              <div className="rounded-lg border bg-muted/30 p-3">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Escrow wallet address</div>
-                <button onClick={() => copy(escrow.wallet_address)} className="font-mono text-xs hover:text-primary inline-flex items-center gap-2">
-                  {escrow.wallet_address}<Copy className="size-3" />
-                </button>
-              </div>
-            </SectionCard>
-          )}
 
           <SectionCard title="Transactions" description="On-chain activity for this receivable">
             {transactions.length === 0 ? (
@@ -494,6 +396,35 @@ function PipelineDetail() {
               </div>
             )}
           </SectionCard>
+
+          {stage === "Settlement Completed" && (
+            <SectionCard title="Settlement Summary">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <Fact label="Buyer payment received" value={`$${Number(ar.invoice_amount).toLocaleString()}`} />
+                <Fact label="Principal repaid" value={`$${Number(ar.financing_amount).toLocaleString()}`} />
+                <Fact label="Settlement date" value={new Date().toLocaleDateString()} />
+              </div>
+            </SectionCard>
+          )}
+
+          <SectionCard title="Activity Timeline" description="Lifecycle events for this receivable.">
+            {(data.events ?? []).length === 0 ? (
+              <div className="text-xs text-muted-foreground italic">No events yet.</div>
+            ) : (
+              <ol className="relative border-l border-border ml-2 space-y-3">
+                {(data.events ?? []).map(ev => (
+                  <li key={ev.id} className="ml-3 relative">
+                    <span className="absolute -left-[14px] top-1 size-2.5 rounded-full bg-primary" />
+                    <div className="text-[11px] text-muted-foreground">{new Date(ev.created_at).toLocaleString()}</div>
+                    <div className="text-sm font-medium">
+                      {ev.from_stage ? `${ev.from_stage} → ` : ""}{ev.to_stage}
+                    </div>
+                    {ev.note && <div className="text-xs text-muted-foreground">{ev.note}</div>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </SectionCard>
         </div>
 
         {/* RIGHT — Action panel */}
@@ -510,7 +441,8 @@ function PipelineDetail() {
                   <ShieldCheck className="size-4 mr-1.5" /> Start Review
                 </Button>
               )}
-              {(stage === "Under Review" || stage === "Verified" || stage === "Buyer Confirmed" || stage === "Receivable Assigned") && (
+
+              {isReviewable && stage !== "Submitted" && (
                 <>
                   <Button className="w-full bg-success text-white hover:bg-success/90" onClick={() => openAction("approve")} disabled={busy}>
                     <Check className="size-4 mr-1.5" /> Approve Financing
@@ -523,60 +455,112 @@ function PipelineDetail() {
                   </Button>
                 </>
               )}
-              {stage === "Approved" && (
+
+              {stage === "Details Requested" && (
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                  Awaiting merchant response. You can re-review once details are submitted.
+                </div>
+              )}
+
+              {stage === "Rejected" && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 text-center">
+                  Receivable rejected.
+                </div>
+              )}
+
+              {(stage === "Approved" || stage === "Payment Route Ready" || stage === "Settlement Setup") && (
                 <>
-                  <div className="rounded-lg border bg-muted/30 p-3 text-xs">
-                    <div className="font-semibold mb-1">Choose Settlement Method</div>
-                    <div className="text-muted-foreground">Default is controlled payment routing. Escrow is optional.</div>
-                  </div>
-                  <Button className="w-full bg-brand-gradient text-white" onClick={() => { setSettlementTab("payment_routing"); openAction("setup-routing"); }} disabled={busy}>
-                    <RouteIcon className="size-4 mr-1.5" /> Controlled Payment Routing
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
+                    <Send className="size-4 mr-1.5" /> Send to Buyer
                   </Button>
-                  <Button variant="outline" className="w-full" onClick={() => { setSettlementTab("escrow"); openAction("setup-escrow"); }} disabled={busy}>
-                    <Lock className="size-4 mr-1.5" /> Smart Contract Escrow (optional)
+                  <Button variant="outline" className="w-full" onClick={() => copy(buyerLink)} disabled={busy}>
+                    <Copy className="size-4 mr-1.5" /> Copy Buyer Link
                   </Button>
-                </>
-              )}
-              {stage === "Settlement Setup" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
-                  <Send className="size-4 mr-1.5" /> Send Financing To Merchant
-                </Button>
-              )}
-              {stage === "Financing Sent" && (
-                <div className="rounded-lg bg-muted/40 p-3 text-xs">Awaiting auto-progression to repayment monitoring…</div>
-              )}
-              {stage === "Awaiting Repayment" && (
-                <>
-                  <div className="rounded-lg bg-muted/40 p-3 text-xs">
-                    {method === "escrow"
-                      ? "Escrow holds buyer funds. Release on shipment/POD."
-                      : "Monitoring buyer repayment via routing account."}
-                  </div>
-                  {method === "escrow" && escrow ? (
-                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("release-escrow")} disabled={busy}>
-                      <Banknote className="size-4 mr-1.5" /> Release Escrow
-                    </Button>
-                  ) : (
-                    <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("record-repayment")} disabled={busy}>
-                      <HandCoins className="size-4 mr-1.5" /> Record Buyer Repayment
+                  <Button variant="outline" className="w-full" onClick={() => toast.success("Notice downloaded")} disabled={busy}>
+                    <Download className="size-4 mr-1.5" /> Download Notice
+                  </Button>
+                  {escrow && (
+                    <Button asChild variant="outline" className="w-full">
+                      <Link to="/financer/escrow/$escrowId" params={{ escrowId: escrow.escrow_number }}>
+                        <Lock className="size-4 mr-1.5" /> View Contract
+                      </Link>
                     </Button>
                   )}
                 </>
               )}
-              {stage === "Settlement Completed" && (
-                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("distribute")} disabled={busy}>
-                  <Split className="size-4 mr-1.5" /> Distribute Settlement & Close
+
+              {stage === "Notice Sent" && (
+                <>
+                  <div className="rounded-lg bg-muted/40 p-3 text-xs">
+                    Waiting for buyer to acknowledge or raise a dispute.
+                  </div>
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
+                    <Mail className="size-4 mr-1.5" /> Resend Notice
+                  </Button>
+                  <Button asChild variant="outline" className="w-full">
+                    <a href={buyerLink} target="_blank" rel="noreferrer"><ExternalLink className="size-4 mr-1.5" /> View Buyer Link</a>
+                  </Button>
+                </>
+              )}
+
+              {stage === "Buyer Acknowledged" && (
+                <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-financing")} disabled={busy}>
+                  <Send className="size-4 mr-1.5" /> Send Financing to Merchant
                 </Button>
               )}
+
+              {stage === "Buyer Dispute" && (
+                <>
+                  <Button className="w-full" variant="outline" onClick={() => openAction("review-dispute")} disabled={busy}>
+                    <AlertTriangle className="size-4 mr-1.5" /> Review Dispute
+                  </Button>
+                  <Button className="w-full" variant="outline" onClick={() => openAction("evidence")} disabled={busy}>
+                    <FileQuestion className="size-4 mr-1.5" /> Request Merchant Details
+                  </Button>
+                  <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
+                    <X className="size-4 mr-1.5" /> Cancel Financing
+                  </Button>
+                </>
+              )}
+
+              {(stage === "Financing Sent" || stage === "Awaiting Repayment") && (
+                <>
+                  <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1">
+                    <div>Capital sent to merchant. Monitoring buyer repayment.</div>
+                    <div className="text-[10px] text-muted-foreground">Last checked just now</div>
+                  </div>
+                  {settlement?.settlement_wallet && (
+                    <Button variant="outline" className="w-full" onClick={() => copy(settlement.settlement_wallet ?? "")}>
+                      <RouteIcon className="size-4 mr-1.5" /> View Payment Route
+                    </Button>
+                  )}
+                  <Button variant="outline" className="w-full" onClick={() => openAction("send-notice")} disabled={busy}>
+                    <Mail className="size-4 mr-1.5" /> Resend Payment Instructions
+                  </Button>
+                  <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => openAction(method === "escrow" && escrow ? "release-escrow" : "record-repayment")} disabled={busy}>
+                    Record Manual Payment
+                  </Button>
+                </>
+              )}
+
+              {stage === "Settlement Completed" && (
+                <>
+                  <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("distribute")} disabled={busy}>
+                    <CheckCircle2 className="size-4 mr-1.5" /> Close Case
+                  </Button>
+                  {settlement?.settlement_wallet && (
+                    <Button variant="outline" className="w-full" onClick={() => copy(settlement.settlement_wallet ?? "")}>
+                      <RouteIcon className="size-4 mr-1.5" /> View Settlement
+                    </Button>
+                  )}
+                </>
+              )}
+
               {stage === "Closed" && (
                 <div className="rounded-lg bg-success/10 border border-success/20 p-3 text-xs text-success text-center font-medium">
                   <CheckCircle2 className="size-3.5 inline mr-1" /> Lifecycle complete
                 </div>
               )}
-
-              <div className="border-t pt-3 mt-3 text-[10px] text-muted-foreground space-y-1">
-                <div className="flex items-center gap-1.5"><Split className="size-3" /> Distribution allocates principal, interest, residual & fees</div>
-              </div>
             </div>
           </div>
         </div>
@@ -596,87 +580,63 @@ function PipelineDetail() {
               active
               steps={BLOCKCHAIN_STEPS[action ?? ""]!}
               totalMs={ACTION_DURATION[action ?? ""] ?? 6000}
-              meta={metaFor(action, eNetwork, escrow?.network)}
+              meta={metaFor(action, escrow?.network)}
             />
           ) : (
             <>
-              {action === "confirm-buyer" && (
-                <div className="grid gap-3 py-1">
-                  <div className="space-y-1.5"><Label>Confirmed amount (USD)</Label>
-                    <Input value={bcAmount} onChange={e => setBcAmount(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5"><Label>Confirmed due date</Label>
-                    <Input type="date" value={bcDue} onChange={e => setBcDue(e.target.value)} />
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-sm">
-                    <Checkbox checked={bcAck} onCheckedChange={(v) => setBcAck(!!v)} />
-                    Buyer acknowledged repayment destination
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm">
-                    <Checkbox checked={bcDispute} onCheckedChange={(v) => setBcDispute(!!v)} />
-                    Buyer raised a dispute
-                  </label>
-                </div>
-              )}
-
-              {action === "record-assignment" && (
-                <div className="grid gap-3 py-1">
-                  <div className="space-y-1.5"><Label>Assignment type</Label>
-                    <select value={asnType} onChange={e => setAsnType(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                      <option>Receivable Assignment</option>
-                      <option>Notice of Assignment</option>
-                      <option>Payment Undertaking</option>
-                      <option>Repayment Instruction Acceptance</option>
-                    </select>
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-sm">
-                    <Checkbox checked={asnNotice} onCheckedChange={v => setAsnNotice(!!v)} /> Notice of assignment sent to buyer
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-sm">
-                    <Checkbox checked={asnAck} onCheckedChange={v => setAsnAck(!!v)} /> Buyer acknowledged payment rights
-                  </label>
-                </div>
-              )}
-
-              {action === "setup-routing" && (
-                <div className="grid gap-3 py-1">
-                  <div className="space-y-1.5"><Label>Settlement wallet (financier)</Label>
-                    <Input value={rWallet} onChange={e => setRWallet(e.target.value)} className="font-mono text-xs" />
-                  </div>
-                  <div className="space-y-1.5"><Label>Buyer payment wallet (on-chain destination)</Label>
-                    <Input value={rAccount} onChange={e => setRAccount(e.target.value)} className="font-mono text-xs" placeholder="0x…" />
-                  </div>
-                  <div className="space-y-1.5"><Label>Buyer payment instruction</Label>
-                    <Textarea rows={3} value={rInstruction} onChange={e => setRInstruction(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5"><Label>Routing rules</Label>
-                    <Textarea rows={2} value={rRules} onChange={e => setRRules(e.target.value)} />
-                  </div>
-                </div>
-              )}
-
-              {action === "setup-escrow" && (
+              {action === "approve" && (
                 <div className="grid gap-3 py-1">
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5"><Label>Stablecoin</Label>
-                      <select value={eAsset} onChange={e => setEAsset(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                        <option>USDC</option><option>USDT</option><option>PYUSD</option>
-                      </select>
+                    <div className="space-y-1.5"><Label>Financing amount (USD)</Label>
+                      <Input value={aFinancing} onChange={e => setAFinancing(e.target.value)} />
                     </div>
-                    <div className="space-y-1.5"><Label>Network</Label>
-                      <select value={eNetwork} onChange={e => setENetwork(e.target.value)} className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
-                        <option>Polygon</option><option>Base</option><option>Ethereum</option><option>Arbitrum</option>
-                      </select>
+                    <div className="space-y-1.5"><Label>Fee / APR (%)</Label>
+                      <Input value={aApr} onChange={e => setAApr(e.target.value)} />
                     </div>
-                    <div className="space-y-1.5 col-span-2"><Label>Total Invoice Value (USD)</Label><Input value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
-                    <div className="space-y-1.5 col-span-2"><Label>Maturity</Label><Input type="date" value={eMaturity} onChange={e => setEMaturity(e.target.value)} /></div>
+                    <div className="space-y-1.5 col-span-2"><Label>Due date</Label>
+                      <Input type="date" value={aDue} onChange={e => setADue(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5"><Label>Merchant payout wallet / account</Label>
+                    <Input value={aPayout} onChange={e => setAPayout(e.target.value)} className="font-mono text-xs" placeholder="0x… or bank reference" />
+                  </div>
+                  <div className="space-y-1.5"><Label>Buyer email</Label>
+                    <Input type="email" value={aBuyerEmail} onChange={e => setABuyerEmail(e.target.value)} placeholder="buyer@company.com" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Settlement method</Label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setAMethod("payment_routing")} className={cn(
+                        "rounded-lg border p-2.5 text-left text-xs transition",
+                        aMethod === "payment_routing" ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/40",
+                      )}>
+                        <div className="font-semibold flex items-center gap-1.5"><RouteIcon className="size-3.5" /> Controlled routing</div>
+                        <div className="text-muted-foreground mt-0.5">Default. Buyer pays into TMX wallet.</div>
+                      </button>
+                      <button type="button" onClick={() => setAMethod("escrow")} className={cn(
+                        "rounded-lg border p-2.5 text-left text-xs transition",
+                        aMethod === "escrow" ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/40",
+                      )}>
+                        <div className="font-semibold flex items-center gap-1.5"><Lock className="size-3.5" /> Smart contract escrow</div>
+                        <div className="text-muted-foreground mt-0.5">Optional. On-chain escrow contract.</div>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
 
-              {(action === "reject" || action === "evidence") && (
+              {(action === "reject" || action === "evidence" || action === "review-dispute") && (
                 <Textarea rows={4} value={note} onChange={e => setNote(e.target.value)}
-                  placeholder={action === "reject" ? "Reason for rejection…" : "List required documents…"} />
+                  placeholder={
+                    action === "reject" ? "Reason for rejection…" :
+                    action === "review-dispute" ? "Notes on dispute review…" :
+                    "List required documents…"} />
+              )}
+
+              {action === "send-notice" && (
+                <div className="text-sm text-muted-foreground py-1">
+                  This will email the notice of assignment and payment instructions to <b>{settlement?.buyer_email || ar.buyer_name}</b>.
+                </div>
               )}
             </>
           )}
@@ -684,7 +644,8 @@ function PipelineDetail() {
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog} disabled={busy}>Cancel</Button>
             <Button className="bg-brand-gradient text-white min-w-[110px]" onClick={confirm} disabled={busy}>
-              {busy ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Processing…</> : "Confirm"}
+              {busy ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Processing…</> :
+                action === "approve" ? "Approve and Create Payment Route" : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -694,25 +655,18 @@ function PipelineDetail() {
 }
 
 const BLOCKCHAIN_STEPS: Record<string, string[]> = {
-  "verify": [
-    "Fetching trade data + invoice fingerprint",
-    "Matching invoice to contract & shipment",
-    "Cross-checking buyer profile",
-    "Running duplicate-financing detector",
-  ],
-  "setup-escrow": [
-    "Compiling escrow contract bytecode",
-    "Estimating gas on selected network",
-    "Signing deployment transaction",
-    "Broadcasting to network mempool",
-    "Awaiting block confirmation",
-    "Indexing deployed contract address",
-  ],
-  "setup-routing": [
+  "approve": [
+    "Confirming financing terms",
     "Provisioning settlement wallet on-chain",
-    "Registering buyer payment wallet destination",
-    "Publishing on-chain payment instruction",
-    "Activating routing rules",
+    "Generating notice of assignment",
+    "Creating buyer payment instruction",
+    "Anchoring payment route",
+  ],
+  "send-notice": [
+    "Composing buyer notice",
+    "Signing notice with TMX key",
+    "Dispatching to buyer email",
+    "Publishing buyer link",
   ],
   "send-financing": [
     "Locking financier wallet nonce",
@@ -745,17 +699,16 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
 };
 
 const ACTION_DURATION: Record<string, number> = {
-  "verify": 3500,
-  "setup-escrow": 7000,
-  "setup-routing": 4500,
+  "approve": 6000,
+  "send-notice": 3500,
   "send-financing": 8500,
   "record-repayment": 5500,
   "release-escrow": 7000,
   "distribute": 4500,
 };
 
-function metaFor(action: Action, formNetwork: string, escrowNetwork?: string | null): BlockchainMeta {
-  const network = action === "setup-escrow" ? formNetwork : (escrowNetwork ?? "Polygon");
+function metaFor(_action: Action, escrowNetwork?: string | null): BlockchainMeta {
+  const network = escrowNetwork ?? "Polygon";
   const gasMap: Record<string, string> = {
     Ethereum: "~ 0.0042 ETH",
     Polygon: "~ 0.018 MATIC",
@@ -782,23 +735,9 @@ function Fact({ label, value, mono }: { label: string; value: string; mono?: boo
   );
 }
 
-function CheckRow({ label, ok }: { label: string; ok: boolean }) {
+function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string; name: string; sub: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className={cn("size-5 rounded-full grid place-items-center shrink-0", ok ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>
-        {ok ? <Check className="size-3" /> : <Loader2 className="size-3 animate-spin" />}
-      </span>
-      <span className={cn(ok ? "text-foreground" : "text-muted-foreground")}>{label}</span>
-    </div>
-  );
-}
-
-function Party({ icon, role, name, sub, interactive }: { icon: React.ReactNode; role: string; name: string; sub: string; interactive?: boolean }) {
-  return (
-    <div className={cn(
-      "flex items-start gap-3 rounded-lg border p-3 transition",
-      interactive ? "bg-card hover:border-primary/40 hover:bg-primary/5 cursor-pointer" : "bg-muted/20",
-    )}>
+    <div className="flex items-start gap-3 rounded-lg border p-3 bg-muted/20">
       <span className="size-9 rounded-lg bg-card grid place-items-center shrink-0">{icon}</span>
       <div className="min-w-0">
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{role}</div>

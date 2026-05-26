@@ -1,12 +1,16 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
 import {
   ArrowLeft, ShieldCheck, FileCheck, Building2, Users, Wallet,
   Banknote, Activity, ArrowRight, CheckCircle2, Clock, Copy, ExternalLink,
+  Check, AlertTriangle,
 } from "lucide-react";
-import { useAR } from "@/lib/ar-queries";
-import { AR_STAGES, type ARStage, STAGE_TONE } from "@/lib/lifecycle";
+import { useAR, useBuyerAcknowledge, useBuyerDispute } from "@/lib/ar-queries";
+import { AR_STAGES, normalizeStage, STAGE_TONE } from "@/lib/lifecycle";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +47,12 @@ function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Cop
 
 function ARVerificationPage() {
   const { arId } = Route.useParams();
+  const router = useRouter();
   const { data, isLoading } = useAR(arId);
+  const ack = useBuyerAcknowledge();
+  const dispute = useBuyerDispute();
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("");
 
   if (isLoading) return <div className="p-8 text-sm text-muted-foreground">Loading verification…</div>;
   if (!data?.ar) {
@@ -57,10 +66,24 @@ function ARVerificationPage() {
     );
   }
 
-  const { ar, escrow, transactions, merchant, events } = data;
-  const stage = ar.current_stage as ARStage;
+  const { ar, escrow, transactions, merchant, events, settlement } = data;
+  const stage = normalizeStage(ar.current_stage as string);
   const stageIdx = AR_STAGES.indexOf(stage);
   const tone = STAGE_TONE[stage];
+  const canAct = stage === "Notice Sent";
+
+  async function onAck() {
+    try { await ack.mutateAsync(ar.id); toast.success("Receivable acknowledged"); router.invalidate(); }
+    catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+  async function onDispute() {
+    try {
+      await dispute.mutateAsync({ arId: ar.id, reason: disputeReason });
+      toast.success("Dispute raised");
+      setDisputeOpen(false); setDisputeReason("");
+      router.invalidate();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1500px] mx-auto">
@@ -244,9 +267,34 @@ function ARVerificationPage() {
             )}
           </SectionCard>
 
-          <SectionCard title="Quick Actions">
+          <SectionCard title="Buyer Confirmation" description={canAct ? "Confirm or dispute the receivable and repayment instruction." : `Status: ${stage}`}>
+            {settlement?.buyer_payment_instruction && (
+              <div className="rounded-lg border bg-muted/30 p-3 text-xs mb-3">
+                <div className="font-semibold mb-1">Payment instruction</div>
+                {settlement.buyer_payment_instruction}
+              </div>
+            )}
+            {settlement?.settlement_wallet && (
+              <div className="rounded-lg border bg-muted/30 p-3 mb-3">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Payment destination</div>
+                <button onClick={() => copy(settlement.settlement_wallet ?? "")} className="font-mono text-[11px] hover:text-primary inline-flex items-center gap-2 break-all">
+                  {settlement.settlement_wallet}<Copy className="size-3 shrink-0" />
+                </button>
+              </div>
+            )}
             <div className="grid gap-2">
-              <Button asChild className="bg-brand-gradient text-white">
+              <Button className="bg-success text-white hover:bg-success/90" disabled={!canAct || ack.isPending} onClick={onAck}>
+                <Check className="size-4 mr-1.5" /> {stage === "Buyer Acknowledged" ? "Acknowledged" : "Acknowledge"}
+              </Button>
+              <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" disabled={!canAct} onClick={() => setDisputeOpen(true)}>
+                <AlertTriangle className="size-4 mr-1.5" /> Raise Dispute
+              </Button>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Internal Actions">
+            <div className="grid gap-2">
+              <Button asChild variant="outline">
                 <Link to="/financer/pipeline/$arId" params={{ arId: ar.ar_number }}>
                   <ShieldCheck className="size-4 mr-1.5" /> Open in Pipeline
                 </Link>
@@ -258,16 +306,23 @@ function ARVerificationPage() {
                   </Link>
                 </Button>
               )}
-              <Button asChild variant="outline">
-                <Link to="/financer/transactions"><Activity className="size-4 mr-1.5" /> Transactions</Link>
-              </Button>
-              <Button variant="outline" className="text-muted-foreground">
-                <ExternalLink className="size-4 mr-1.5" /> Export audit pack
-              </Button>
             </div>
           </SectionCard>
         </aside>
       </div>
+
+      <Dialog open={disputeOpen} onOpenChange={setDisputeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Raise a dispute</DialogTitle>
+          </DialogHeader>
+          <Textarea rows={4} value={disputeReason} onChange={e => setDisputeReason(e.target.value)} placeholder="Describe the issue with this receivable or payment instruction…" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisputeOpen(false)}>Cancel</Button>
+            <Button className="bg-destructive text-destructive-foreground" onClick={onDispute} disabled={dispute.isPending}>Submit dispute</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
