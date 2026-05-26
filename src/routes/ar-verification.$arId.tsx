@@ -10,7 +10,7 @@ import {
   Check, AlertTriangle,
 } from "lucide-react";
 import { useAR, useBuyerAcknowledge, useBuyerDispute } from "@/lib/ar-queries";
-import { AR_STAGES, normalizeStage, type ARStage, STAGE_TONE } from "@/lib/lifecycle";
+import { AR_STAGES, normalizeStage, STAGE_TONE } from "@/lib/lifecycle";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
