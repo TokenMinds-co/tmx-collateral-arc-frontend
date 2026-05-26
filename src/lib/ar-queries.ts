@@ -618,7 +618,7 @@ export function useSendFinancing() {
         from_address: financierWallet?.wallet_address ?? "0xFinancier",
         to_address: merchantWallet?.wallet_address ?? "0xMerchant",
       });
-      await advanceStage(input.arId, "Settlement Setup", "Financing Sent", "Capital transferred to merchant");
+      await advanceStage(input.arId, "Buyer Acknowledged", "Financing Sent", "Capital transferred to merchant");
       await advanceStage(input.arId, "Financing Sent", "Awaiting Repayment", "Awaiting buyer repayment");
     },
     onSuccess: () => invalidateAll(qc),
