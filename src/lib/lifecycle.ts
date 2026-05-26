@@ -1,14 +1,12 @@
 // Single source of truth for the verified receivables financing lifecycle.
-// Workflow: financier reviews → approves (auto-creates payment route) →
-// sends notice to buyer → buyer acknowledges via buyer link → financing sent →
-// repayment monitored → settlement distributed → closed.
 
 export const AR_STAGES = [
   "Submitted",
+  "Buyer Not Verified",
+  "Review Pending",
   "Under Review",
   "Details Requested",
   "Rejected",
-  // legacy verification/confirmation/assignment stages — folded into Under Review for display
   "Verified",
   "Buyer Confirmed",
   "Receivable Assigned",
@@ -17,7 +15,6 @@ export const AR_STAGES = [
   "Notice Sent",
   "Buyer Acknowledged",
   "Buyer Dispute",
-  // legacy settlement setup — folded into Payment Route Ready
   "Settlement Setup",
   "Financing Sent",
   "Awaiting Repayment",
@@ -29,26 +26,26 @@ export const AR_STAGES = [
 
 export type ARStage = (typeof AR_STAGES)[number];
 
-// Stages shown in the linear progress stepper (exception branches not included).
+// New simplified pipeline:
+// Submitted → Buyer Not Verified → Review Pending → Approved
+// → Payment Route Ready → Financing Sent → Settlement Completed → Closed
 export const DISPLAY_STAGES: ARStage[] = [
   "Submitted",
-  "Under Review",
+  "Buyer Not Verified",
+  "Review Pending",
   "Approved",
   "Payment Route Ready",
-  "Buyer Acknowledged",
   "Financing Sent",
-  "Awaiting Repayment",
   "Settlement Completed",
   "Closed",
 ];
 
-// Legacy stages from prior versions kept for backwards-compat with seed data.
 export const LEGACY_STAGE_MAP: Record<string, ARStage> = {
   "Escrow Created": "Payment Route Ready",
-  "Escrow Shared With Buyer": "Notice Sent",
-  "Buyer Funded Escrow": "Buyer Acknowledged",
+  "Escrow Shared With Buyer": "Payment Route Ready",
+  "Buyer Funded Escrow": "Payment Route Ready",
   "Financing Sent To Merchant": "Financing Sent",
-  "Awaiting Shipment Completion": "Awaiting Repayment",
+  "Awaiting Shipment Completion": "Financing Sent",
   "Escrow Released": "Settlement Completed",
 };
 
@@ -59,14 +56,13 @@ export function normalizeStage(raw: string): ARStage {
 
 export function displayStageFor(stage: ARStage | string): ARStage {
   const s = normalizeStage(stage);
-  if (s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned") return "Under Review";
+  // Fold legacy & sub-status stages into the new 8-column pipeline
+  if (s === "Under Review" || s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned" || s === "Details Requested") return "Review Pending";
+  if (s === "Rejected") return "Buyer Not Verified";
   if (s === "Settlement Setup") return "Payment Route Ready";
-  if (s === "Buyer Dispute") return "Payment Route Ready";
-  if (s === "Notice Sent") return "Payment Route Ready";
-  if (s === "Details Requested") return "Under Review";
-  if (s === "Rejected") return "Under Review";
-  if (s === "Payment Overdue") return "Awaiting Repayment";
-  if (s === "Settlement Failed") return "Awaiting Repayment";
+  if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute") return "Payment Route Ready";
+  if (s === "Awaiting Repayment" || s === "Payment Overdue") return "Financing Sent";
+  if (s === "Settlement Failed") return "Financing Sent";
   return s;
 }
 
@@ -80,47 +76,51 @@ export function nextActionFor(stage: ARStage | string): NextAction {
   const s = normalizeStage(stage as string);
   switch (s) {
     case "Submitted":
-      return { label: "Start Review", hint: "Open this receivable for underwriting", actionable: true };
+      return { label: "Start Buyer Verification", hint: "Run external verification on buyer, invoice, shipment and documents.", actionable: true };
+    case "Buyer Not Verified":
+      return { label: "Buyer Not Verified", hint: "Buyer verification is incomplete. Request details or retry verification.", actionable: true };
+    case "Review Pending":
     case "Under Review":
     case "Verified":
     case "Buyer Confirmed":
     case "Receivable Assigned":
-      return { label: "Review Receivable", hint: "Review invoice, verification, and financing terms before deciding.", actionable: true };
+      return { label: "Review Receivable", hint: "Review invoice, verification and financing terms before deciding.", actionable: true };
     case "Details Requested":
       return { label: "Awaiting Merchant Response", hint: "Merchant has been asked for additional details.", actionable: false };
     case "Rejected":
       return { label: "Rejected", hint: "This receivable was declined.", actionable: false };
     case "Approved":
-    case "Settlement Setup":
     case "Payment Route Ready":
+    case "Settlement Setup":
       return { label: "Send Buyer Instructions", hint: "Send the notice of assignment and repayment instructions to the buyer.", actionable: true };
     case "Notice Sent":
       return { label: "Await Buyer Acknowledgement", hint: "Waiting for the buyer to acknowledge or raise a dispute.", actionable: false };
     case "Buyer Acknowledged":
-      return { label: "Send Financing", hint: "The buyer confirmed. Financing can now be sent to the merchant.", actionable: true };
+      return { label: "Send Financing", hint: "Buyer acknowledged. Send financing to the merchant.", actionable: true };
     case "Buyer Dispute":
       return { label: "Review Dispute", hint: "Resolve the buyer dispute before sending financing.", actionable: true };
     case "Financing Sent":
     case "Awaiting Repayment":
-      return { label: "Await Repayment", hint: "Capital sent. Monitoring buyer repayment.", actionable: false };
+      return { label: "Monitor Repayment", hint: "Financing sent. Monitoring buyer repayment.", actionable: false };
     case "Payment Overdue":
       return { label: "Repayment Overdue", hint: "Buyer payment is past due.", actionable: true };
     case "Settlement Completed":
-      return { label: "Close Receivable", hint: "Repayment received and settlement complete.", actionable: true };
+      return { label: "Review Settlement", hint: "Buyer repayment received. Review and close the case.", actionable: true };
     case "Settlement Failed":
       return { label: "Settlement Failed", hint: "Settlement did not complete — review manually.", actionable: true };
     case "Closed":
-      return { label: "Completed", hint: "Lifecycle complete", actionable: false };
+      return { label: "Case Closed", hint: "Receivable completed.", actionable: false };
     default:
       return { label: "Open", hint: "View details", actionable: false };
   }
 }
 
-// Merchant-facing relabeling.
 export function merchantStageLabel(stage: ARStage | string): string {
   const s = normalizeStage(stage);
   switch (s) {
     case "Submitted": return "Receivable Created";
+    case "Buyer Not Verified": return "Buyer Verification Incomplete";
+    case "Review Pending":
     case "Under Review":
     case "Verified":
     case "Buyer Confirmed":
@@ -143,14 +143,16 @@ export function merchantStageLabel(stage: ARStage | string): string {
 }
 
 export type PositionStage =
-  | "Created" | "Review" | "Approved" | "Route Ready" | "Notice Sent"
-  | "Acknowledged" | "Dispute" | "Financing Active" | "Awaiting Repayment"
+  | "Created" | "Verification" | "Review" | "Approved" | "Route Ready"
+  | "Acknowledged" | "Dispute" | "Financing Active"
   | "Settled" | "Closed" | "Rejected";
 
 export function positionStageFor(stage: ARStage | string): PositionStage {
   const s = normalizeStage(stage);
   switch (s) {
     case "Submitted": return "Created";
+    case "Buyer Not Verified": return "Verification";
+    case "Review Pending":
     case "Under Review":
     case "Verified":
     case "Buyer Confirmed":
@@ -159,22 +161,23 @@ export function positionStageFor(stage: ARStage | string): PositionStage {
     case "Rejected": return "Rejected";
     case "Approved":
     case "Settlement Setup": return "Approved";
-    case "Payment Route Ready": return "Route Ready";
-    case "Notice Sent": return "Notice Sent";
+    case "Payment Route Ready":
+    case "Notice Sent": return "Route Ready";
     case "Buyer Acknowledged": return "Acknowledged";
     case "Buyer Dispute": return "Dispute";
-    case "Financing Sent": return "Financing Active";
+    case "Financing Sent":
     case "Awaiting Repayment":
-    case "Payment Overdue": return "Awaiting Repayment";
+    case "Payment Overdue": return "Financing Active";
     case "Settlement Completed":
     case "Settlement Failed": return "Settled";
     case "Closed": return "Closed";
   }
 }
 
-// Visual tone tokens for kanban columns / chips.
 export const STAGE_TONE: Record<ARStage, { bar: string; chip: string }> = {
   "Submitted":            { bar: "border-sky-200/60 bg-sky-50/40",         chip: "text-sky-700" },
+  "Buyer Not Verified":   { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
+  "Review Pending":       { bar: "border-amber-200/60 bg-amber-50/50",     chip: "text-amber-700" },
   "Under Review":         { bar: "border-amber-200/60 bg-amber-50/50",     chip: "text-amber-700" },
   "Details Requested":    { bar: "border-amber-200/60 bg-amber-50/40",     chip: "text-amber-700" },
   "Rejected":             { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
@@ -195,7 +198,6 @@ export const STAGE_TONE: Record<ARStage, { bar: string; chip: string }> = {
   "Closed":               { bar: "border-slate-200/60 bg-slate-50/40",     chip: "text-slate-700" },
 };
 
-// Realistic-looking on-chain identifiers for the demo.
 const HEX = "0123456789abcdef";
 export function fakeWalletAddress(): string {
   return "0x" + Array.from({ length: 40 }, () => HEX[Math.floor(Math.random() * 16)]).join("");
