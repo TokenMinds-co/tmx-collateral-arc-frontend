@@ -450,33 +450,18 @@ function PipelineDetail() {
             </div>
             <div className="p-5 space-y-2.5">
               {(stage === "Submitted" || stage === "Buyer Not Verified") && (
-                <>
-                  <div className="rounded-lg bg-muted/40 border p-3 text-xs space-y-1.5">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Step · Buyer Confirmation</div>
-                    <div className="text-foreground">
-                      The merchant has submitted the receivable with buyer profile, invoice and shipment details (verified merchant-side). Confirm the buyer to move into review.
-                    </div>
-                  </div>
-                  <Button
-                    className="w-full bg-brand-gradient text-white"
-                    disabled={busy}
-                    onClick={async () => {
-                      try {
-                        await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
-                        toast.success("Buyer confirmed — moved to Review");
-                        router.invalidate();
-                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                    }}
-                  >
-                    <ShieldCheck className="size-4 mr-1.5" /> Confirm Buyer
-                  </Button>
-                  <Button variant="outline" className="w-full" onClick={() => openAction("evidence")} disabled={busy}>
-                    <FileQuestion className="size-4 mr-1.5" /> Request Details
-                  </Button>
-                  <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10" onClick={() => openAction("reject")} disabled={busy}>
-                    <X className="size-4 mr-1.5" /> Reject Receivable
-                  </Button>
-                </>
+                <SubmittedBuyerConfirmation
+                  busy={busy}
+                  onSimulate={async () => {
+                    try {
+                      await runVerify.mutateAsync({ arId: ar.id, currentStage: stage, passed: true });
+                      toast.success("Buyer confirmed — moved to Review");
+                      router.invalidate();
+                    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                  }}
+                  onRequestDetails={() => openAction("evidence")}
+                  onReject={() => openAction("reject")}
+                />
               )}
 
               {isReviewable && (
