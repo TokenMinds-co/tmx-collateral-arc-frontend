@@ -497,6 +497,19 @@ function PipelineDetail() {
                   <div className="rounded-lg bg-muted/40 p-3 text-xs">
                     Waiting for buyer to acknowledge or raise a dispute.
                   </div>
+                  <Button
+                    className="w-full bg-success text-white hover:bg-success/90"
+                    onClick={async () => {
+                      try {
+                        await ackBuyer.mutateAsync(ar.id);
+                        toast.success("Buyer acknowledged (simulated)");
+                        router.invalidate();
+                      } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                    }}
+                    disabled={busy}
+                  >
+                    <Check className="size-4 mr-1.5" /> Simulate Buyer Confirmation
+                  </Button>
                   <Button className="w-full bg-brand-gradient text-white" onClick={() => openAction("send-notice")} disabled={busy}>
                     <Mail className="size-4 mr-1.5" /> Resend Notice
                   </Button>
