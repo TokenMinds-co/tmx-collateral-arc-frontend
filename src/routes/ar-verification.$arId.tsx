@@ -47,7 +47,12 @@ function copy(s: string) { navigator.clipboard?.writeText(s); toast.success("Cop
 
 function ARVerificationPage() {
   const { arId } = Route.useParams();
+  const router = useRouter();
   const { data, isLoading } = useAR(arId);
+  const ack = useBuyerAcknowledge();
+  const dispute = useBuyerDispute();
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("");
 
   if (isLoading) return <div className="p-8 text-sm text-muted-foreground">Loading verification…</div>;
   if (!data?.ar) {
@@ -61,10 +66,24 @@ function ARVerificationPage() {
     );
   }
 
-  const { ar, escrow, transactions, merchant, events } = data;
-  const stage = ar.current_stage as ARStage;
+  const { ar, escrow, transactions, merchant, events, settlement } = data;
+  const stage = normalizeStage(ar.current_stage as string);
   const stageIdx = AR_STAGES.indexOf(stage);
   const tone = STAGE_TONE[stage];
+  const canAct = stage === "Notice Sent";
+
+  async function onAck() {
+    try { await ack.mutateAsync(ar.id); toast.success("Receivable acknowledged"); router.invalidate(); }
+    catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
+  async function onDispute() {
+    try {
+      await dispute.mutateAsync({ arId: ar.id, reason: disputeReason });
+      toast.success("Dispute raised");
+      setDisputeOpen(false); setDisputeReason("");
+      router.invalidate();
+    } catch (e: any) { toast.error(e?.message ?? "Failed"); }
+  }
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1500px] mx-auto">
