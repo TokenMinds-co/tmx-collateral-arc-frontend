@@ -1,12 +1,16 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { SectionCard, StatusBadge } from "@/components/portal-shell";
 import {
   ArrowLeft, ShieldCheck, FileCheck, Building2, Users, Wallet,
   Banknote, Activity, ArrowRight, CheckCircle2, Clock, Copy, ExternalLink,
+  Check, AlertTriangle,
 } from "lucide-react";
-import { useAR } from "@/lib/ar-queries";
-import { AR_STAGES, type ARStage, STAGE_TONE } from "@/lib/lifecycle";
+import { useAR, useBuyerAcknowledge, useBuyerDispute } from "@/lib/ar-queries";
+import { AR_STAGES, normalizeStage, type ARStage, STAGE_TONE } from "@/lib/lifecycle";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
