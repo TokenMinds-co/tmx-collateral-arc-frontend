@@ -116,8 +116,9 @@ function MerchantReceivables() {
   const buyers = Array.from(new Set(rows.map(r => r.buyer))).map(v => ({ label: v, value: v }));
   const statuses = Array.from(new Set(rows.map(r => r.status))).map(v => ({ label: v, value: v }));
 
+  const [step2Confirmed, setStep2Confirmed] = useState(false);
   const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim());
-  const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+  const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim()) && step2Confirmed;
   const step3Valid = !!form.buyer.trim();
 
   return (
