@@ -269,13 +269,16 @@ function PipelineDetail() {
           </SectionCard>
 
           <SectionCard title="Receivable Fingerprint" description="Deterministic identifier anchored to invoice + buyer + due date.">
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
-                <Fingerprint className="size-3" /> Receivable fingerprint
+            <div className="rounded-lg border bg-muted/30 p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1.5">
+                  <Fingerprint className="size-3" /> Receivable fingerprint
+                </div>
+                <div className="font-mono text-xs truncate">{fingerprint}</div>
               </div>
-              <button onClick={() => copy(fingerprint)} className="font-mono text-xs hover:text-primary inline-flex items-center gap-2">
-                {fingerprint} <Copy className="size-3" />
-              </button>
+              <Button size="sm" variant="outline" onClick={() => copy(fingerprint)} className="shrink-0">
+                <Copy className="size-3.5 mr-1.5" /> Copy
+              </Button>
             </div>
           </SectionCard>
 
