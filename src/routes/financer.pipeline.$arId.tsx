@@ -28,7 +28,24 @@ import {
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 import { BuyerProfileInline } from "@/components/buyer-profile-inline";
+import { MerchantProfileInline } from "@/components/merchant-profile-inline";
 import { ARVerificationDetails } from "@/components/ar-verification-details";
+
+const ACTION_COPY: Record<string, { title: string; description: string }> = {
+  review: { title: "Start review", description: "Open this receivable for underwriting and verification." },
+  verify: { title: "Run verification", description: "Cross-check invoice against trade data, buyer EDI, and shipping records." },
+  "confirm-buyer": { title: "Record buyer confirmation", description: "Capture the buyer's confirmation of invoice amount, due date, and repayment destination." },
+  "record-assignment": { title: "Record receivable assignment", description: "Log the legal assignment, notice, and buyer acknowledgement." },
+  approve: { title: "Approve financing", description: "Greenlight capital deployment for this receivable. The merchant and buyer will be notified." },
+  reject: { title: "Reject receivable", description: "Decline this receivable. Provide a reason for the merchant." },
+  evidence: { title: "Request additional details", description: "Ask the merchant to upload further documentation before a decision." },
+  "setup-routing": { title: "Configure payment routing", description: "Set the on-chain settlement wallet and buyer payment instructions." },
+  "setup-escrow": { title: "Deploy escrow contract", description: "Lock funds in a smart-contract escrow on the selected network." },
+  "send-financing": { title: "Send financing to merchant", description: "Disburse the advance to the merchant's wallet on-chain." },
+  "record-repayment": { title: "Record buyer repayment", description: "Confirm the buyer's repayment was received in the settlement wallet." },
+  "release-escrow": { title: "Release escrow", description: "Release the buyer-funded escrow to the settlement wallet for distribution." },
+  distribute: { title: "Distribute settlement", description: "Allocate principal, interest, fees, and residual — then close the lifecycle." },
+};
 
 export const Route = createFileRoute("/financer/pipeline/$arId")({
   component: PipelineDetail,
