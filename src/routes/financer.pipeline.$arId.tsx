@@ -195,8 +195,9 @@ function PipelineDetail() {
     }
   }
 
-  const isReviewable = stage === "Submitted" || stage === "Under Review"
+  const isReviewable = stage === "Review Pending" || stage === "Under Review"
     || stage === "Verified" || stage === "Buyer Confirmed" || stage === "Receivable Assigned";
+  const buyerAcknowledged = !!settlement?.buyer_acknowledged_at;
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
