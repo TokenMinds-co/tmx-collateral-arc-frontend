@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/portal-shell";
 import {
   ArrowLeft, Check, X, Send, ShieldCheck, Copy, CheckCircle2,
   ArrowRight, FileQuestion, Activity, Loader2, ExternalLink, Fuel, Hash,
-  Building2, Users, Wallet, Calendar,
+  Building2, Users, Wallet, Calendar, Banknote, LinkIcon,
   Route as RouteIcon, Lock, Fingerprint, AlertTriangle, FileText, Mail, Download,
 } from "lucide-react";
 
