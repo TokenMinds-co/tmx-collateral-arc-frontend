@@ -755,35 +755,61 @@ function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string;
 
 function PaymentRouteSteps({
   stage, buyerAcknowledged, noticeSentAt, busy,
-  onSendNotice, onAck, onSendFinancing,
+  buyerLink, buyerEmail, hasNoticeDoc, hasInstructionDoc,
+  onCopyLink, onSendNotice, onAck, onSendFinancing,
 }: {
   stage: ARStage;
   buyerAcknowledged: boolean;
   noticeSentAt: string | null;
   busy: boolean;
+  buyerLink: string;
+  buyerEmail: string;
+  hasNoticeDoc: boolean;
+  hasInstructionDoc: boolean;
+  onCopyLink: () => void;
   onSendNotice: () => void;
   onAck: () => void;
   onSendFinancing: () => void;
 }) {
-  // Step completion driven by stage
   const step1Done = stage === "Notice Sent" || stage === "Buyer Acknowledged" || !!noticeSentAt;
   const step2Done = stage === "Buyer Acknowledged" || buyerAcknowledged;
-  // Visible steps progressively reveal
   const showStep2 = step1Done;
   const showStep3 = step2Done;
+
+  function fakeDownload(name: string) {
+    const blob = new Blob([`Mock document: ${name}\nGenerated ${new Date().toISOString()}\n`], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`${name} downloaded`);
+  }
 
   return (
     <div className="space-y-0">
       <StepCard
         index={1}
         title="Send Buyer Instructions"
-        hint="Email the notice of assignment and repayment instructions to the buyer."
+        hint={buyerEmail ? `Will be emailed to ${buyerEmail}` : "Email the notice of assignment and repayment instructions to the buyer."}
         done={step1Done}
         active={!step1Done}
         actionLabel="Send to Buyer"
         actionIcon={<Send className="size-4 mr-1.5" />}
         onAction={onSendNotice}
         busy={busy}
+        extras={
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button size="sm" variant="outline" className="text-[11px] h-7" disabled={!hasNoticeDoc && !step1Done} onClick={() => fakeDownload("notice-of-assignment.pdf")}>
+              <Download className="size-3 mr-1" /> Notice of Assignment
+            </Button>
+            <Button size="sm" variant="outline" className="text-[11px] h-7" disabled={!hasInstructionDoc && !step1Done} onClick={() => fakeDownload("payment-instructions.pdf")}>
+              <Download className="size-3 mr-1" /> Payment Instructions
+            </Button>
+            <Button size="sm" variant="outline" className="text-[11px] h-7 col-span-2" onClick={onCopyLink}>
+              <Link2 className="size-3 mr-1" /> Copy Buyer Confirmation Link
+            </Button>
+          </div>
+        }
       />
       {showStep2 && (
         <>
@@ -799,6 +825,16 @@ function PaymentRouteSteps({
             onAction={onAck}
             busy={busy}
             actionClass="bg-success text-white hover:bg-success/90"
+            extras={
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button size="sm" variant="outline" className="text-[11px] h-7" onClick={onCopyLink}>
+                  <Link2 className="size-3 mr-1" /> Copy Link
+                </Button>
+                <Button size="sm" variant="outline" className="text-[11px] h-7" onClick={onSendNotice} disabled={busy}>
+                  <Mail className="size-3 mr-1" /> Resend Instructions
+                </Button>
+              </div>
+            }
           />
         </>
       )}
@@ -815,6 +851,11 @@ function PaymentRouteSteps({
             actionIcon={<Send className="size-4 mr-1.5" />}
             onAction={onSendFinancing}
             busy={busy}
+            extras={
+              <Button size="sm" variant="outline" className="text-[11px] h-7 w-full" onClick={() => fakeDownload("disbursement-sheet.pdf")}>
+                <Download className="size-3 mr-1" /> Download Disbursement Sheet
+              </Button>
+            }
           />
         </>
       )}
