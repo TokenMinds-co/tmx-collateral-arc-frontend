@@ -683,7 +683,7 @@ export function useRecordRepayment() {
       await supabase.from("settlement_config")
         .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
         .eq("ar_id", input.arId);
-      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Buyer repayment received");
+      await advanceStage(input.arId, "Financing Sent", "Settlement Completed", "Buyer repayment received");
     },
     onSuccess: () => invalidateAll(qc),
   });
@@ -720,7 +720,7 @@ export function useReleaseEscrow() {
       await supabase.from("settlement_config")
         .update({ repayment_status: "Received", settlement_status: "Awaiting Distribution" })
         .eq("ar_id", input.arId);
-      await advanceStage(input.arId, "Awaiting Repayment", "Settlement Completed", "Escrow released on-chain");
+      await advanceStage(input.arId, "Financing Sent", "Settlement Completed", "Escrow released on-chain");
     },
     onSuccess: () => invalidateAll(qc),
   });
