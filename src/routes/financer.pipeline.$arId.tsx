@@ -217,7 +217,7 @@ function PipelineDetail() {
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Current Status</div>
-            <div className="px-3 py-1.5 rounded-full bg-brand-gradient text-white text-xs font-semibold shadow-soft">{stage}</div>
+            <div className="px-3 py-1.5 rounded-full bg-brand-gradient text-white text-xs font-semibold shadow-soft">{stageLabel(stage)}</div>
           </div>
         </div>
 
