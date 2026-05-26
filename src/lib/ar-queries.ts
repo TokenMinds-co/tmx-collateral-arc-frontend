@@ -604,7 +604,7 @@ export interface SendFinancingInput {
 export function useSendFinancing() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: SendFinancingInput) => {
+    mutationFn: async (input: SendFinancingInput & { fromStage?: string }) => {
       await chainDelay(6000, 9000);
       const [{ data: financierWallet }, { data: merchantWallet }] = await Promise.all([
         supabase.from("wallets").select("*").eq("user_id", DEMO_FINANCIER_ID).maybeSingle(),
@@ -646,8 +646,10 @@ export function useSendFinancing() {
         from_address: financierWallet?.wallet_address ?? "0xFinancier",
         to_address: merchantWallet?.wallet_address ?? "0xMerchant",
       });
-      await advanceStage(input.arId, "Buyer Acknowledged", "Financing Sent", "Capital transferred to merchant");
-      await advanceStage(input.arId, "Financing Sent", "Awaiting Repayment", "Awaiting buyer repayment");
+      await supabase.from("settlement_config")
+        .update({ repayment_status: "Awaiting Repayment" })
+        .eq("ar_id", input.arId);
+      await advanceStage(input.arId, input.fromStage ?? "Buyer Acknowledged", "Financing Sent", "Capital transferred to merchant · awaiting buyer repayment");
     },
     onSuccess: () => invalidateAll(qc),
   });
