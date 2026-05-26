@@ -347,7 +347,9 @@ function PipelineDetail() {
                 )}
               </div>
             </SectionCard>
+            </div>
           )}
+
 
           <SectionCard title="Counterparties">
             <div className="grid sm:grid-cols-3 gap-3">
