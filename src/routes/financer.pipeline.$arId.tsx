@@ -762,3 +762,130 @@ function Party({ icon, role, name, sub }: { icon: React.ReactNode; role: string;
     </div>
   );
 }
+
+function PaymentRouteSteps({
+  stage, buyerAcknowledged, noticeSentAt, busy,
+  onSendNotice, onAck, onSendFinancing,
+}: {
+  stage: ARStage;
+  buyerAcknowledged: boolean;
+  noticeSentAt: string | null;
+  busy: boolean;
+  onSendNotice: () => void;
+  onAck: () => void;
+  onSendFinancing: () => void;
+}) {
+  // Step completion driven by stage
+  const step1Done = stage === "Notice Sent" || stage === "Buyer Acknowledged" || !!noticeSentAt;
+  const step2Done = stage === "Buyer Acknowledged" || buyerAcknowledged;
+  // Visible steps progressively reveal
+  const showStep2 = step1Done;
+  const showStep3 = step2Done;
+
+  return (
+    <div className="space-y-0">
+      <StepCard
+        index={1}
+        title="Send Buyer Instructions"
+        hint="Email the notice of assignment and repayment instructions to the buyer."
+        done={step1Done}
+        active={!step1Done}
+        actionLabel="Send to Buyer"
+        actionIcon={<Send className="size-4 mr-1.5" />}
+        onAction={onSendNotice}
+        busy={busy}
+      />
+      {showStep2 && (
+        <>
+          <StepArrow />
+          <StepCard
+            index={2}
+            title="Await Buyer Acknowledgement"
+            hint="Waiting for the buyer to confirm the repayment instruction."
+            done={step2Done}
+            active={step1Done && !step2Done}
+            actionLabel="Simulate Buyer Acknowledgement"
+            actionIcon={<Check className="size-4 mr-1.5" />}
+            onAction={onAck}
+            busy={busy}
+            actionClass="bg-success text-white hover:bg-success/90"
+          />
+        </>
+      )}
+      {showStep3 && (
+        <>
+          <StepArrow />
+          <StepCard
+            index={3}
+            title="Send Financing to Merchant"
+            hint="Disburse the advance to the merchant's wallet."
+            done={false}
+            active={step2Done}
+            actionLabel="Send Financing"
+            actionIcon={<Send className="size-4 mr-1.5" />}
+            onAction={onSendFinancing}
+            busy={busy}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function StepArrow() {
+  return (
+    <div className="flex justify-center py-1.5" aria-hidden>
+      <div className="flex flex-col items-center text-muted-foreground/60">
+        <div className="w-px h-3 bg-border" />
+        <ArrowRight className="size-3.5 rotate-90 -my-0.5" />
+        <div className="w-px h-3 bg-border" />
+      </div>
+    </div>
+  );
+}
+
+function StepCard({
+  index, title, hint, done, active, actionLabel, actionIcon, onAction, busy, actionClass,
+}: {
+  index: number;
+  title: string;
+  hint: string;
+  done: boolean;
+  active: boolean;
+  actionLabel: string;
+  actionIcon: React.ReactNode;
+  onAction: () => void;
+  busy: boolean;
+  actionClass?: string;
+}) {
+  return (
+    <div className={cn(
+      "rounded-lg border p-3 space-y-2",
+      done ? "bg-success/5 border-success/30" :
+      active ? "bg-card border-primary/40 shadow-soft" :
+      "bg-muted/30 border-border opacity-70",
+    )}>
+      <div className="flex items-start gap-2.5">
+        <div className={cn(
+          "size-6 rounded-full grid place-items-center text-[11px] font-bold shrink-0",
+          done ? "bg-success text-white" :
+          active ? "bg-brand-gradient text-white" :
+          "bg-muted text-muted-foreground",
+        )}>
+          {done ? <Check className="size-3.5" /> : index}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold leading-tight">{title}</div>
+          <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
+        </div>
+      </div>
+      <Button
+        className={cn("w-full", actionClass ?? "bg-brand-gradient text-white")}
+        disabled={!active || busy}
+        onClick={onAction}
+      >
+        {done ? <><Check className="size-4 mr-1.5" /> Completed</> : <>{actionIcon}{actionLabel}</>}
+      </Button>
+    </div>
+  );
+}
