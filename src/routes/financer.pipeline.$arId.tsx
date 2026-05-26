@@ -69,6 +69,8 @@ function PipelineDetail() {
   const [aMethod, setAMethod] = useState<SettlementMethod>("payment_routing");
 
   const startReview = useStartReview();
+  const runVerify = useRunBuyerVerification();
+  const simulateVerified = useSimulateBuyerVerified();
   const approveAndCreate = useApproveAndCreateRoute();
   const reject = useRejectAR();
   const requestDetails = useRequestDetails();
@@ -80,7 +82,8 @@ function PipelineDetail() {
   const releaseEscrow = useReleaseEscrow();
   const distribute = useDistributeSettlement();
 
-  const busy = startReview.isPending || approveAndCreate.isPending || reject.isPending
+  const busy = startReview.isPending || runVerify.isPending || simulateVerified.isPending
+    || approveAndCreate.isPending || reject.isPending
     || requestDetails.isPending || sendNotice.isPending || ackBuyer.isPending || disputeBuyer.isPending
     || sendFin.isPending || recordRepay.isPending || releaseEscrow.isPending || distribute.isPending;
 
