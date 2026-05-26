@@ -267,9 +267,34 @@ function ARVerificationPage() {
             )}
           </SectionCard>
 
-          <SectionCard title="Quick Actions">
+          <SectionCard title="Buyer Confirmation" description={canAct ? "Confirm or dispute the receivable and repayment instruction." : `Status: ${stage}`}>
+            {settlement?.buyer_payment_instruction && (
+              <div className="rounded-lg border bg-muted/30 p-3 text-xs mb-3">
+                <div className="font-semibold mb-1">Payment instruction</div>
+                {settlement.buyer_payment_instruction}
+              </div>
+            )}
+            {settlement?.settlement_wallet && (
+              <div className="rounded-lg border bg-muted/30 p-3 mb-3">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Payment destination</div>
+                <button onClick={() => copy(settlement.settlement_wallet ?? "")} className="font-mono text-[11px] hover:text-primary inline-flex items-center gap-2 break-all">
+                  {settlement.settlement_wallet}<Copy className="size-3 shrink-0" />
+                </button>
+              </div>
+            )}
             <div className="grid gap-2">
-              <Button asChild className="bg-brand-gradient text-white">
+              <Button className="bg-success text-white hover:bg-success/90" disabled={!canAct || ack.isPending} onClick={onAck}>
+                <Check className="size-4 mr-1.5" /> {stage === "Buyer Acknowledged" ? "Acknowledged" : "Acknowledge"}
+              </Button>
+              <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" disabled={!canAct} onClick={() => setDisputeOpen(true)}>
+                <AlertTriangle className="size-4 mr-1.5" /> Raise Dispute
+              </Button>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Internal Actions">
+            <div className="grid gap-2">
+              <Button asChild variant="outline">
                 <Link to="/financer/pipeline/$arId" params={{ arId: ar.ar_number }}>
                   <ShieldCheck className="size-4 mr-1.5" /> Open in Pipeline
                 </Link>
@@ -281,16 +306,23 @@ function ARVerificationPage() {
                   </Link>
                 </Button>
               )}
-              <Button asChild variant="outline">
-                <Link to="/financer/transactions"><Activity className="size-4 mr-1.5" /> Transactions</Link>
-              </Button>
-              <Button variant="outline" className="text-muted-foreground">
-                <ExternalLink className="size-4 mr-1.5" /> Export audit pack
-              </Button>
             </div>
           </SectionCard>
         </aside>
       </div>
+
+      <Dialog open={disputeOpen} onOpenChange={setDisputeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Raise a dispute</DialogTitle>
+          </DialogHeader>
+          <Textarea rows={4} value={disputeReason} onChange={e => setDisputeReason(e.target.value)} placeholder="Describe the issue with this receivable or payment instruction…" />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisputeOpen(false)}>Cancel</Button>
+            <Button className="bg-destructive text-destructive-foreground" onClick={onDispute} disabled={dispute.isPending}>Submit dispute</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
