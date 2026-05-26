@@ -35,7 +35,6 @@ export const DISPLAY_STAGES: ARStage[] = [
   "Under Review",
   "Approved",
   "Payment Route Ready",
-  "Notice Sent",
   "Buyer Acknowledged",
   "Financing Sent",
   "Awaiting Repayment",
@@ -62,7 +61,8 @@ export function displayStageFor(stage: ARStage | string): ARStage {
   const s = normalizeStage(stage);
   if (s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned") return "Under Review";
   if (s === "Settlement Setup") return "Payment Route Ready";
-  if (s === "Buyer Dispute") return "Notice Sent";
+  if (s === "Buyer Dispute") return "Payment Route Ready";
+  if (s === "Notice Sent") return "Payment Route Ready";
   if (s === "Details Requested") return "Under Review";
   if (s === "Rejected") return "Under Review";
   if (s === "Payment Overdue") return "Awaiting Repayment";

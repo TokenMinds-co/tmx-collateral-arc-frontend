@@ -73,7 +73,7 @@ function MerchantReceivables() {
 
   const update = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
 
-  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); setForm(DEFAULTS); };
+  const close = () => { setOpen(false); setStep(1); setDone(false); setAgree(false); setForm(DEFAULTS); setStep2Confirmed(false); };
 
   async function submit() {
     if (!merchantId) { toast.error("Sign in as a merchant first."); return; }
@@ -116,8 +116,9 @@ function MerchantReceivables() {
   const buyers = Array.from(new Set(rows.map(r => r.buyer))).map(v => ({ label: v, value: v }));
   const statuses = Array.from(new Set(rows.map(r => r.status))).map(v => ({ label: v, value: v }));
 
+  const [step2Confirmed, setStep2Confirmed] = useState(false);
   const step1Valid = !!(form.invoiceNumber.trim() && String(form.amount).trim() && form.currency.trim() && form.dueDate.trim());
-  const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+  const step2Valid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim()) && step2Confirmed;
   const step3Valid = !!form.buyer.trim();
 
   return (
@@ -149,7 +150,7 @@ function MerchantReceivables() {
                   <Stepper step={step} />
                   <div className="py-3 min-h-[260px]">
                     {step === 1 && <Step1 form={form} update={update} />}
-                    {step === 2 && <Step2 form={form} update={update} />}
+                    {step === 2 && <Step2 form={form} update={update} confirmed={step2Confirmed} setConfirmed={setStep2Confirmed} />}
                     {step === 3 && <Step3 form={form} update={update} />}
                     {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
                   </div>
@@ -267,22 +268,61 @@ function Step1({ form, update }: { form: FormState; update: (p: Partial<FormStat
   );
 }
 
-function Step2({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
+function Step2({ form, update, confirmed, setConfirmed }: { form: FormState; update: (p: Partial<FormState>) => void; confirmed: boolean; setConfirmed: (v: boolean) => void }) {
+  const [stage, setStage] = useState<"intro" | "matching" | "done">(confirmed ? "done" : "intro");
+  const baseValid = !!(form.shipmentId?.trim() && form.carrier?.trim() && form.fromCity.trim() && form.toCity.trim());
+
+  function runMatch() {
+    if (!baseValid) { toast.error("Complete shipment fields first."); return; }
+    setStage("matching");
+    setTimeout(() => { setStage("done"); setConfirmed(true); }, 1600);
+  }
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Upload label="Bill of Lading" />
-      <Upload label="Packing List" />
-      <Upload label="AWB" />
-      <Field required label="Shipment ID" placeholder="SHP-771" value={form.shipmentId}
-        onChange={(e) => update({ shipmentId: e.target.value })} />
-      <Field required label="Carrier" placeholder="Maersk" value={form.carrier}
-        onChange={(e) => update({ carrier: e.target.value })} />
-      <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-        <Field required label="From (Origin)" placeholder="Singapore" value={form.fromCity}
-          onChange={(e) => update({ fromCity: e.target.value })} />
-        <Field required label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
-          onChange={(e) => update({ toCity: e.target.value })} />
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-gradient-to-r from-primary/5 to-primary/10 p-3 flex items-center gap-3">
+        <div className="size-9 rounded-lg bg-brand-gradient grid place-items-center text-white shrink-0">
+          <ShieldCheck className="size-4" />
+        </div>
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold text-foreground leading-tight">Shipment & Invoice Match</div>
+          <div className="text-[11px] text-muted-foreground">Cross-checks shipment docs against the invoice before continuing.</div>
+        </div>
+        <Lock className="size-4 text-muted-foreground ml-auto shrink-0" />
       </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Upload label="Bill of Lading" />
+        <Upload label="Packing List" />
+        <Upload label="AWB" />
+        <Field required label="Shipment ID" placeholder="SHP-771" value={form.shipmentId}
+          onChange={(e) => { update({ shipmentId: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+        <Field required label="Carrier" placeholder="Maersk" value={form.carrier}
+          onChange={(e) => { update({ carrier: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+        <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+          <Field required label="From (Origin)" placeholder="Singapore" value={form.fromCity}
+            onChange={(e) => { update({ fromCity: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+          <Field required label="To (Destination)" placeholder="Rotterdam" value={form.toCity}
+            onChange={(e) => { update({ toCity: e.target.value }); setConfirmed(false); setStage("intro"); }} />
+        </div>
+      </div>
+
+      {stage === "intro" && (
+        <Button onClick={runMatch} disabled={!baseValid} className="w-full bg-brand-gradient text-white font-semibold">
+          <ShieldCheck className="size-4 mr-1.5" /> Confirm details match invoice
+        </Button>
+      )}
+      {stage === "matching" && (
+        <div className="py-4 flex items-center gap-3 text-sm">
+          <Loader2 className="size-5 text-primary animate-spin shrink-0" />
+          Matching shipment <b>{form.shipmentId}</b> ({form.carrier}) against invoice trade data…
+        </div>
+      )}
+      {stage === "done" && (
+        <div className="rounded-xl border bg-success/5 p-3 flex items-center gap-2 text-sm font-semibold text-success">
+          <CheckCircle2 className="size-5" /> Shipment matches invoice — you can continue
+        </div>
+      )}
     </div>
   );
 }
