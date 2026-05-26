@@ -667,12 +667,6 @@ const BLOCKCHAIN_STEPS: Record<string, string[]> = {
     "Creating buyer payment instruction",
     "Anchoring payment route",
   ],
-  "send-notice": [
-    "Composing buyer notice",
-    "Signing notice with TMX key",
-    "Dispatching to buyer email",
-    "Publishing buyer link",
-  ],
   "send-financing": [
     "Locking financier wallet nonce",
     "Estimating gas + bridge fees",
