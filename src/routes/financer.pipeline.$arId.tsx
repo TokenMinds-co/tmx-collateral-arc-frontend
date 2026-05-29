@@ -63,20 +63,23 @@ import {
   useRejectAR,
   useRequestDetails,
   useSendBuyerNotice,
-  useBuyerAcknowledge,
   useBuyerDispute,
   useSendFinancing,
   useRecordRepayment,
   useReleaseEscrow,
   useDistributeSettlement,
   useRunBuyerVerification,
-  useSimulateBuyerVerified,
   useSendBuyerConfirmation,
+  useResendBuyerInstructions,
 } from "@/lib/ar-queries";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 import { BuyerProfileInline } from "@/components/buyer-profile-inline";
 import { MerchantProfileInline } from "@/components/merchant-profile-inline";
 import { ARVerificationDetails } from "@/components/ar-verification-details";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount, useBalance, useSendTransaction, useSwitchChain } from "wagmi";
+import { parseUnits } from "viem";
+import { arcTestnet } from "@/lib/wagmi";
 
 const ACTION_COPY: Record<string, { title: string; description: string }> = {
   review: { title: "Start review", description: "Open this receivable for underwriting." },
@@ -153,14 +156,13 @@ function PipelineDetail() {
 
   const startReview = useStartReview();
   const runVerify = useRunBuyerVerification();
-  const simulateVerified = useSimulateBuyerVerified();
   const approveAndCreate = useApproveAndCreateRoute();
   const reject = useRejectAR();
   const requestDetails = useRequestDetails();
   const sendNotice = useSendBuyerNotice();
-  const ackBuyer = useBuyerAcknowledge();
   const disputeBuyer = useBuyerDispute();
   const sendFin = useSendFinancing();
+  const resendInstructions = useResendBuyerInstructions();
   const recordRepay = useRecordRepayment();
   const releaseEscrow = useReleaseEscrow();
   const distribute = useDistributeSettlement();
@@ -168,14 +170,13 @@ function PipelineDetail() {
   const busy =
     startReview.isPending ||
     runVerify.isPending ||
-    simulateVerified.isPending ||
     approveAndCreate.isPending ||
     reject.isPending ||
     requestDetails.isPending ||
     sendNotice.isPending ||
-    ackBuyer.isPending ||
     disputeBuyer.isPending ||
     sendFin.isPending ||
+    resendInstructions.isPending ||
     recordRepay.isPending ||
     releaseEscrow.isPending ||
     distribute.isPending;
@@ -335,7 +336,13 @@ function PipelineDetail() {
     stage === "Verified" ||
     stage === "Buyer Confirmed" ||
     stage === "Receivable Assigned";
-  const buyerAcknowledged = !!settlement?.buyer_acknowledged_at;
+
+  // Repayment progress (computed from on-chain buyer_repayment transactions)
+  const repayTxs = transactions.filter((tx) => tx.tx_type === "buyer_repayment");
+  const totalRepaid = repayTxs.reduce((sum, tx) => sum + Number(tx.amount), 0);
+  const requiredAmount = Number(ar.financing_amount);
+  const repaidPct = requiredAmount > 0 ? Math.min(100, (totalRepaid / requiredAmount) * 100) : 0;
+  const isPaidInFull = totalRepaid >= requiredAmount && requiredAmount > 0;
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -693,27 +700,114 @@ function PipelineDetail() {
 
           <SectionCard
             title="Activity Timeline"
-            description="Lifecycle events for this receivable."
+            description="Lifecycle events and repayment activity for this receivable."
           >
-            {(data.events ?? []).length === 0 ? (
-              <div className="text-xs text-muted-foreground italic">No events yet.</div>
-            ) : (
-              <ol className="relative border-l border-border ml-2 space-y-3">
-                {(data.events ?? []).map((ev) => (
-                  <li key={ev.id} className="ml-3 relative">
-                    <span className="absolute -left-[14px] top-1 size-2.5 rounded-full bg-primary" />
-                    <div className="text-[11px] text-muted-foreground">
-                      {new Date(ev.created_at).toLocaleString()}
-                    </div>
-                    <div className="text-sm font-medium">
-                      {ev.from_stage ? `${ev.from_stage} → ` : ""}
-                      {ev.to_stage}
-                    </div>
-                    {ev.note && <div className="text-xs text-muted-foreground">{ev.note}</div>}
-                  </li>
-                ))}
-              </ol>
-            )}
+            {(() => {
+              type TimelineItem =
+                | {
+                    kind: "event";
+                    id: string;
+                    created_at: string;
+                    from_stage?: string;
+                    to_stage: string;
+                    note?: string;
+                  }
+                | {
+                    kind: "tx";
+                    id: string;
+                    created_at: string;
+                    tx_type: string;
+                    tx_hash: string;
+                    amount: number;
+                    status: string;
+                  };
+
+              const eventItems: TimelineItem[] = (data.events ?? []).map((ev) => ({
+                kind: "event" as const,
+                id: `ev-${ev.id}`,
+                created_at: ev.created_at,
+                from_stage: ev.from_stage ?? undefined,
+                to_stage: ev.to_stage,
+                note: ev.note ?? undefined,
+              }));
+
+              const txItems: TimelineItem[] = transactions.map((tx) => ({
+                kind: "tx" as const,
+                id: `tx-${tx.id}`,
+                created_at: tx.created_at,
+                tx_type: tx.tx_type,
+                tx_hash: tx.tx_hash,
+                amount: Number(tx.amount),
+                status: tx.status,
+              }));
+
+              const combined = [...eventItems, ...txItems].sort(
+                (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+              );
+
+              if (combined.length === 0) {
+                return <div className="text-xs text-muted-foreground italic">No events yet.</div>;
+              }
+
+              return (
+                <ol className="relative border-l border-border ml-2 space-y-3">
+                  {combined.map((item) => (
+                    <li key={item.id} className="ml-3 relative">
+                      {item.kind === "tx" ? (
+                        <span className="absolute -left-3.5 top-1 size-2.5 rounded-full bg-emerald-500" />
+                      ) : (
+                        <span className="absolute -left-3.5 top-1 size-2.5 rounded-full bg-primary" />
+                      )}
+                      <div className="text-[11px] text-muted-foreground">
+                        {new Date(item.created_at).toLocaleString()}
+                      </div>
+                      {item.kind === "event" ? (
+                        <>
+                          <div className="text-sm font-medium">
+                            {item.from_stage ? `${item.from_stage} → ` : ""}
+                            {item.to_stage}
+                          </div>
+                          {item.note && (
+                            <div className="text-xs text-muted-foreground">{item.note}</div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-sm font-medium flex items-center gap-1.5">
+                            <Banknote className="size-3.5 text-emerald-600 shrink-0" />
+                            {item.tx_type}
+                            <span className="font-semibold text-emerald-700">
+                              ${item.amount.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                            <span className="font-mono truncate max-w-40">
+                              {item.tx_hash.slice(0, 10)}…{item.tx_hash.slice(-6)}
+                            </span>
+                            <a
+                              href={`https://testnet.arcscan.app/tx/${item.tx_hash}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                            >
+                              <ExternalLink className="size-2.5" /> View
+                            </a>
+                            <span
+                              className={cn(
+                                "ml-auto",
+                                item.status === "Confirmed" ? "text-emerald-600" : "text-amber-600",
+                              )}
+                            >
+                              {item.status}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              );
+            })()}
           </SectionCard>
         </div>
 
@@ -786,7 +880,6 @@ function PipelineDetail() {
                 stage === "Buyer Acknowledged") && (
                 <PaymentRouteSteps
                   stage={stage}
-                  buyerAcknowledged={buyerAcknowledged}
                   noticeSentAt={settlement?.notice_sent_at ?? null}
                   busy={busy}
                   buyerLink={buyerLink}
@@ -795,16 +888,30 @@ function PipelineDetail() {
                   hasInstructionDoc={!!settlement?.buyer_payment_instruction}
                   onCopyLink={() => copy(buyerLink)}
                   onSendNotice={() => openAction("send-notice")}
-                  onAck={async () => {
+                  onResendInstructions={async () => {
                     try {
-                      await ackBuyer.mutateAsync(ar.id);
-                      toast.success("Buyer acknowledged (simulated)");
+                      await resendInstructions.mutateAsync(ar.id);
+                      toast.success("Payment instructions resent to buyer");
                       router.invalidate();
                     } catch (e: any) {
-                      toast.error(e?.message ?? "Failed");
+                      toast.error(e?.message ?? "Failed to resend instructions");
                     }
                   }}
-                  onSendFinancing={() => openAction("send-financing")}
+                  financingAmount={Number(ar.financing_amount)}
+                  settlementWallet={settlement?.settlement_wallet ?? null}
+                  onSendFinancing={async (txHash: string) => {
+                    await sendFin.mutateAsync({
+                      arId: ar.id,
+                      merchantId: ar.merchant_id,
+                      amount: Number(ar.financing_amount),
+                      apr: Number(ar.apr),
+                      escrowId: escrow?.id ?? null,
+                      fromStage: stage,
+                      txHash,
+                    });
+                    toast.success("Financing sent to merchant");
+                    router.invalidate();
+                  }}
                 />
               )}
 
@@ -839,9 +946,42 @@ function PipelineDetail() {
 
               {(stage === "Financing Sent" || stage === "Awaiting Repayment") && (
                 <>
-                  <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1">
-                    <div>Capital sent to merchant. Monitoring buyer repayment.</div>
-                    <div className="text-[10px] text-muted-foreground">Last checked just now</div>
+                  {/* Repayment progress */}
+                  <div className="rounded-lg bg-muted/40 border border-border p-3 text-xs space-y-2">
+                    <div className="flex items-center justify-between font-medium">
+                      <span>Repayment progress</span>
+                      {isPaidInFull ? (
+                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
+                          <CheckCircle2 className="size-3" /> Paid in Full
+                        </span>
+                      ) : (
+                        <span className="tabular-nums text-muted-foreground">
+                          {new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(totalRepaid)}
+                          {" / "}
+                          {new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(requiredAmount)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="h-1.5 bg-border rounded-full overflow-hidden">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-500",
+                          isPaidInFull ? "bg-emerald-500" : "bg-primary",
+                        )}
+                        style={{ width: `${repaidPct}%` }}
+                      />
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {isPaidInFull
+                        ? "Repaid in full — advancing to settlement."
+                        : `Checking every 5s · ${repayTxs.length} payment${repayTxs.length !== 1 ? "s" : ""} received`}
+                    </div>
                   </div>
                   {settlement?.settlement_wallet && (
                     <Button
@@ -865,16 +1005,15 @@ function PipelineDetail() {
                     <Mail className="size-4 mr-1.5" /> Resend Payment Instructions
                   </Button>
                   <Button
-                    variant="secondary"
-                    className="w-full"
+                    className="w-full bg-brand-gradient text-white"
                     onClick={() =>
                       openAction(
                         method === "escrow" && escrow ? "release-escrow" : "record-repayment",
                       )
                     }
-                    disabled={busy}
+                    disabled={busy || !isPaidInFull}
                   >
-                    <Banknote className="size-4 mr-1.5" /> Record Manual Payment
+                    <CheckCircle2 className="size-4 mr-1.5" /> Mark as Settlement Completed
                   </Button>
                 </>
               )}
@@ -1174,7 +1313,6 @@ function Party({
 
 function PaymentRouteSteps({
   stage,
-  buyerAcknowledged,
   noticeSentAt,
   busy,
   buyerLink,
@@ -1183,11 +1321,12 @@ function PaymentRouteSteps({
   hasInstructionDoc,
   onCopyLink,
   onSendNotice,
-  onAck,
   onSendFinancing,
+  onResendInstructions,
+  financingAmount,
+  settlementWallet,
 }: {
   stage: ARStage;
-  buyerAcknowledged: boolean;
   noticeSentAt: string | null;
   busy: boolean;
   buyerLink: string;
@@ -1196,13 +1335,50 @@ function PaymentRouteSteps({
   hasInstructionDoc: boolean;
   onCopyLink: () => void;
   onSendNotice: () => void;
-  onAck: () => void;
-  onSendFinancing: () => void;
+  onSendFinancing: (txHash: string) => Promise<void>;
+  onResendInstructions: () => Promise<void>;
+  financingAmount: number;
+  settlementWallet: string | null;
 }) {
+  const { isConnected, chainId, address } = useAccount();
+  const { sendTransactionAsync, isPending: isSendingTx } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
+  const { data: balanceData } = useBalance({ address, chainId: arcTestnet.id });
+
+  // Native USDC on Arc has 18 decimals
+  const usdcBalance = balanceData ? Number(balanceData.value) / 1e18 : null;
+  const hasInsufficientBalance =
+    usdcBalance !== null && isConnected && usdcBalance < financingAmount;
+
+  async function handleSendFinancing() {
+    if (!isConnected) {
+      toast.error("Please connect your wallet first");
+      return;
+    }
+    if (!settlementWallet) {
+      toast.error("No settlement wallet configured");
+      return;
+    }
+    try {
+      if (chainId !== arcTestnet.id) {
+        await switchChainAsync({ chainId: arcTestnet.id });
+      }
+      const amountUnits = parseUnits(financingAmount.toFixed(18), 18);
+      const txHash = await sendTransactionAsync({
+        to: settlementWallet as `0x${string}`,
+        value: amountUnits,
+        chainId: arcTestnet.id,
+      });
+      await onSendFinancing(txHash);
+    } catch (e: any) {
+      if (e?.code !== 4001 && e?.name !== "UserRejectedRequestError") {
+        toast.error(e?.message ?? "Transaction failed");
+      }
+    }
+  }
+
   const step1Done = stage === "Notice Sent" || stage === "Buyer Acknowledged" || !!noticeSentAt;
-  const step2Done = stage === "Buyer Acknowledged" || buyerAcknowledged;
   const showStep2 = step1Done;
-  const showStep3 = step2Done;
 
   function fakeDownload(name: string) {
     const blob = new Blob([`Mock document: ${name}\nGenerated ${new Date().toISOString()}\n`], {
@@ -1261,6 +1437,17 @@ function PaymentRouteSteps({
             >
               <Link2 className="size-3 mr-1" /> Copy Buyer Confirmation Link
             </Button>
+            {step1Done && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-[11px] h-7 col-span-2"
+                onClick={() => void onResendInstructions()}
+                disabled={busy}
+              >
+                <Mail className="size-3 mr-1" /> Resend Instructions
+              </Button>
+            )}
           </div>
         }
       />
@@ -1269,61 +1456,67 @@ function PaymentRouteSteps({
           <StepArrow />
           <StepCard
             index={2}
-            title="Await Buyer Acknowledgement"
-            hint="Waiting for the buyer to confirm the repayment instruction."
-            done={step2Done}
-            active={step1Done && !step2Done}
-            actionLabel="Simulate Buyer Acknowledgement"
-            actionIcon={<Check className="size-4 mr-1.5" />}
-            onAction={onAck}
-            busy={busy}
-            actionClass="bg-success text-white hover:bg-success/90"
+            title="Send Financing to Merchant"
+            hint={
+              isConnected
+                ? `Send ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(financingAmount)} USDC to merchant on Arc Testnet.${
+                    hasInsufficientBalance ? " Insufficient balance." : ""
+                  }`
+                : "Connect your wallet to disburse the advance to the merchant."
+            }
+            done={false}
+            active={step1Done}
+            actionLabel={isSendingTx ? "Sending…" : "Send Financing"}
+            actionIcon={
+              isSendingTx ? (
+                <Loader2 className="size-4 mr-1.5 animate-spin" />
+              ) : (
+                <Send className="size-4 mr-1.5" />
+              )
+            }
+            onAction={() => {
+              void handleSendFinancing();
+            }}
+            busy={busy || isSendingTx || !isConnected || hasInsufficientBalance}
             extras={
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="space-y-2">
+                {!isConnected && (
+                  <div className="rounded-lg border bg-amber-50/60 border-amber-200 p-2 flex flex-col items-start gap-2">
+                    <p className="text-[11px] text-amber-800">
+                      Connect your wallet to send USDC on Arc Testnet.
+                    </p>
+                    <ConnectButton />
+                  </div>
+                )}
+                {isConnected && (
+                  <div
+                    className={cn(
+                      "rounded-lg border p-2 flex items-center justify-between text-[11px]",
+                      hasInsufficientBalance
+                        ? "bg-rose-50 border-rose-200 text-rose-800"
+                        : "bg-muted/50 border-border text-muted-foreground",
+                    )}
+                  >
+                    <span>Wallet USDC</span>
+                    <span className="font-semibold tabular-nums">
+                      {usdcBalance !== null
+                        ? new Intl.NumberFormat("en-US", {
+                            style: "currency",
+                            currency: "USD",
+                          }).format(usdcBalance)
+                        : "—"}
+                    </span>
+                  </div>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
-                  className="text-[11px] h-7"
-                  onClick={onCopyLink}
+                  className="text-[11px] h-7 w-full"
+                  onClick={() => fakeDownload("disbursement-sheet.pdf")}
                 >
-                  <Link2 className="size-3 mr-1" /> Copy Link
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-[11px] h-7"
-                  onClick={onSendNotice}
-                  disabled={busy}
-                >
-                  <Mail className="size-3 mr-1" /> Resend Instructions
+                  <Download className="size-3 mr-1" /> Download Disbursement Sheet
                 </Button>
               </div>
-            }
-          />
-        </>
-      )}
-      {showStep3 && (
-        <>
-          <StepArrow />
-          <StepCard
-            index={3}
-            title="Send Financing to Merchant"
-            hint="Disburse the advance to the merchant's wallet."
-            done={false}
-            active={step2Done}
-            actionLabel="Send Financing"
-            actionIcon={<Send className="size-4 mr-1.5" />}
-            onAction={onSendFinancing}
-            busy={busy}
-            extras={
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-[11px] h-7 w-full"
-                onClick={() => fakeDownload("disbursement-sheet.pdf")}
-              >
-                <Download className="size-3 mr-1" /> Download Disbursement Sheet
-              </Button>
             }
           />
         </>
@@ -1362,9 +1555,9 @@ function StepCard({
   hint: string;
   done: boolean;
   active: boolean;
-  actionLabel: string;
-  actionIcon: React.ReactNode;
-  onAction: () => void;
+  actionLabel?: string;
+  actionIcon?: React.ReactNode;
+  onAction?: () => void;
   busy: boolean;
   actionClass?: string;
   extras?: React.ReactNode;
@@ -1398,22 +1591,28 @@ function StepCard({
           <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
         </div>
       </div>
-      <Button
-        className={cn("w-full", actionClass ?? "bg-brand-gradient text-white")}
-        disabled={!active || busy}
-        onClick={onAction}
-      >
-        {done ? (
-          <>
-            <Check className="size-4 mr-1.5" /> Completed
-          </>
-        ) : (
-          <>
-            {actionIcon}
-            {actionLabel}
-          </>
-        )}
-      </Button>
+      {done ? (
+        <Button
+          className="w-full bg-success/10 text-success border border-success/30 cursor-default"
+          disabled
+        >
+          <Check className="size-4 mr-1.5" /> Completed
+        </Button>
+      ) : actionLabel ? (
+        <Button
+          className={cn("w-full", actionClass ?? "bg-brand-gradient text-white")}
+          disabled={!active || busy}
+          onClick={onAction}
+        >
+          {actionIcon}
+          {actionLabel}
+        </Button>
+      ) : active ? (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <Loader2 className="size-3.5 animate-spin shrink-0" />
+          Waiting for buyer response…
+        </div>
+      ) : null}
       {extras && <div className="pt-1">{extras}</div>}
     </div>
   );

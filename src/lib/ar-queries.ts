@@ -173,11 +173,15 @@ export function useAR(arNumber: string) {
         assignment: ReceivableAssignmentRow | null;
       } | null>(`/api/v1/ar/${arNumber}`),
     enabled: !!arNumber,
-    // Poll every 5 s while awaiting an external actor (buyer confirmation, etc.)
+    // Poll every 5 s while awaiting an external actor (buyer confirmation, repayment, etc.)
     refetchInterval: (query) => {
       const stage = query.state.data?.ar?.current_stage;
       const waitingForExternal =
-        stage === "Submitted" || stage === "Notice_Sent" || stage === "Escrow_Shared_With_Buyer";
+        stage === "Submitted" ||
+        stage === "Notice_Sent" ||
+        stage === "Escrow_Shared_With_Buyer" ||
+        stage === "Financing_Sent" ||
+        stage === "Financing Sent";
       return waitingForExternal ? 5000 : false;
     },
   });
@@ -499,6 +503,17 @@ export function useSendBuyerNotice() {
   });
 }
 
+export function useResendBuyerInstructions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (arId: string) =>
+      apiFetch<{ sent: boolean; to: string }>(`/api/v1/ar/${arId}/resend-buyer-instructions`, {
+        method: "POST",
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
 export function useBuyerAcknowledge() {
   const qc = useQueryClient();
   return useMutation({
@@ -592,6 +607,7 @@ export interface SendFinancingInput {
   amount: number;
   apr: number;
   escrowId?: string | null;
+  txHash?: string;
 }
 
 export function useSendFinancing() {
@@ -606,6 +622,7 @@ export function useSendFinancing() {
           apr: rest.apr,
           escrowId: rest.escrowId ?? null,
           fromStage,
+          txHash: rest.txHash ?? undefined,
         }),
       }),
     onSuccess: () => invalidateAll(qc),

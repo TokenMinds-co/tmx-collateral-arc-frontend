@@ -1,15 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ExternalLink,
-  Loader2,
-  Wallet,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-} from "lucide-react";
+import { ExternalLink, Loader2, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useAccount, useSendTransaction, useSwitchChain, useBalance } from "wagmi";
+import { parseUnits } from "viem";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { arcTestnet } from "@/lib/wagmi";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -17,20 +14,8 @@ const API_BASE =
   (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_API_URL) ||
   "http://localhost:8000";
 
-/** Polygon Mainnet */
-const POLYGON_CHAIN_ID = "0x89";
-const POLYGON_CHAIN_PARAMS = {
-  chainId: POLYGON_CHAIN_ID,
-  chainName: "Polygon Mainnet",
-  nativeCurrency: { name: "MATIC", symbol: "MATIC", decimals: 18 },
-  rpcUrls: ["https://polygon-rpc.com"],
-  blockExplorerUrls: ["https://polygonscan.com"],
-};
-
-/** USDC on Polygon — 6 decimals */
-const USDC_ADDRESS = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
-const USDC_DECIMALS = 6;
-const POLYGONSCAN_TX = "https://polygonscan.com/tx/";
+/** Arc Testnet block explorer */
+const ARC_EXPLORER_TX = "https://testnet.arcscan.app/tx/";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,18 +47,6 @@ export const Route = createFileRoute("/pay/$token")({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function pad32(hex: string): string {
-  return hex.replace("0x", "").padStart(64, "0");
-}
-
-/** Encode ERC-20 transfer(address,uint256) calldata */
-function encodeTransfer(to: string, amountInUnits: bigint): string {
-  const selector = "a9059cbb";
-  const toHex = pad32(to);
-  const amountHex = pad32(amountInUnits.toString(16));
-  return "0x" + selector + toHex + amountHex;
-}
-
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 }
@@ -91,11 +64,16 @@ function BuyerPaymentPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
-  const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [lastTxHash, setLastTxHash] = useState<string | null>(null);
+
+  // wagmi hooks
+  const { address, isConnected, chainId } = useAccount();
+  const { sendTransactionAsync } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
+  const { data: walletBalance } = useBalance({ address, chainId: arcTestnet.id });
 
   // ── Fetch payment details ─────────────────────────────────────────────────
 
@@ -122,53 +100,10 @@ function BuyerPaymentPage() {
     fetchDetails();
   }, [fetchDetails]);
 
-  // ── Wallet connection ─────────────────────────────────────────────────────
-
-  async function connectWallet() {
-    if (typeof window === "undefined" || !(window as any).ethereum) {
-      alert("MetaMask or a Web3 wallet is required. Please install MetaMask and refresh.");
-      return;
-    }
-    const eth = (window as any).ethereum;
-    try {
-      const accounts: string[] = await eth.request({ method: "eth_requestAccounts" });
-      setWalletAddress(accounts[0] ?? null);
-    } catch (e: any) {
-      setPayError(e?.message ?? "Wallet connection cancelled");
-    }
-  }
-
-  // ── Switch to Polygon ─────────────────────────────────────────────────────
-
-  async function ensurePolygon(): Promise<boolean> {
-    const eth = (window as any).ethereum;
-    const chainId: string = await eth.request({ method: "eth_chainId" });
-    if (chainId === POLYGON_CHAIN_ID) return true;
-    try {
-      await eth.request({
-        method: "wallet_switchEthereumChain",
-        params: [{ chainId: POLYGON_CHAIN_ID }],
-      });
-      return true;
-    } catch (switchError: any) {
-      if (switchError.code === 4902) {
-        try {
-          await eth.request({ method: "wallet_addEthereumChain", params: [POLYGON_CHAIN_PARAMS] });
-          return true;
-        } catch {
-          setPayError("Failed to add Polygon network. Please add it manually in MetaMask.");
-          return false;
-        }
-      }
-      setPayError("Please switch your wallet to the Polygon network.");
-      return false;
-    }
-  }
-
-  // ── Send USDC payment ─────────────────────────────────────────────────────
+  // ── Send USDC payment (native on Arc) ──────────────────────────────────────
 
   async function handlePay() {
-    if (!details || !walletAddress) return;
+    if (!details || !isConnected || !address) return;
     const merchantWallet = details.merchant_wallet;
     if (!merchantWallet) {
       setPayError("Merchant wallet address not configured. Contact support.");
@@ -189,29 +124,18 @@ function BuyerPaymentPage() {
     setPaying(true);
 
     try {
-      const eth = (window as any).ethereum;
-      if (!eth) throw new Error("No Web3 wallet found");
-
-      const onPolygon = await ensurePolygon();
-      if (!onPolygon) {
-        setPaying(false);
-        return;
+      // Switch to Arc Testnet if needed
+      if (chainId !== arcTestnet.id) {
+        await switchChainAsync({ chainId: arcTestnet.id });
       }
 
-      // Convert to USDC units (6 decimals)
-      const amountUnits = BigInt(Math.round(amountNum * 10 ** USDC_DECIMALS));
-      const data = encodeTransfer(merchantWallet, amountUnits);
+      // USDC is native on Arc — 18 decimals (like ETH)
+      const amountUnits = parseUnits(amountNum.toFixed(18), 18);
 
-      const txHash: string = await eth.request({
-        method: "eth_sendTransaction",
-        params: [
-          {
-            from: walletAddress,
-            to: USDC_ADDRESS,
-            data,
-            // Let wallet estimate gas
-          },
-        ],
+      const txHash = await sendTransactionAsync({
+        to: merchantWallet as `0x${string}`,
+        value: amountUnits,
+        chainId: arcTestnet.id,
       });
 
       setLastTxHash(txHash);
@@ -220,13 +144,12 @@ function BuyerPaymentPage() {
       await fetch(`${API_BASE}/api/public/pay/${token}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tx_hash: txHash, amount: amountNum, from_address: walletAddress }),
+        body: JSON.stringify({ tx_hash: txHash, amount: amountNum, from_address: address }),
       });
 
       await fetchDetails();
     } catch (e: any) {
-      // User rejected = code 4001
-      if (e?.code === 4001) {
+      if (e?.code === 4001 || e?.name === "UserRejectedRequestError") {
         setPayError("Transaction cancelled.");
       } else {
         setPayError(e?.message ?? "Transaction failed. Please try again.");
@@ -298,7 +221,7 @@ function BuyerPaymentPage() {
             </div>
             <div>
               <div className="text-[11px] text-zinc-400">Token / Network</div>
-              <div className="font-medium text-zinc-800">USDC · Polygon</div>
+              <div className="font-medium text-zinc-800">USDC · Arc Testnet</div>
             </div>
           </div>
         </div>
@@ -355,7 +278,7 @@ function BuyerPaymentPage() {
                   <div className="flex items-center gap-2 min-w-0">
                     <CheckCircle2 className="size-3.5 text-emerald-500 shrink-0" />
                     <a
-                      href={`${POLYGONSCAN_TX}${tx.tx_hash}`}
+                      href={`${ARC_EXPLORER_TX}${tx.tx_hash}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="font-mono text-xs text-zinc-500 hover:text-zinc-900 inline-flex items-center gap-1 truncate"
@@ -382,7 +305,7 @@ function BuyerPaymentPage() {
             <div className="text-sm">
               <div className="font-semibold text-emerald-800 mb-0.5">Payment sent</div>
               <a
-                href={`${POLYGONSCAN_TX}${lastTxHash}`}
+                href={`${ARC_EXPLORER_TX}${lastTxHash}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-mono text-xs text-emerald-700 hover:underline inline-flex items-center gap-1"
@@ -398,18 +321,26 @@ function BuyerPaymentPage() {
           <div className="bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 space-y-4">
             <div className="text-sm font-semibold text-zinc-700">Make a payment</div>
 
-            {!walletAddress ? (
-              <Button
-                className="w-full bg-zinc-900 text-white hover:bg-zinc-800"
-                onClick={connectWallet}
-              >
-                <Wallet className="size-4 mr-2" /> Connect Wallet
-              </Button>
+            {!isConnected ? (
+              <div className="flex flex-col items-center gap-3 py-2">
+                <p className="text-sm text-zinc-500 text-center">
+                  Connect your wallet to pay in USDC on Arc Testnet.
+                </p>
+                <ConnectButton />
+              </div>
             ) : (
               <>
-                <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-50 rounded-lg px-3 py-2">
-                  <Wallet className="size-3.5 text-zinc-400 shrink-0" />
-                  <span className="font-mono truncate">{walletAddress}</span>
+                <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-50 rounded-lg px-3 py-2 justify-between">
+                  <ConnectButton accountStatus="address" showBalance={false} chainStatus="icon" />
+                  {walletBalance && (
+                    <span className="text-zinc-700 font-semibold tabular-nums">
+                      {Number(walletBalance.formatted).toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      USDC available
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -439,7 +370,7 @@ function BuyerPaymentPage() {
                     </button>
                   </div>
                   <p className="text-[11px] text-zinc-400 mt-1">
-                    Pays in USDC on Polygon to merchant wallet ending{" "}
+                    Pays in USDC (native) on Arc Testnet to merchant wallet ending{" "}
                     {details.merchant_wallet ? `…${details.merchant_wallet.slice(-6)}` : "—"}
                   </p>
                 </div>
@@ -489,7 +420,7 @@ function BuyerPaymentPage() {
         </button>
 
         <p className="text-center text-[11px] text-zinc-400 pb-4">
-          Powered by TMX Collateral · Payments are processed on Polygon blockchain
+          Powered by TMX Collateral · Payments are processed on Arc Testnet
         </p>
       </div>
     </div>
