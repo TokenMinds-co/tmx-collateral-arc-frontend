@@ -14,6 +14,10 @@ export type ARRow = {
   merchant_id: string;
   buyer_name: string;
   buyer_wallet: string | null;
+  buyer_contact: string | null;
+  buyer_jurisdiction: string | null;
+  buyer_reg_no: string | null;
+  buyer_confirmation_sent_at: string | null;
   invoice_amount: number;
   financing_amount: number;
   apr: number;
@@ -167,6 +171,13 @@ export function useAR(arNumber: string) {
         assignment: ReceivableAssignmentRow | null;
       } | null>(`/api/v1/ar/${arNumber}`),
     enabled: !!arNumber,
+    // Poll every 5 s while awaiting an external actor (buyer confirmation, etc.)
+    refetchInterval: (query) => {
+      const stage = query.state.data?.ar?.current_stage;
+      const waitingForExternal =
+        stage === "Submitted" || stage === "Notice_Sent" || stage === "Escrow_Shared_With_Buyer";
+      return waitingForExternal ? 5000 : false;
+    },
   });
 }
 
@@ -344,6 +355,17 @@ export function useRecordBuyerConfirmation() {
           dispute: rest.dispute,
           acknowledged: rest.acknowledged,
         }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function useSendBuyerConfirmation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (arId: string) =>
+      apiFetch<{ sent: boolean; to: string }>(`/api/v1/ar/${arId}/send-buyer-confirmation`, {
+        method: "POST",
       }),
     onSuccess: () => invalidateAll(qc),
   });
@@ -670,6 +692,9 @@ export interface CreateARInput {
   merchantId: string;
   buyerName: string;
   buyerWallet?: string;
+  buyerContact?: string;
+  buyerJurisdiction?: string;
+  buyerRegNo?: string;
   invoiceAmount: number;
   financingAmount: number;
   apr?: number;
@@ -687,6 +712,9 @@ export function useCreateAR() {
           merchantId: input.merchantId,
           buyerName: input.buyerName,
           buyerWallet: input.buyerWallet ?? null,
+          buyerContact: input.buyerContact ?? null,
+          buyerJurisdiction: input.buyerJurisdiction ?? null,
+          buyerRegNo: input.buyerRegNo ?? null,
           invoiceAmount: input.invoiceAmount,
           financingAmount: input.financingAmount,
           apr: input.apr ?? 9.5,
