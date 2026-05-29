@@ -226,7 +226,7 @@ function PipelineDetail() {
       setAApr(String(ar.apr));
       setADue(ar.due_date);
       setAPayout(merchant?.wallet_address ?? "");
-      setABuyerEmail("");
+      setABuyerEmail(ar.buyer_contact ?? "");
       setAMethod("payment_routing");
     }
   }

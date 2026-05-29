@@ -14,6 +14,7 @@ import { Route as FinancerRouteImport } from './routes/financer'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ArVerificationRouteImport } from './routes/ar-verification'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as MerchantWalletRouteImport } from './routes/merchant.wallet'
 import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
 import { Route as MerchantPositionsRouteImport } from './routes/merchant.positions'
@@ -84,6 +85,11 @@ const ArVerificationRoute = ArVerificationRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PayTokenRoute = PayTokenRouteImport.update({
+  id: '/pay/$token',
+  path: '/pay/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MerchantWalletRoute = MerchantWalletRouteImport.update({
@@ -354,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/merchant/positions': typeof MerchantPositionsRouteWithChildren
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/pay/$token': typeof PayTokenRoute
   '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/buyers/$buyer': typeof FinancerBuyersBuyerRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/merchant/documents': typeof MerchantDocumentsRoute
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/pay/$token': typeof PayTokenRoute
   '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/buyers/$buyer': typeof FinancerBuyersBuyerRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/merchant/positions': typeof MerchantPositionsRouteWithChildren
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/wallet': typeof MerchantWalletRoute
+  '/pay/$token': typeof PayTokenRoute
   '/api/public/escrow-funded': typeof ApiPublicEscrowFundedRoute
   '/financer/ar-verification/$arId': typeof FinancerArVerificationArIdRoute
   '/financer/buyers/$buyer': typeof FinancerBuyersBuyerRoute
@@ -508,6 +517,7 @@ export interface FileRouteTypes {
     | '/merchant/positions'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/pay/$token'
     | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/buyers/$buyer'
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
     | '/merchant/documents'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/pay/$token'
     | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/buyers/$buyer'
@@ -606,6 +617,7 @@ export interface FileRouteTypes {
     | '/merchant/positions'
     | '/merchant/settings'
     | '/merchant/wallet'
+    | '/pay/$token'
     | '/api/public/escrow-funded'
     | '/financer/ar-verification/$arId'
     | '/financer/buyers/$buyer'
@@ -638,6 +650,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   FinancerRoute: typeof FinancerRouteWithChildren
   MerchantRoute: typeof MerchantRouteWithChildren
+  PayTokenRoute: typeof PayTokenRoute
   ApiPublicEscrowFundedRoute: typeof ApiPublicEscrowFundedRoute
 }
 
@@ -676,6 +689,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pay/$token': {
+      id: '/pay/$token'
+      path: '/pay/$token'
+      fullPath: '/pay/$token'
+      preLoaderRoute: typeof PayTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/merchant/wallet': {
@@ -1216,6 +1236,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   FinancerRoute: FinancerRouteWithChildren,
   MerchantRoute: MerchantRouteWithChildren,
+  PayTokenRoute: PayTokenRoute,
   ApiPublicEscrowFundedRoute: ApiPublicEscrowFundedRoute,
 }
 export const routeTree = rootRouteImport

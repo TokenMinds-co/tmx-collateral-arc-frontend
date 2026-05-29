@@ -102,6 +102,8 @@ export type SettlementConfigRow = {
   buyer_payment_instruction: string | null;
   notice_of_assignment: string | null;
   buyer_email: string | null;
+  payment_token: string | null;
+  payment_email_sent_at: string | null;
   assignment_status: string;
   repayment_status: string;
   settlement_status: string;
