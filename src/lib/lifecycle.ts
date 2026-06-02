@@ -31,6 +31,7 @@ export type ARStage = (typeof AR_STAGES)[number];
 // → Payment Route Ready → Financing Sent → Settlement Completed → Closed
 export const DISPLAY_STAGES: ARStage[] = [
   "Submitted",
+  "Rejected",
   "Review Pending",
   "Payment Route Ready",
   "Financing Sent",
@@ -75,7 +76,6 @@ export function displayStageFor(stage: ARStage | string): ARStage {
     s === "Approved"
   )
     return "Review Pending";
-  if (s === "Rejected") return "Submitted";
   if (s === "Settlement Setup") return "Payment Route Ready";
   if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute")
     return "Payment Route Ready";

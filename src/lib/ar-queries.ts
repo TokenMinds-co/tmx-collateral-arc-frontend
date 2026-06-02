@@ -140,6 +140,20 @@ export type ReceivableAssignmentRow = {
   created_at: string;
 };
 
+export type BuyerKycRow = {
+  id: string;
+  ar_id: string;
+  full_name: string;
+  date_of_birth: string;
+  document_type: string;
+  document_number: string;
+  nationality: string;
+  kyc_status: string;
+  verified_at: string | null;
+  failure_reason: string | null;
+  created_at: string;
+};
+
 // ---------- Queries ----------
 
 export function useARList(merchantId?: string) {
@@ -171,6 +185,7 @@ export function useAR(arNumber: string) {
         settlement: SettlementConfigRow | null;
         confirmation: BuyerConfirmationRow | null;
         assignment: ReceivableAssignmentRow | null;
+        kyc: BuyerKycRow | null;
       } | null>(`/api/v1/ar/${arNumber}`),
     enabled: !!arNumber,
     // Poll every 5 s while awaiting an external actor (buyer confirmation, repayment, etc.)

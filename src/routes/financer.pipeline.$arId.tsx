@@ -195,7 +195,7 @@ function PipelineDetail() {
     );
   }
 
-  const { ar, escrow, transactions, merchant, settlement } = data;
+  const { ar, escrow, transactions, merchant, settlement, kyc } = data;
   const rawStage = ar.current_stage as string;
   const stage = normalizeStage(rawStage);
   const next = nextActionFor(stage);
@@ -623,6 +623,36 @@ function PipelineDetail() {
             buyerJurisdiction={ar.buyer_jurisdiction}
             buyerRegNo={ar.buyer_reg_no}
           />
+
+          {kyc && (
+            <SectionCard title="Buyer KYC" description="Identity verification submitted by buyer">
+              <div className="space-y-0 divide-y text-sm">
+                <KycRow label="KYC Status">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                      kyc.kyc_status === "Passed"
+                        ? "bg-green-100 text-green-700"
+                        : kyc.kyc_status === "Failed"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-yellow-100 text-yellow-700",
+                    )}
+                  >
+                    {kyc.kyc_status === "Passed" ? "✅" : kyc.kyc_status === "Failed" ? "❌" : "⏳"}{" "}
+                    {kyc.kyc_status}
+                  </span>
+                </KycRow>
+                <KycRow label="Full Name" value={kyc.full_name} />
+                <KycRow label="Date of Birth" value={kyc.date_of_birth} />
+                <KycRow label="Nationality" value={kyc.nationality} />
+                <KycRow label="Document Type" value={kyc.document_type} />
+                <KycRow label="Document Number" value={kyc.document_number} />
+                {kyc.verified_at && (
+                  <KycRow label="Verified At" value={new Date(kyc.verified_at).toLocaleString()} />
+                )}
+              </div>
+            </SectionCard>
+          )}
 
           <SectionCard title="Transactions" description="On-chain activity for this receivable">
             {transactions.length === 0 ? (
@@ -1742,5 +1772,22 @@ function SubmittedBuyerConfirmation({
         <X className="size-4 mr-1.5" /> Reject Receivable
       </Button>
     </>
+  );
+}
+
+function KycRow({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between py-2 gap-3">
+      <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+      {children ? children : <span className="text-xs font-medium text-right">{value ?? "—"}</span>}
+    </div>
   );
 }

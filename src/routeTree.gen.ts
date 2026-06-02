@@ -36,6 +36,7 @@ import { Route as FinancerDashboardRouteImport } from './routes/financer.dashboa
 import { Route as FinancerComplianceRouteImport } from './routes/financer.compliance'
 import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
 import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
+import { Route as BuyerConfirmTokenRouteImport } from './routes/buyer-confirm.$token'
 import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
 import { Route as MerchantTransactionsIndexRouteImport } from './routes/merchant.transactions.index'
 import { Route as MerchantReceivablesIndexRouteImport } from './routes/merchant.receivables.index'
@@ -197,6 +198,11 @@ const FinancerArVerificationRoute = FinancerArVerificationRouteImport.update({
   path: '/ar-verification',
   getParentRoute: () => FinancerRoute,
 } as any)
+const BuyerConfirmTokenRoute = BuyerConfirmTokenRouteImport.update({
+  id: '/buyer-confirm/$token',
+  path: '/buyer-confirm/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
   id: '/$arId',
   path: '/$arId',
@@ -339,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/buyer-confirm/$token': typeof BuyerConfirmTokenRoute
   '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/buyers': typeof FinancerBuyersRouteWithChildren
   '/financer/compliance': typeof FinancerComplianceRoute
@@ -393,6 +400,7 @@ export interface FileRoutesByTo {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/buyer-confirm/$token': typeof BuyerConfirmTokenRoute
   '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/compliance': typeof FinancerComplianceRoute
   '/financer/dashboard': typeof FinancerDashboardRoute
@@ -440,6 +448,7 @@ export interface FileRoutesById {
   '/financer': typeof FinancerRouteWithChildren
   '/merchant': typeof MerchantRouteWithChildren
   '/ar-verification/$arId': typeof ArVerificationArIdRoute
+  '/buyer-confirm/$token': typeof BuyerConfirmTokenRoute
   '/financer/ar-verification': typeof FinancerArVerificationRouteWithChildren
   '/financer/buyers': typeof FinancerBuyersRouteWithChildren
   '/financer/compliance': typeof FinancerComplianceRoute
@@ -496,6 +505,7 @@ export interface FileRouteTypes {
     | '/financer'
     | '/merchant'
     | '/ar-verification/$arId'
+    | '/buyer-confirm/$token'
     | '/financer/ar-verification'
     | '/financer/buyers'
     | '/financer/compliance'
@@ -550,6 +560,7 @@ export interface FileRouteTypes {
     | '/financer'
     | '/merchant'
     | '/ar-verification/$arId'
+    | '/buyer-confirm/$token'
     | '/financer/ar-verification'
     | '/financer/compliance'
     | '/financer/dashboard'
@@ -596,6 +607,7 @@ export interface FileRouteTypes {
     | '/financer'
     | '/merchant'
     | '/ar-verification/$arId'
+    | '/buyer-confirm/$token'
     | '/financer/ar-verification'
     | '/financer/buyers'
     | '/financer/compliance'
@@ -650,6 +662,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   FinancerRoute: typeof FinancerRouteWithChildren
   MerchantRoute: typeof MerchantRouteWithChildren
+  BuyerConfirmTokenRoute: typeof BuyerConfirmTokenRoute
   PayTokenRoute: typeof PayTokenRoute
   ApiPublicEscrowFundedRoute: typeof ApiPublicEscrowFundedRoute
 }
@@ -844,6 +857,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/financer/ar-verification'
       preLoaderRoute: typeof FinancerArVerificationRouteImport
       parentRoute: typeof FinancerRoute
+    }
+    '/buyer-confirm/$token': {
+      id: '/buyer-confirm/$token'
+      path: '/buyer-confirm/$token'
+      fullPath: '/buyer-confirm/$token'
+      preLoaderRoute: typeof BuyerConfirmTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/ar-verification/$arId': {
       id: '/ar-verification/$arId'
@@ -1236,6 +1256,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   FinancerRoute: FinancerRouteWithChildren,
   MerchantRoute: MerchantRouteWithChildren,
+  BuyerConfirmTokenRoute: BuyerConfirmTokenRoute,
   PayTokenRoute: PayTokenRoute,
   ApiPublicEscrowFundedRoute: ApiPublicEscrowFundedRoute,
 }

@@ -64,7 +64,7 @@ function ARDetail() {
     );
   }
 
-  const { ar, escrow, transactions, events } = data as any;
+  const { ar, escrow, transactions, events, kyc } = data as any;
   const stage = ar.current_stage as ARStage;
   const currentIdx = AR_STAGES.indexOf(stage);
 
@@ -249,6 +249,46 @@ function ARDetail() {
               <Doc label="KYC / AML Report" />
             </ul>
           </SectionCard>
+
+          {kyc && (
+            <SectionCard title="Buyer KYC" description="Identity verification completed by buyer">
+              <div className="divide-y text-sm">
+                <div className="flex items-center justify-between py-2 gap-3">
+                  <span className="text-xs text-muted-foreground">KYC Status</span>
+                  <span
+                    className={[
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                      kyc.kyc_status === "Passed"
+                        ? "bg-green-100 text-green-700"
+                        : kyc.kyc_status === "Failed"
+                          ? "bg-red-100 text-red-700"
+                          : "bg-yellow-100 text-yellow-700",
+                    ].join(" ")}
+                  >
+                    {kyc.kyc_status === "Passed" ? "✅" : kyc.kyc_status === "Failed" ? "❌" : "⏳"}{" "}
+                    {kyc.kyc_status}
+                  </span>
+                </div>
+                {(
+                  [
+                    ["Full Name", kyc.full_name],
+                    ["Date of Birth", kyc.date_of_birth],
+                    ["Nationality", kyc.nationality],
+                    ["Document Type", kyc.document_type],
+                    ["Document Number", kyc.document_number],
+                    ...(kyc.verified_at
+                      ? [["Verified At", new Date(kyc.verified_at).toLocaleString()]]
+                      : []),
+                  ] as [string, string][]
+                ).map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between py-2 gap-3">
+                    <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+                    <span className="text-xs font-medium text-right">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          )}
         </div>
       </div>
     </div>
