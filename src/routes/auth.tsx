@@ -9,6 +9,8 @@ import { ShieldCheck, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   beforeLoad: () => {
+    // localStorage is not available during SSR — skip redirect on server
+    if (typeof window === "undefined") return;
     const s = getSession();
     if (s?.role === "merchant") throw redirect({ to: "/merchant/dashboard" });
     if (s?.role === "financer") throw redirect({ to: "/financer/dashboard" });
@@ -36,9 +38,17 @@ function AuthPage() {
             Finance trade receivables and automate repayments through stablecoin settlement rails.
           </p>
           <ul className="space-y-3 text-white/90 text-sm">
-            <li className="flex gap-2"><ShieldCheck className="size-5 shrink-0" /> AR verification &amp; merchant onboarding</li>
-            <li className="flex gap-2"><ShieldCheck className="size-5 shrink-0" /> Escrow smart contracts &amp; financing approvals</li>
-            <li className="flex gap-2"><ShieldCheck className="size-5 shrink-0" /> Stablecoin disbursement &amp; repayment automation</li>
+            <li className="flex gap-2">
+              <ShieldCheck className="size-5 shrink-0" /> AR verification &amp; merchant onboarding
+            </li>
+            <li className="flex gap-2">
+              <ShieldCheck className="size-5 shrink-0" /> Escrow smart contracts &amp; financing
+              approvals
+            </li>
+            <li className="flex gap-2">
+              <ShieldCheck className="size-5 shrink-0" /> Stablecoin disbursement &amp; repayment
+              automation
+            </li>
           </ul>
         </div>
         <div className="relative z-10 text-xs text-white/60">© 2026 TMX Collateral</div>
@@ -109,14 +119,29 @@ function LoginForm({
     <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border bg-card p-6 shadow-soft">
       <div className="space-y-2">
         <Label htmlFor={`email-${role}`}>Email</Label>
-        <Input id={`email-${role}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input
+          id={`email-${role}`}
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor={`pw-${role}`}>Password</Label>
-        <Input id={`pw-${role}`} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <Input
+          id={`pw-${role}`}
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="w-full bg-brand-gradient hover:opacity-95 text-primary-foreground">
+      <Button
+        type="submit"
+        className="w-full bg-brand-gradient hover:opacity-95 text-primary-foreground"
+      >
         Sign in to {role === "merchant" ? "Merchant" : "Financer"} Portal
       </Button>
       <p className="text-xs text-muted-foreground">

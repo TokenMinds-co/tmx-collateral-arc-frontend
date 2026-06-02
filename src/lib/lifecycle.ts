@@ -31,6 +31,7 @@ export type ARStage = (typeof AR_STAGES)[number];
 // → Payment Route Ready → Financing Sent → Settlement Completed → Closed
 export const DISPLAY_STAGES: ARStage[] = [
   "Submitted",
+  "Rejected",
   "Review Pending",
   "Payment Route Ready",
   "Financing Sent",
@@ -57,16 +58,27 @@ export const LEGACY_STAGE_MAP: Record<string, ARStage> = {
 
 export function normalizeStage(raw: string): ARStage {
   if ((AR_STAGES as readonly string[]).includes(raw)) return raw as ARStage;
-  return LEGACY_STAGE_MAP[raw] ?? "Submitted";
+  // Prisma enum keys use underscores (e.g. "Buyer_Confirmed") — try space form
+  const withSpaces = raw.replace(/_/g, " ");
+  if ((AR_STAGES as readonly string[]).includes(withSpaces)) return withSpaces as ARStage;
+  return LEGACY_STAGE_MAP[raw] ?? LEGACY_STAGE_MAP[withSpaces] ?? "Submitted";
 }
 
 export function displayStageFor(stage: ARStage | string): ARStage {
   const s = normalizeStage(stage);
   if (s === "Buyer Not Verified") return "Submitted";
-  if (s === "Under Review" || s === "Verified" || s === "Buyer Confirmed" || s === "Receivable Assigned" || s === "Details Requested" || s === "Approved") return "Review Pending";
-  if (s === "Rejected") return "Submitted";
+  if (
+    s === "Under Review" ||
+    s === "Verified" ||
+    s === "Buyer Confirmed" ||
+    s === "Receivable Assigned" ||
+    s === "Details Requested" ||
+    s === "Approved"
+  )
+    return "Review Pending";
   if (s === "Settlement Setup") return "Payment Route Ready";
-  if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute") return "Payment Route Ready";
+  if (s === "Notice Sent" || s === "Buyer Acknowledged" || s === "Buyer Dispute")
+    return "Payment Route Ready";
   if (s === "Awaiting Repayment" || s === "Payment Overdue") return "Financing Sent";
   if (s === "Settlement Failed") return "Financing Sent";
   return s;
@@ -82,38 +94,82 @@ export function nextActionFor(stage: ARStage | string): NextAction {
   const s = normalizeStage(stage as string);
   switch (s) {
     case "Submitted":
-      return { label: "Start Buyer Verification", hint: "Run external verification on buyer, invoice, shipment and documents.", actionable: true };
+      return {
+        label: "Start Buyer Verification",
+        hint: "Run external verification on buyer, invoice, shipment and documents.",
+        actionable: true,
+      };
     case "Buyer Not Verified":
-      return { label: "Buyer Not Verified", hint: "Buyer verification is incomplete. Request details or retry verification.", actionable: true };
+      return {
+        label: "Buyer Not Verified",
+        hint: "Buyer verification is incomplete. Request details or retry verification.",
+        actionable: true,
+      };
     case "Review Pending":
     case "Under Review":
     case "Verified":
     case "Buyer Confirmed":
     case "Receivable Assigned":
-      return { label: "Review Receivable", hint: "Review invoice, verification and financing terms before deciding.", actionable: true };
+      return {
+        label: "Review Receivable",
+        hint: "Review invoice, verification and financing terms before deciding.",
+        actionable: true,
+      };
     case "Details Requested":
-      return { label: "Awaiting Merchant Response", hint: "Merchant has been asked for additional details.", actionable: false };
+      return {
+        label: "Awaiting Merchant Response",
+        hint: "Merchant has been asked for additional details.",
+        actionable: false,
+      };
     case "Rejected":
       return { label: "Rejected", hint: "This receivable was declined.", actionable: false };
     case "Approved":
     case "Payment Route Ready":
     case "Settlement Setup":
-      return { label: "Send Buyer Instructions", hint: "Send the notice of assignment and repayment instructions to the buyer.", actionable: true };
+      return {
+        label: "Send Buyer Instructions",
+        hint: "Send the notice of assignment and repayment instructions to the buyer.",
+        actionable: true,
+      };
     case "Notice Sent":
-      return { label: "Await Buyer Acknowledgement", hint: "Waiting for the buyer to acknowledge or raise a dispute.", actionable: false };
+      return {
+        label: "Await Buyer Acknowledgement",
+        hint: "Waiting for the buyer to acknowledge or raise a dispute.",
+        actionable: false,
+      };
     case "Buyer Acknowledged":
-      return { label: "Send Financing", hint: "Buyer acknowledged. Send financing to the merchant.", actionable: true };
+      return {
+        label: "Send Financing",
+        hint: "Buyer acknowledged. Send financing to the merchant.",
+        actionable: true,
+      };
     case "Buyer Dispute":
-      return { label: "Review Dispute", hint: "Resolve the buyer dispute before sending financing.", actionable: true };
+      return {
+        label: "Review Dispute",
+        hint: "Resolve the buyer dispute before sending financing.",
+        actionable: true,
+      };
     case "Financing Sent":
     case "Awaiting Repayment":
-      return { label: "Monitor Repayment", hint: "Financing sent. Monitoring buyer repayment.", actionable: false };
+      return {
+        label: "Monitor Repayment",
+        hint: "Financing sent. Monitoring buyer repayment.",
+        actionable: false,
+      };
     case "Payment Overdue":
       return { label: "Repayment Overdue", hint: "Buyer payment is past due.", actionable: true };
     case "Settlement Completed":
-      return { label: "Review Settlement", hint: "Buyer repayment received. Review and close the case.", actionable: true };
+      return {
+        label: "Review Settlement",
+        hint: "Buyer repayment received. Review and close the case.",
+        actionable: true,
+      };
     case "Settlement Failed":
-      return { label: "Settlement Failed", hint: "Settlement did not complete — review manually.", actionable: true };
+      return {
+        label: "Settlement Failed",
+        hint: "Settlement did not complete — review manually.",
+        actionable: true,
+      };
     case "Closed":
       return { label: "Case Closed", hint: "Receivable completed.", actionable: false };
     default:
@@ -124,84 +180,119 @@ export function nextActionFor(stage: ARStage | string): NextAction {
 export function merchantStageLabel(stage: ARStage | string): string {
   const s = normalizeStage(stage);
   switch (s) {
-    case "Submitted": return "Receivable Created";
-    case "Buyer Not Verified": return "Buyer Verification Incomplete";
-    case "Review Pending":
-    case "Under Review":
-    case "Verified":
-    case "Buyer Confirmed":
-    case "Receivable Assigned": return "Under Financier Review";
-    case "Details Requested": return "Additional Details Requested";
-    case "Rejected": return "Rejected";
-    case "Approved":
-    case "Settlement Setup": return "Approved";
-    case "Payment Route Ready": return "Payment Route Created";
-    case "Notice Sent": return "Buyer Notified";
-    case "Buyer Acknowledged": return "Buyer Acknowledged";
-    case "Buyer Dispute": return "Buyer Dispute Raised";
-    case "Financing Sent": return "Financing Received";
-    case "Awaiting Repayment": return "Awaiting Buyer Repayment";
-    case "Payment Overdue": return "Buyer Payment Overdue";
-    case "Settlement Completed": return "Settlement Completed";
-    case "Settlement Failed": return "Settlement Failed";
-    case "Closed": return "Closed";
-  }
-}
-
-export type PositionStage =
-  | "Created" | "Verification" | "Review" | "Approved" | "Route Ready"
-  | "Acknowledged" | "Dispute" | "Financing Active"
-  | "Settled" | "Closed" | "Rejected";
-
-export function positionStageFor(stage: ARStage | string): PositionStage {
-  const s = normalizeStage(stage);
-  switch (s) {
-    case "Submitted": return "Created";
-    case "Buyer Not Verified": return "Verification";
+    case "Submitted":
+      return "Receivable Created";
+    case "Buyer Not Verified":
+      return "Buyer Verification Incomplete";
     case "Review Pending":
     case "Under Review":
     case "Verified":
     case "Buyer Confirmed":
     case "Receivable Assigned":
-    case "Details Requested": return "Review";
-    case "Rejected": return "Rejected";
+      return "Under Financier Review";
+    case "Details Requested":
+      return "Additional Details Requested";
+    case "Rejected":
+      return "Rejected";
     case "Approved":
-    case "Settlement Setup": return "Approved";
+    case "Settlement Setup":
+      return "Approved";
     case "Payment Route Ready":
-    case "Notice Sent": return "Route Ready";
-    case "Buyer Acknowledged": return "Acknowledged";
-    case "Buyer Dispute": return "Dispute";
+      return "Payment Route Created";
+    case "Notice Sent":
+      return "Buyer Notified";
+    case "Buyer Acknowledged":
+      return "Buyer Acknowledged";
+    case "Buyer Dispute":
+      return "Buyer Dispute Raised";
+    case "Financing Sent":
+      return "Financing Received";
+    case "Awaiting Repayment":
+      return "Awaiting Buyer Repayment";
+    case "Payment Overdue":
+      return "Buyer Payment Overdue";
+    case "Settlement Completed":
+      return "Settlement Completed";
+    case "Settlement Failed":
+      return "Settlement Failed";
+    case "Closed":
+      return "Closed";
+  }
+}
+
+export type PositionStage =
+  | "Created"
+  | "Verification"
+  | "Review"
+  | "Approved"
+  | "Route Ready"
+  | "Acknowledged"
+  | "Dispute"
+  | "Financing Active"
+  | "Settled"
+  | "Closed"
+  | "Rejected";
+
+export function positionStageFor(stage: ARStage | string): PositionStage {
+  const s = normalizeStage(stage);
+  switch (s) {
+    case "Submitted":
+      return "Created";
+    case "Buyer Not Verified":
+      return "Verification";
+    case "Review Pending":
+    case "Under Review":
+    case "Verified":
+    case "Buyer Confirmed":
+    case "Receivable Assigned":
+    case "Details Requested":
+      return "Review";
+    case "Rejected":
+      return "Rejected";
+    case "Approved":
+    case "Settlement Setup":
+      return "Approved";
+    case "Payment Route Ready":
+    case "Notice Sent":
+      return "Route Ready";
+    case "Buyer Acknowledged":
+      return "Acknowledged";
+    case "Buyer Dispute":
+      return "Dispute";
     case "Financing Sent":
     case "Awaiting Repayment":
-    case "Payment Overdue": return "Financing Active";
+    case "Payment Overdue":
+      return "Financing Active";
     case "Settlement Completed":
-    case "Settlement Failed": return "Settled";
-    case "Closed": return "Closed";
+    case "Settlement Failed":
+      return "Settled";
+    case "Closed":
+      return "Closed";
   }
 }
 
 export const STAGE_TONE: Record<ARStage, { bar: string; chip: string }> = {
-  "Submitted":            { bar: "border-sky-200/60 bg-sky-50/40",         chip: "text-sky-700" },
-  "Buyer Not Verified":   { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
-  "Review Pending":       { bar: "border-amber-200/60 bg-amber-50/50",     chip: "text-amber-700" },
-  "Under Review":         { bar: "border-amber-200/60 bg-amber-50/50",     chip: "text-amber-700" },
-  "Details Requested":    { bar: "border-amber-200/60 bg-amber-50/40",     chip: "text-amber-700" },
-  "Rejected":             { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
-  "Verified":             { bar: "border-amber-200/60 bg-amber-50/40",     chip: "text-amber-700" },
-  "Buyer Confirmed":      { bar: "border-amber-200/60 bg-amber-50/40",     chip: "text-amber-700" },
-  "Receivable Assigned":  { bar: "border-amber-200/60 bg-amber-50/40",     chip: "text-amber-700" },
-  "Approved":             { bar: "border-cyan-200/60 bg-cyan-50/40",       chip: "text-cyan-700" },
-  "Payment Route Ready":  { bar: "border-blue-200/60 bg-blue-50/40",       chip: "text-blue-700" },
-  "Notice Sent":          { bar: "border-violet-200/60 bg-violet-50/40",   chip: "text-violet-700" },
-  "Buyer Acknowledged":   { bar: "border-indigo-200/60 bg-indigo-50/40",   chip: "text-indigo-700" },
-  "Buyer Dispute":        { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
-  "Settlement Setup":     { bar: "border-blue-200/60 bg-blue-50/40",       chip: "text-blue-700" },
-  "Financing Sent":       { bar: "border-emerald-200/60 bg-emerald-50/40", chip: "text-emerald-700" },
-  "Awaiting Repayment":   { bar: "border-orange-200/60 bg-orange-50/40",   chip: "text-orange-700" },
-  "Payment Overdue":      { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
-  "Settlement Completed": { bar: "border-teal-200/60 bg-teal-50/40",       chip: "text-teal-700" },
-  "Settlement Failed":    { bar: "border-rose-200/60 bg-rose-50/40",       chip: "text-rose-700" },
-  "Closed":               { bar: "border-slate-200/60 bg-slate-50/40",     chip: "text-slate-700" },
+  Submitted: { bar: "border-sky-200/60 bg-sky-50/40", chip: "text-sky-700" },
+  "Buyer Not Verified": { bar: "border-rose-200/60 bg-rose-50/40", chip: "text-rose-700" },
+  "Review Pending": { bar: "border-amber-200/60 bg-amber-50/50", chip: "text-amber-700" },
+  "Under Review": { bar: "border-amber-200/60 bg-amber-50/50", chip: "text-amber-700" },
+  "Details Requested": { bar: "border-amber-200/60 bg-amber-50/40", chip: "text-amber-700" },
+  Rejected: { bar: "border-rose-200/60 bg-rose-50/40", chip: "text-rose-700" },
+  Verified: { bar: "border-amber-200/60 bg-amber-50/40", chip: "text-amber-700" },
+  "Buyer Confirmed": { bar: "border-amber-200/60 bg-amber-50/40", chip: "text-amber-700" },
+  "Receivable Assigned": { bar: "border-amber-200/60 bg-amber-50/40", chip: "text-amber-700" },
+  Approved: { bar: "border-cyan-200/60 bg-cyan-50/40", chip: "text-cyan-700" },
+  "Payment Route Ready": { bar: "border-blue-200/60 bg-blue-50/40", chip: "text-blue-700" },
+  "Notice Sent": { bar: "border-violet-200/60 bg-violet-50/40", chip: "text-violet-700" },
+  "Buyer Acknowledged": { bar: "border-indigo-200/60 bg-indigo-50/40", chip: "text-indigo-700" },
+  "Buyer Dispute": { bar: "border-rose-200/60 bg-rose-50/40", chip: "text-rose-700" },
+  "Settlement Setup": { bar: "border-blue-200/60 bg-blue-50/40", chip: "text-blue-700" },
+  "Financing Sent": { bar: "border-emerald-200/60 bg-emerald-50/40", chip: "text-emerald-700" },
+  "Awaiting Repayment": { bar: "border-orange-200/60 bg-orange-50/40", chip: "text-orange-700" },
+  "Payment Overdue": { bar: "border-rose-200/60 bg-rose-50/40", chip: "text-rose-700" },
+  "Settlement Completed": { bar: "border-teal-200/60 bg-teal-50/40", chip: "text-teal-700" },
+  "Settlement Failed": { bar: "border-rose-200/60 bg-rose-50/40", chip: "text-rose-700" },
+  Closed: { bar: "border-slate-200/60 bg-slate-50/40", chip: "text-slate-700" },
 };
 
 const HEX = "0123456789abcdef";
@@ -219,7 +310,11 @@ export function nextNumber(prefix: string): string {
 }
 
 export function receivableFingerprint(parts: {
-  arNumber: string; buyer: string; amount: number; dueDate: string; merchantId: string;
+  arNumber: string;
+  buyer: string;
+  amount: number;
+  dueDate: string;
+  merchantId: string;
 }): string {
   const raw = `${parts.arNumber}|${parts.buyer}|${parts.amount}|${parts.dueDate}|${parts.merchantId}`;
   let h = 0;

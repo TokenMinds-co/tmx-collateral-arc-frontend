@@ -7,9 +7,13 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { WagmiProvider } from "wagmi";
+import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import "@rainbow-me/rainbowkit/styles.css";
 
 import appCss from "../styles.css?url";
 import { DetailSheetProvider } from "@/components/detail-sheet";
+import { wagmiConfig } from "@/lib/wagmi";
 
 function NotFoundComponent() {
   return (
@@ -74,23 +78,46 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "TMX Collateral — AR Financing & Stablecoin Settlement" },
-      { name: "description", content: "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails." },
+      {
+        name: "description",
+        content:
+          "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails.",
+      },
       { name: "author", content: "TMX Collateral" },
       { property: "og:title", content: "TMX Collateral — AR Financing & Stablecoin Settlement" },
-      { property: "og:description", content: "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails." },
+      {
+        property: "og:description",
+        content:
+          "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "TMX Collateral — AR Financing & Stablecoin Settlement" },
-      { name: "twitter:description", content: "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bd3aa661-ef46-455a-a90a-1b5754e52cba" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bd3aa661-ef46-455a-a90a-1b5754e52cba" },
+      {
+        name: "twitter:description",
+        content:
+          "Accounts Receivable Financing Infrastructure. Finance trade receivables and automate repayments through stablecoin settlement rails.",
+      },
+      {
+        property: "og:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bd3aa661-ef46-455a-a90a-1b5754e52cba",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/bd3aa661-ef46-455a-a90a-1b5754e52cba",
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -117,10 +144,14 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <DetailSheetProvider>
-        <Outlet />
-      </DetailSheetProvider>
-    </QueryClientProvider>
+    <WagmiProvider config={wagmiConfig}>
+      <QueryClientProvider client={queryClient}>
+        <RainbowKitProvider>
+          <DetailSheetProvider>
+            <Outlet />
+          </DetailSheetProvider>
+        </RainbowKitProvider>
+      </QueryClientProvider>
+    </WagmiProvider>
   );
 }
