@@ -143,6 +143,20 @@ function PipelineDetail() {
   const router = useRouter();
   const { data, isLoading } = useAR(arId);
 
+  // Wallet hooks (used for distribute on-chain tx)
+  const {
+    isConnected: walletConnected,
+    chainId: walletChainId,
+    address: walletAddress,
+  } = useAccount();
+  const { sendTransactionAsync: sendTxAsync, isPending: isSendingDistTx } = useSendTransaction();
+  const { switchChainAsync } = useSwitchChain();
+  const { data: walletBalanceData } = useBalance({
+    address: walletAddress,
+    chainId: arcTestnet.id,
+  });
+  const walletUsdcBalance = walletBalanceData ? Number(walletBalanceData.value) / 1e18 : null;
+
   const [action, setAction] = useState<Action>(null);
   const [note, setNote] = useState("");
 
@@ -179,7 +193,8 @@ function PipelineDetail() {
     resendInstructions.isPending ||
     recordRepay.isPending ||
     releaseEscrow.isPending ||
-    distribute.isPending;
+    distribute.isPending ||
+    isSendingDistTx;
 
   if (isLoading) return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
   if (!data?.ar) {
@@ -223,9 +238,9 @@ function PipelineDetail() {
   function openAction(a: Action) {
     setAction(a);
     if (a === "approve") {
-      setAFinancing(String(ar.financing_amount));
-      setAApr(String(ar.apr));
-      setADue(ar.due_date);
+      setAFinancing(String(Number(ar.invoice_amount) * 0.8));
+      setAApr("9.5");
+      setADue(ar.due_date ? String(ar.due_date).slice(0, 10) : "");
       setAPayout(merchant?.wallet_address ?? "");
       setABuyerEmail(ar.buyer_contact ?? "");
       setAMethod("payment_routing");
@@ -248,11 +263,11 @@ function PipelineDetail() {
             arId: ar.id,
             fromStage: stage,
             arNumber: ar.ar_number,
-            financingAmount: Number(aFinancing) || Number(ar.financing_amount),
-            apr: Number(aApr) || Number(ar.apr),
+            financingAmount: Number(aFinancing),
+            apr: Number(aApr),
             dueDate: aDue || ar.due_date,
             merchantPayoutAccount: aPayout,
-            buyerEmail: aBuyerEmail,
+            buyerEmail: ar.buyer_contact ?? "",
             settlementMethod: aMethod,
           });
           toast.success("Approved · payment route created");
@@ -303,23 +318,37 @@ function PipelineDetail() {
           toast.success("Escrow released");
           break;
         case "distribute": {
-          const total = Number(ar.invoice_amount);
-          const principal = Number(ar.financing_amount);
-          const interest = Math.round(((principal * Number(ar.apr)) / 100) * 0.16);
-          const fee = Math.round(total * 0.005);
-          const residual = Math.max(0, total - principal - interest - fee);
+          const payoutAddr = settlement?.settlement_wallet ?? merchant?.wallet_address ?? undefined;
+          if (!walletConnected) {
+            toast.error("Connect your wallet to send the residual to the merchant");
+            return;
+          }
+          if (!payoutAddr) {
+            toast.error("No merchant payout address configured");
+            return;
+          }
+          if (walletChainId !== arcTestnet.id) {
+            await switchChainAsync({ chainId: arcTestnet.id });
+          }
+          const residualUnits = parseUnits(distResidual.toFixed(18), 18);
+          const txHash = await sendTxAsync({
+            to: payoutAddr as `0x${string}`,
+            value: residualUnits,
+            chainId: arcTestnet.id,
+          });
           await distribute.mutateAsync({
             arId: ar.id,
-            totalAmount: total,
-            financierPrincipal: principal,
-            financierInterest: interest,
-            merchantResidual: residual,
-            fee,
+            totalAmount: distTotal,
+            financierPrincipal: distPrincipal,
+            financierInterest: distAprFee,
+            merchantResidual: distResidual,
+            fee: 0,
             merchantId: ar.merchant_id,
             settlementWallet:
               settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
+            merchantPayoutAddress: payoutAddr,
           });
-          toast.success("Settlement distributed · case closed");
+          toast.success(`Settlement distributed · tx ${txHash.slice(0, 10)}… · case closed`);
           break;
         }
       }
@@ -340,9 +369,17 @@ function PipelineDetail() {
   // Repayment progress (computed from on-chain buyer_repayment transactions)
   const repayTxs = transactions.filter((tx) => tx.tx_type === "buyer_repayment");
   const totalRepaid = repayTxs.reduce((sum, tx) => sum + Number(tx.amount), 0);
-  const requiredAmount = Number(ar.financing_amount);
+  const requiredAmount = Number(ar.invoice_amount); // buyer pays full invoice, not just financing amount
   const repaidPct = requiredAmount > 0 ? Math.min(100, (totalRepaid / requiredAmount) * 100) : 0;
   const isPaidInFull = totalRepaid >= requiredAmount && requiredAmount > 0;
+
+  // Distribute breakdown (9.5% APR fee, 80% principal already sent, remainder to merchant)
+  const distTotal = Number(ar.invoice_amount);
+  const distPrincipal = Number(ar.financing_amount); // already sent to merchant at financing
+  const distAprFee = distTotal * (Number(ar.apr) / 100); // 9.5% of full invoice
+  const distResidual = Math.max(0, distTotal - distPrincipal - distAprFee);
+  const distFmt = (n: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -1115,72 +1152,35 @@ function PipelineDetail() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label>Financing amount (USD)</Label>
-                      <Input value={aFinancing} onChange={(e) => setAFinancing(e.target.value)} />
+                      <Input value={aFinancing} readOnly className="bg-muted/40 cursor-default" />
+                      <p className="text-[10px] text-muted-foreground">80% of invoice</p>
                     </div>
                     <div className="space-y-1.5">
                       <Label>Fee / APR (%)</Label>
-                      <Input value={aApr} onChange={(e) => setAApr(e.target.value)} />
+                      <Input value={aApr} readOnly className="bg-muted/40 cursor-default" />
                     </div>
                     <div className="space-y-1.5 col-span-2">
                       <Label>Due date</Label>
-                      <Input type="date" value={aDue} onChange={(e) => setADue(e.target.value)} />
+                      <Input
+                        type="date"
+                        value={aDue}
+                        readOnly
+                        className="bg-muted/40 cursor-default"
+                      />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label>Merchant payout wallet / account</Label>
                     <Input
                       value={aPayout}
-                      onChange={(e) => setAPayout(e.target.value)}
-                      className="font-mono text-xs"
-                      placeholder="0x… or bank reference"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Buyer email</Label>
-                    <Input
-                      type="email"
-                      value={aBuyerEmail}
-                      onChange={(e) => setABuyerEmail(e.target.value)}
-                      placeholder="buyer@company.com"
+                      readOnly
+                      className="font-mono text-xs bg-muted/40 cursor-default"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Settlement method</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAMethod("payment_routing")}
-                        className={cn(
-                          "rounded-lg border p-2.5 text-left text-xs transition",
-                          aMethod === "payment_routing"
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="font-semibold flex items-center gap-1.5">
-                          <RouteIcon className="size-3.5" /> Controlled routing
-                        </div>
-                        <div className="text-muted-foreground mt-0.5">
-                          Default. Buyer pays into TMX wallet.
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAMethod("escrow")}
-                        className={cn(
-                          "rounded-lg border p-2.5 text-left text-xs transition",
-                          aMethod === "escrow"
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="font-semibold flex items-center gap-1.5">
-                          <Lock className="size-3.5" /> Smart contract escrow
-                        </div>
-                        <div className="text-muted-foreground mt-0.5">
-                          Optional. On-chain escrow contract.
-                        </div>
-                      </button>
+                    <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                      Controlled Payment Routing (default)
                     </div>
                   </div>
                 </div>
@@ -1207,6 +1207,72 @@ function PipelineDetail() {
                   <b>{settlement?.buyer_email || ar.buyer_name}</b>.
                 </div>
               )}
+
+              {action === "distribute" && (
+                <div className="py-1 space-y-3">
+                  {!walletConnected && (
+                    <div className="rounded-lg border bg-amber-50/60 border-amber-200 p-2.5 flex flex-col gap-2">
+                      <p className="text-[11px] text-amber-800">
+                        Connect your wallet to send the residual USDC to the merchant.
+                      </p>
+                      <ConnectButton />
+                    </div>
+                  )}
+                  {walletConnected && (
+                    <div
+                      className={cn(
+                        "rounded-lg border p-2 flex items-center justify-between text-[11px]",
+                        walletUsdcBalance !== null && walletUsdcBalance < distResidual
+                          ? "bg-rose-50 border-rose-200 text-rose-800"
+                          : "bg-muted/50 border-border text-muted-foreground",
+                      )}
+                    >
+                      <span>Wallet USDC</span>
+                      <span className="font-semibold tabular-nums">
+                        {walletUsdcBalance !== null
+                          ? new Intl.NumberFormat("en-US", {
+                              style: "currency",
+                              currency: "USD",
+                            }).format(walletUsdcBalance)
+                          : "—"}
+                      </span>
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    Buyer paid the full invoice. Distribute as follows:
+                  </p>
+                  <div className="rounded-lg border divide-y text-sm">
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">Buyer repayment received</span>
+                      <span className="font-semibold">{distFmt(distTotal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">
+                        Financier recoups principal (sent at financing)
+                      </span>
+                      <span className="font-semibold text-muted-foreground">
+                        − {distFmt(distPrincipal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">
+                        APR fee ({ar.apr}%) retained by financier
+                      </span>
+                      <span className="font-semibold text-muted-foreground">
+                        − {distFmt(distAprFee)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2 bg-success/5 rounded-b-lg">
+                      <span className="font-medium">Sent to merchant now</span>
+                      <span className="font-bold text-success">{distFmt(distResidual)}</span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Merchant already received {distFmt(distPrincipal)} at financing. Total merchant
+                    payout: {distFmt(distPrincipal + distResidual)}.
+                  </p>
+                </div>
+              )}
             </>
           )}
 
@@ -1217,14 +1283,22 @@ function PipelineDetail() {
             <Button
               className="bg-brand-gradient text-white min-w-[110px]"
               onClick={confirm}
-              disabled={busy}
+              disabled={
+                busy ||
+                (action === "distribute" &&
+                  (!walletConnected ||
+                    (walletUsdcBalance !== null && walletUsdcBalance < distResidual)))
+              }
             >
               {busy ? (
                 <>
-                  <Loader2 className="size-4 mr-1.5 animate-spin" /> Processing…
+                  <Loader2 className="size-4 mr-1.5 animate-spin" />
+                  {isSendingDistTx ? "Sending tx…" : "Processing…"}
                 </>
               ) : action === "approve" ? (
                 "Approve and Create Payment Route"
+              ) : action === "distribute" ? (
+                "Send & Close Case"
               ) : (
                 "Confirm"
               )}
