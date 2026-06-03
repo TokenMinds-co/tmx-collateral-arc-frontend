@@ -216,7 +216,7 @@ function BuyerPaymentPage() {
               <div className="font-medium text-zinc-800">{details.due_date}</div>
             </div>
             <div>
-              <div className="text-[11px] text-zinc-400">Total financing</div>
+              <div className="text-[11px] text-zinc-400">Invoice amount</div>
               <div className="font-medium text-zinc-800">{fmt(details.financing_amount)}</div>
             </div>
             <div>
