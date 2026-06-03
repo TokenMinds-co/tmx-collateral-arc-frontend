@@ -12,13 +12,13 @@ export const Route = createFileRoute("/financer/settlement/")({
 
 const kpis = [
   { label: "Volume Settled (24h)", value: "$1.42M", body: "Total disbursement and repayment volume processed in the last 24 hours across stablecoin and wire rails.", stats: [["USDC","$890K"],["USDT","$320K"],["USD","$210K"]], breakdown: [["Transactions","48"],["Avg size","$29.6K"],["Success rate","98.2%"],["Avg confirm","42s"]] },
-  { label: "In Flight", value: "$92K", body: "Disbursements currently broadcast but not yet finalized on-chain or by correspondent banks.", stats: [["Polygon","$48K"],["Base","$26K"],["Wire","$18K"]], breakdown: [["Pending tx","6"],["Avg wait","18s"],["Stuck >5m","0"],["Reorg risk","Low"]] },
+  { label: "In Flight", value: "$92K", body: "Disbursements currently broadcast but not yet finalized on-chain or by correspondent banks.", stats: [["Arc Testnet","$48K"],["Base","$26K"],["Wire","$18K"]], breakdown: [["Pending tx","6"],["Avg wait","18s"],["Stuck >5m","0"],["Reorg risk","Low"]] },
   { label: "Failed (7d)", value: "1", body: "Settlements that reverted or were rejected by the destination. Auto-retry queues active for transient failures.", stats: [["Reverted","1"],["Rejected","0"],["Stalled","0"]], breakdown: [["Failure rate","0.4%"],["Auto-recovered","0"],["Manual review","1"],["MTTR","12 min"]] },
-  { label: "Avg Settlement", value: "42 sec", body: "Median time from disbursement instruction to on-chain finality (or wire confirmation for fiat).", stats: [["Polygon","2.1s"],["Base","4.8s"],["Wire","3.2h"]], breakdown: [["P50","42s"],["P95","6.4 min"],["Slowest rail","SWIFT"],["Fastest rail","Base"]] },
+  { label: "Avg Settlement", value: "42 sec", body: "Median time from disbursement instruction to on-chain finality (or wire confirmation for fiat).", stats: [["Arc Testnet","2.1s"],["Base","4.8s"],["Wire","3.2h"]], breakdown: [["P50","42s"],["P95","6.4 min"],["Slowest rail","SWIFT"],["Fastest rail","Base"]] },
 ];
 
 const railHealth = [
-  { name: "Polygon PoS", asset: "USDC", status: "Healthy", gas: "0.0021 MATIC", latency: "2.1s", icon: Globe },
+  { name: "Arc Testnet PoS", asset: "USDC", status: "Healthy", gas: "0.0021 MATIC", latency: "2.1s", icon: Globe },
   { name: "Base", asset: "USDC", status: "Healthy", gas: "0.00009 ETH", latency: "4.8s", icon: Globe },
   { name: "Ethereum", asset: "USDT", status: "Congested", gas: "0.0042 ETH", latency: "18s", icon: Globe },
   { name: "SWIFT Wire", asset: "USD", status: "Healthy", gas: "—", latency: "~3h", icon: Building2 },
@@ -39,7 +39,7 @@ function SettlementPage() {
       <PageHeader
         title="Stablecoin Settlement"
         subtitle="Disburse and reconcile financing across stablecoin and fiat rails."
-        actions={<Button className="bg-brand-gradient text-primary-foreground" onClick={() => open({ kind: "info", data: { title: "Disburse Funds", body: "Initiate a stablecoin or wire disbursement to an approved merchant. Configure asset, network, amount, and approval workflow before signing.", stats: [["USDC","Polygon · Base"],["USDT","Ethereum"],["USD","SWIFT Wire"]], breakdown: [["Daily limit","$5M"],["Approvers","3-of-5"],["Avg time","42s"],["Fee","0.09%"]] } })}>Disburse</Button>}
+        actions={<Button className="bg-brand-gradient text-primary-foreground" onClick={() => open({ kind: "info", data: { title: "Disburse Funds", body: "Initiate a stablecoin or wire disbursement to an approved merchant. Configure asset, network, amount, and approval workflow before signing.", stats: [["USDC","Arc Testnet · Base"],["USDT","Ethereum"],["USD","SWIFT Wire"]], breakdown: [["Daily limit","$5M"],["Approvers","3-of-5"],["Avg time","42s"],["Fee","0.09%"]] } })}>Disburse</Button>}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
@@ -98,7 +98,7 @@ function SettlementPage() {
         onRowClick={(r) => navigate({ to: "/financer/settlement/$settlementId", params: { settlementId: r.id } })}
         filters={[
           { key: "asset", label: "Asset", options: ["USD","USDC","USDT"].map(v => ({ label: v, value: v })) },
-          { key: "network", label: "Network", options: ["Ethereum","Polygon","Base","Wire"].map(v => ({ label: v, value: v })) },
+          { key: "network", label: "Network", options: ["Ethereum","Arc Testnet","Base","Wire"].map(v => ({ label: v, value: v })) },
           { key: "status", label: "Status", options: ["Pending","Processing","Confirmed","Failed"].map(v => ({ label: v, value: v })) },
         ]}
         columns={[

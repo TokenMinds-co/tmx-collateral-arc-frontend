@@ -27,7 +27,7 @@ type Asset = {
 };
 
 const balances: Asset[] = [
-  { asset: "USDC", amount: 2_410_000, network: "Polygon", color: "from-sky-400 to-sky-600", gas: "$0.01", time: "~3s", address: "0x4f2a8c91Bc70Ad1F5b3eC81fEac0aB28fa7E791cd" },
+  { asset: "USDC", amount: 2_410_000, network: "Arc Testnet", color: "from-sky-400 to-sky-600", gas: "$0.01", time: "~3s", address: "0x4f2a8c91Bc70Ad1F5b3eC81fEac0aB28fa7E791cd" },
   { asset: "USDT", amount: 1_180_000, network: "Ethereum", color: "from-teal-400 to-teal-600", gas: "$2.40", time: "~30s", address: "0x71beA0f8B12c7e3a3aF03b8C3B1c6f6F2a4a8a0f" },
   { asset: "USDC", amount: 940_000, network: "Base", color: "from-indigo-400 to-indigo-600", gas: "$0.001", time: "~2s", address: "0x9c1d31ab8e9C84cC11ce0b1A4d5C1eA7E2C94e22" },
 ];
@@ -36,15 +36,15 @@ const lockedInEscrow = 3_120_000;
 const yieldBalance = 870_000;
 
 const transactions = [
-  { id: "TX-FN-9921", type: "Out", desc: "Funding · AR-9921 (Atlas Trading)", amount: -67500, asset: "USDC", network: "Polygon", date: "Jun 02, 2026 · 09:14", status: "Confirmed" },
-  { id: "TX-FN-9920", type: "In", desc: "Escrow Release · ESC-3303", amount: 215_400, asset: "USDC", network: "Polygon", date: "May 30, 2026 · 14:02", status: "Confirmed" },
-  { id: "TX-FN-9918", type: "Out", desc: "Funding · AR-9924 (Stratos Retail)", amount: -56_000, asset: "USDC", network: "Polygon", date: "May 27, 2026 · 11:32", status: "Confirmed" },
-  { id: "TX-FN-9917", type: "In", desc: "Yield Distribution · Aave v3", amount: 12_840, asset: "USDC", network: "Polygon", date: "May 26, 2026 · 00:00", status: "Confirmed" },
+  { id: "TX-FN-9921", type: "Out", desc: "Funding · AR-9921 (Atlas Trading)", amount: -67500, asset: "USDC", network: "Arc Testnet", date: "Jun 02, 2026 · 09:14", status: "Confirmed" },
+  { id: "TX-FN-9920", type: "In", desc: "Escrow Release · ESC-3303", amount: 215_400, asset: "USDC", network: "Arc Testnet", date: "May 30, 2026 · 14:02", status: "Confirmed" },
+  { id: "TX-FN-9918", type: "Out", desc: "Funding · AR-9924 (Stratos Retail)", amount: -56_000, asset: "USDC", network: "Arc Testnet", date: "May 27, 2026 · 11:32", status: "Confirmed" },
+  { id: "TX-FN-9917", type: "In", desc: "Yield Distribution · Aave v3", amount: 12_840, asset: "USDC", network: "Arc Testnet", date: "May 26, 2026 · 00:00", status: "Confirmed" },
   { id: "TX-FN-9914", type: "Out", desc: "Funding · AR-9928 (Helios Logistics)", amount: -115_200, asset: "USDT", network: "Ethereum", date: "May 22, 2026 · 08:55", status: "Confirmed" },
 ];
 
 const networks = [
-  { name: "Polygon", asset: "USDC", gas: "0.0021 MATIC", time: "~3s" },
+  { name: "Arc Testnet", asset: "USDC", gas: "0.0021 MATIC", time: "~3s" },
   { name: "Ethereum", asset: "USDT", gas: "12 gwei", time: "~30s" },
   { name: "Base", asset: "USDC", gas: "0.0001 ETH", time: "~2s" },
 ];
@@ -395,7 +395,7 @@ function FinancerWallet() {
               <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
                 <div className="flex justify-between"><span className="text-muted-foreground">Vault</span><span className="font-medium">Aave v3 · USDC</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">APY</span><span className="font-semibold text-success">4.8%</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Network</span><span>Polygon</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Network</span><span>Arc Testnet</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Currently staked</span><span>{fmt(yieldBalance)}</span></div>
               </div>
               <div className="space-y-1.5"><Label>Amount to stake (USDC)</Label><Input value={yAmount} onChange={(e) => setYAmount(e.target.value)} /></div>

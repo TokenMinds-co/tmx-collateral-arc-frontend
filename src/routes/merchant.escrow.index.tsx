@@ -82,7 +82,7 @@ function MerchantEscrow() {
       <div className="mt-6 rounded-2xl border bg-card-muted/40 p-4 sm:p-5 text-sm">
         <div className="font-medium text-foreground mb-1">How buyer funding works</div>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Send your buyer the escrow wallet address and the asset/network expected (e.g. USDC on Polygon). When the buyer
+          Send your buyer the escrow wallet address and the asset/network expected (e.g. USDC on Arc Testnet). When the buyer
           transfers the invoice amount, the smart contract validates the payment and the financier is automatically
           notified to send financing to your wallet.
         </p>

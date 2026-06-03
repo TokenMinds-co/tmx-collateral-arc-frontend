@@ -30,7 +30,7 @@ function fmtK(n: number) {
 type Stage = "form" | "review" | "processing" | "done";
 
 const networks = [
-  { name: "Polygon", asset: "USDC", gas: "0.0021 MATIC", time: "~3s" },
+  { name: "Arc Testnet", asset: "USDC", gas: "0.0021 MATIC", time: "~3s" },
   { name: "Ethereum", asset: "USDT", gas: "12 gwei", time: "~30s" },
   { name: "Base", asset: "USDC", gas: "0.0001 ETH", time: "~2s" },
 ];
@@ -45,7 +45,7 @@ function WalletPage() {
 
   const balance = Number(wallet?.balance ?? 0);
   const asset = wallet?.stablecoin ?? "USDC";
-  const network = wallet?.network ?? "Polygon";
+  const network = wallet?.network ?? "Arc Testnet";
   const address = wallet?.wallet_address ?? "";
 
   // Derived KPIs from live transaction log

@@ -29,7 +29,7 @@ CREATE TABLE public.wallets (
   user_id UUID NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
   wallet_address TEXT NOT NULL,
   stablecoin TEXT NOT NULL DEFAULT 'USDC',
-  network TEXT NOT NULL DEFAULT 'Polygon',
+  network TEXT NOT NULL DEFAULT 'Arc Testnet',
   balance NUMERIC(20,2) NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -58,7 +58,7 @@ CREATE TABLE public.escrows (
   ar_id UUID NOT NULL REFERENCES public.accounts_receivable(id) ON DELETE CASCADE,
   wallet_address TEXT NOT NULL,
   stablecoin TEXT NOT NULL DEFAULT 'USDC',
-  network TEXT NOT NULL DEFAULT 'Polygon',
+  network TEXT NOT NULL DEFAULT 'Arc Testnet',
   escrow_status TEXT NOT NULL DEFAULT 'Created',
   buyer_funded_amount NUMERIC(20,2) NOT NULL DEFAULT 0,
   financed_amount NUMERIC(20,2) NOT NULL DEFAULT 0,
