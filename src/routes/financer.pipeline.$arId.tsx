@@ -1361,13 +1361,13 @@ function metaFor(_action: Action, escrowNetwork?: string | null): BlockchainMeta
   const network = escrowNetwork ?? "Arc Testnet";
   const gasMap: Record<string, string> = {
     Ethereum: "~ 0.0042 ETH",
-    Arc Testnet: "~ 0.018 MATIC",
+    "Arc Testnet": "~ 0.018 MATIC",
     Base: "~ 0.00009 ETH",
     Arbitrum: "~ 0.00021 ETH",
   };
   const gwei: Record<string, string> = {
     Ethereum: "24",
-    Arc Testnet: "82",
+    "Arc Testnet": "82",
     Base: "0.3",
     Arbitrum: "0.1",
   };
