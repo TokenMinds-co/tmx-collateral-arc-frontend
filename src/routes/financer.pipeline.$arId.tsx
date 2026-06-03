@@ -726,7 +726,7 @@ function PipelineDetail() {
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
-                          <Activity className="size-3" /> {tx.network ?? "Polygon"}
+                          <Activity className="size-3" /> {tx.network ?? "Arc Testnet"}
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Hash className="size-3" /> Block #
@@ -1358,16 +1358,16 @@ const ACTION_DURATION: Record<string, number> = {
 };
 
 function metaFor(_action: Action, escrowNetwork?: string | null): BlockchainMeta {
-  const network = escrowNetwork ?? "Polygon";
+  const network = escrowNetwork ?? "Arc Testnet";
   const gasMap: Record<string, string> = {
     Ethereum: "~ 0.0042 ETH",
-    Polygon: "~ 0.018 MATIC",
+    Arc Testnet: "~ 0.018 MATIC",
     Base: "~ 0.00009 ETH",
     Arbitrum: "~ 0.00021 ETH",
   };
   const gwei: Record<string, string> = {
     Ethereum: "24",
-    Polygon: "82",
+    Arc Testnet: "82",
     Base: "0.3",
     Arbitrum: "0.1",
   };

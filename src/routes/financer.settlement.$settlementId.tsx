@@ -76,7 +76,7 @@ function SettlementDetail() {
               <Row k="To (merchant wallet)" v="0xC891…7d44" mono />
               <Row k="Tx hash" v={stl.tx} mono />
               <Row k="Block" v={isWire ? "—" : "#56,221,584"} />
-              <Row k="Network" v={`${stl.network}${isWire ? "" : " (Chain " + (stl.network === "Polygon" ? "137" : stl.network === "Base" ? "8453" : "1") + ")"}`} />
+              <Row k="Network" v={`${stl.network}${isWire ? "" : " (Chain " + (stl.network === "Arc Testnet" ? "137" : stl.network === "Base" ? "8453" : "1") + ")"}`} />
               <Row k="Confirmations" v={isWire ? "—" : "248 / 256"} />
               <Row k="Asset contract" v={stl.asset === "USD" ? "Fiat" : "0x2791…0174"} mono />
               <Row k="Approval policy" v="3-of-5 multisig" />

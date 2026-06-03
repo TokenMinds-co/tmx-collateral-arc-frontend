@@ -82,7 +82,7 @@ function MerchantDashboard() {
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 mb-6 sm:mb-8">
         <KpiCard label="Total Receivables" value={fmt(totalReceivables)} hint={`${ars.length} submitted`} icon={<Activity className="size-4" />} />
         <KpiCard label="Financing Received" value={fmt(financingReceived)} hint="lifetime, on-chain" icon={<ArrowDownLeft className="size-4" />} />
-        <KpiCard label="Wallet Balance" value={fmt(Number(wallet?.balance ?? 0))} hint={`${wallet?.stablecoin ?? "USDC"} · ${wallet?.network ?? "Polygon"}`} icon={<Wallet className="size-4" />} />
+        <KpiCard label="Wallet Balance" value={fmt(Number(wallet?.balance ?? 0))} hint={`${wallet?.stablecoin ?? "USDC"} · ${wallet?.network ?? "Arc Testnet"}`} icon={<Wallet className="size-4" />} />
         <KpiCard label="Active Escrows" value={String(activeMonitoring.length + awaitingBuyer.length + incoming.length)} hint="in lifecycle" icon={<Banknote className="size-4" />} />
       </div>
 

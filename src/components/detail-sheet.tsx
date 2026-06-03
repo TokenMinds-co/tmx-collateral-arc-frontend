@@ -304,7 +304,7 @@ function renderBody(kind: DetailKind, d: any) {
         <Card title="Repayment Source">
           <Row label="Buyer" value="Global Imports Ltd" />
           <Row label="Escrow" value="ESC-3301" mono />
-          <Row label="Network" value="Polygon · USDC" />
+          <Row label="Network" value="Arc Testnet · USDC" />
         </Card>
       </>
     );
@@ -535,7 +535,7 @@ function renderBody(kind: DetailKind, d: any) {
           <Row label="Status" value={<StatusBadge status={d.status} />} />
         </Card>
         <Card title="Smart Contract">
-          <Row label="Network" value="Polygon PoS" />
+          <Row label="Network" value="Arc Testnet PoS" />
           <Row label="Contract" value="EscrowVault v3.2" />
           <Row label="Address" value="0x4f2a…91cd" mono />
           <Row label="Asset" value="USDC (native)" />
