@@ -223,9 +223,9 @@ function PipelineDetail() {
   function openAction(a: Action) {
     setAction(a);
     if (a === "approve") {
-      setAFinancing(String(ar.financing_amount));
-      setAApr(String(ar.apr));
-      setADue(ar.due_date);
+      setAFinancing(String(Number(ar.invoice_amount) * 0.8));
+      setAApr("9.5");
+      setADue(ar.due_date ? String(ar.due_date).slice(0, 10) : "");
       setAPayout(merchant?.wallet_address ?? "");
       setABuyerEmail(ar.buyer_contact ?? "");
       setAMethod("payment_routing");
@@ -248,11 +248,11 @@ function PipelineDetail() {
             arId: ar.id,
             fromStage: stage,
             arNumber: ar.ar_number,
-            financingAmount: Number(aFinancing) || Number(ar.financing_amount),
-            apr: Number(aApr) || Number(ar.apr),
+            financingAmount: Number(aFinancing),
+            apr: Number(aApr),
             dueDate: aDue || ar.due_date,
             merchantPayoutAccount: aPayout,
-            buyerEmail: aBuyerEmail,
+            buyerEmail: ar.buyer_contact ?? "",
             settlementMethod: aMethod,
           });
           toast.success("Approved · payment route created");
@@ -303,21 +303,18 @@ function PipelineDetail() {
           toast.success("Escrow released");
           break;
         case "distribute": {
-          const total = Number(ar.invoice_amount);
-          const principal = Number(ar.financing_amount);
-          const interest = Math.round(((principal * Number(ar.apr)) / 100) * 0.16);
-          const fee = Math.round(total * 0.005);
-          const residual = Math.max(0, total - principal - interest - fee);
           await distribute.mutateAsync({
             arId: ar.id,
-            totalAmount: total,
-            financierPrincipal: principal,
-            financierInterest: interest,
-            merchantResidual: residual,
-            fee,
+            totalAmount: distTotal,
+            financierPrincipal: distPrincipal,
+            financierInterest: distAprFee,
+            merchantResidual: distResidual,
+            fee: 0,
             merchantId: ar.merchant_id,
             settlementWallet:
               settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
+            merchantPayoutAddress:
+              settlement?.settlement_wallet ?? merchant?.wallet_address ?? undefined,
           });
           toast.success("Settlement distributed · case closed");
           break;
@@ -343,6 +340,14 @@ function PipelineDetail() {
   const requiredAmount = Number(ar.financing_amount);
   const repaidPct = requiredAmount > 0 ? Math.min(100, (totalRepaid / requiredAmount) * 100) : 0;
   const isPaidInFull = totalRepaid >= requiredAmount && requiredAmount > 0;
+
+  // Distribute breakdown (9.5% APR fee, 80% principal, remainder to merchant)
+  const distTotal = Number(ar.invoice_amount);
+  const distPrincipal = Number(ar.financing_amount);
+  const distAprFee = Math.round(distTotal * (Number(ar.apr) / 100));
+  const distResidual = Math.max(0, distTotal - distPrincipal - distAprFee);
+  const distFmt = (n: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -1115,72 +1120,35 @@ function PipelineDetail() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label>Financing amount (USD)</Label>
-                      <Input value={aFinancing} onChange={(e) => setAFinancing(e.target.value)} />
+                      <Input value={aFinancing} readOnly className="bg-muted/40 cursor-default" />
+                      <p className="text-[10px] text-muted-foreground">80% of invoice</p>
                     </div>
                     <div className="space-y-1.5">
                       <Label>Fee / APR (%)</Label>
-                      <Input value={aApr} onChange={(e) => setAApr(e.target.value)} />
+                      <Input value={aApr} readOnly className="bg-muted/40 cursor-default" />
                     </div>
                     <div className="space-y-1.5 col-span-2">
                       <Label>Due date</Label>
-                      <Input type="date" value={aDue} onChange={(e) => setADue(e.target.value)} />
+                      <Input
+                        type="date"
+                        value={aDue}
+                        readOnly
+                        className="bg-muted/40 cursor-default"
+                      />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label>Merchant payout wallet / account</Label>
                     <Input
                       value={aPayout}
-                      onChange={(e) => setAPayout(e.target.value)}
-                      className="font-mono text-xs"
-                      placeholder="0x… or bank reference"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Buyer email</Label>
-                    <Input
-                      type="email"
-                      value={aBuyerEmail}
-                      onChange={(e) => setABuyerEmail(e.target.value)}
-                      placeholder="buyer@company.com"
+                      readOnly
+                      className="font-mono text-xs bg-muted/40 cursor-default"
                     />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Settlement method</Label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setAMethod("payment_routing")}
-                        className={cn(
-                          "rounded-lg border p-2.5 text-left text-xs transition",
-                          aMethod === "payment_routing"
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="font-semibold flex items-center gap-1.5">
-                          <RouteIcon className="size-3.5" /> Controlled routing
-                        </div>
-                        <div className="text-muted-foreground mt-0.5">
-                          Default. Buyer pays into TMX wallet.
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAMethod("escrow")}
-                        className={cn(
-                          "rounded-lg border p-2.5 text-left text-xs transition",
-                          aMethod === "escrow"
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="font-semibold flex items-center gap-1.5">
-                          <Lock className="size-3.5" /> Smart contract escrow
-                        </div>
-                        <div className="text-muted-foreground mt-0.5">
-                          Optional. On-chain escrow contract.
-                        </div>
-                      </button>
+                    <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                      Controlled Payment Routing (default)
                     </div>
                   </div>
                 </div>
@@ -1205,6 +1173,36 @@ function PipelineDetail() {
                 <div className="text-sm text-muted-foreground py-1">
                   This will email the notice of assignment and payment instructions to{" "}
                   <b>{settlement?.buyer_email || ar.buyer_name}</b>.
+                </div>
+              )}
+
+              {action === "distribute" && (
+                <div className="py-1 space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Closing this case will distribute the buyer repayment as follows:
+                  </p>
+                  <div className="rounded-lg border divide-y text-sm">
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">Total invoice received</span>
+                      <span className="font-semibold">{distFmt(distTotal)}</span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">Principal returned to financier</span>
+                      <span className="font-semibold text-rose-600">
+                        − {distFmt(distPrincipal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2">
+                      <span className="text-muted-foreground">
+                        APR fee ({ar.apr}%) to financier
+                      </span>
+                      <span className="font-semibold text-rose-600">− {distFmt(distAprFee)}</span>
+                    </div>
+                    <div className="flex items-center justify-between px-3 py-2 bg-success/5 rounded-b-lg">
+                      <span className="font-medium">Merchant residual payout</span>
+                      <span className="font-bold text-success">{distFmt(distResidual)}</span>
+                    </div>
+                  </div>
                 </div>
               )}
             </>

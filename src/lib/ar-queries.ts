@@ -698,6 +698,7 @@ export interface DistributeSettlementInput {
   fee: number;
   merchantId: string;
   settlementWallet: string;
+  merchantPayoutAddress?: string;
 }
 
 export function useDistributeSettlement() {
@@ -714,6 +715,7 @@ export function useDistributeSettlement() {
           fee: rest.fee,
           merchantId: rest.merchantId,
           settlementWallet: rest.settlementWallet,
+          merchantPayoutAddress: rest.merchantPayoutAddress,
         }),
       }),
     onSuccess: () => invalidateAll(qc),
