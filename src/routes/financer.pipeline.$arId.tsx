@@ -915,7 +915,7 @@ function PipelineDetail() {
                     onClick={() => openAction("evidence")}
                     disabled={busy}
                   >
-                    <FileQuestion className="size-4 mr-1.5" /> Request Details
+                    <FileQuestion className="size-4 mr-1.5" /> Request Details to Merchant
                   </Button>
                   <Button
                     variant="ghost"
@@ -1509,7 +1509,7 @@ function PaymentRouteSteps({
         }
         done={step1Done}
         active={!step1Done}
-        actionLabel="Send to Buyer"
+        actionLabel="Send Payment Details to Buyer"
         actionIcon={<Send className="size-4 mr-1.5" />}
         onAction={onSendNotice}
         busy={busy}
@@ -1830,12 +1830,12 @@ function SubmittedBuyerConfirmation({
           </>
         ) : (
           <>
-            <Send className="size-4 mr-1.5" /> Send Confirmation to Buyer
+            <Send className="size-4 mr-1.5" /> Send Verification to Buyer
           </>
         )}
       </Button>
       <Button variant="outline" className="w-full" onClick={onRequestDetails} disabled={busy}>
-        <FileQuestion className="size-4 mr-1.5" /> Request Details
+        <FileQuestion className="size-4 mr-1.5" /> Request Details to Merchant
       </Button>
       <Button
         variant="ghost"
