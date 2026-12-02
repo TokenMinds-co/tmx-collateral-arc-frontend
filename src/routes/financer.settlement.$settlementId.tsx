@@ -17,7 +17,7 @@ export const Route = createFileRoute("/financer/settlement/$settlementId")({
       <div className="p-6 lg:p-10">
         <div className="rounded-2xl border bg-card p-6 shadow-soft max-w-xl">
           <h2 className="text-xl font-semibold mb-2">Could not load settlement</h2>
-          <p className="text-sm text-muted-foreground mb-4">{error.message}</p>
+          <p className="text-sm text-muted-foreground mb-4">{error instanceof Error ? error.message : String(error)}</p>
           <Button onClick={() => { router.invalidate(); reset(); }}>Retry</Button>
         </div>
       </div>

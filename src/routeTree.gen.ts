@@ -9,91 +9,76 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as MerchantRouteImport } from './routes/merchant'
-import { Route as InvestorRouteImport } from './routes/investor'
-import { Route as FinancerRouteImport } from './routes/financer'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ArVerificationRouteImport } from './routes/ar-verification'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as PayTokenRouteImport } from './routes/pay.$token'
-import { Route as MerchantWalletRouteImport } from './routes/merchant.wallet'
-import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
-import { Route as MerchantPositionsRouteImport } from './routes/merchant.positions'
-import { Route as MerchantPayoutsRouteImport } from './routes/merchant.payouts'
-import { Route as MerchantDocumentsRouteImport } from './routes/merchant.documents'
-import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
-import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
-import { Route as MerchantBuyersRouteImport } from './routes/merchant.buyers'
-import { Route as InvestorTransactionsRouteImport } from './routes/investor.transactions'
-import { Route as InvestorPortfolioRouteImport } from './routes/investor.portfolio'
-import { Route as InvestorPoolsRouteImport } from './routes/investor.pools'
-import { Route as InvestorFundingRouteImport } from './routes/investor.funding'
-import { Route as InvestorDashboardRouteImport } from './routes/investor.dashboard'
-import { Route as FinancerWalletRouteImport } from './routes/financer.wallet'
-import { Route as FinancerTransactionsRouteImport } from './routes/financer.transactions'
-import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
-import { Route as FinancerSettingsRouteImport } from './routes/financer.settings'
-import { Route as FinancerRiskRouteImport } from './routes/financer.risk'
-import { Route as FinancerPortfolioRouteImport } from './routes/financer.portfolio'
-import { Route as FinancerPoolsRouteImport } from './routes/financer.pools'
-import { Route as FinancerPipelineRouteImport } from './routes/financer.pipeline'
-import { Route as FinancerMerchantsRouteImport } from './routes/financer.merchants'
-import { Route as FinancerFinancingRouteImport } from './routes/financer.financing'
-import { Route as FinancerEscrowRouteImport } from './routes/financer.escrow'
-import { Route as FinancerDecisionsRouteImport } from './routes/financer.decisions'
-import { Route as FinancerDashboardRouteImport } from './routes/financer.dashboard'
-import { Route as FinancerComplianceRouteImport } from './routes/financer.compliance'
-import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
-import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
-import { Route as BuyerConfirmTokenRouteImport } from './routes/buyer-confirm.$token'
+import { Route as ArVerificationRouteImport } from './routes/ar-verification'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as FinancerRouteImport } from './routes/financer'
+import { Route as InvestorRouteImport } from './routes/investor'
+import { Route as MerchantRouteImport } from './routes/merchant'
 import { Route as ArVerificationArIdRouteImport } from './routes/ar-verification.$arId'
-import { Route as MerchantTransactionsIndexRouteImport } from './routes/merchant.transactions.index'
-import { Route as MerchantReceivablesIndexRouteImport } from './routes/merchant.receivables.index'
-import { Route as MerchantPositionsIndexRouteImport } from './routes/merchant.positions.index'
-import { Route as MerchantEscrowIndexRouteImport } from './routes/merchant.escrow.index'
-import { Route as MerchantBuyersIndexRouteImport } from './routes/merchant.buyers.index'
-import { Route as InvestorPoolsIndexRouteImport } from './routes/investor.pools.index'
-import { Route as FinancerTransactionsIndexRouteImport } from './routes/financer.transactions.index'
-import { Route as FinancerSettlementIndexRouteImport } from './routes/financer.settlement.index'
-import { Route as FinancerPortfolioIndexRouteImport } from './routes/financer.portfolio.index'
-import { Route as FinancerPoolsIndexRouteImport } from './routes/financer.pools.index'
-import { Route as FinancerPipelineIndexRouteImport } from './routes/financer.pipeline.index'
-import { Route as FinancerEscrowIndexRouteImport } from './routes/financer.escrow.index'
-import { Route as FinancerBuyersIndexRouteImport } from './routes/financer.buyers.index'
-import { Route as MerchantTransactionsTxIdRouteImport } from './routes/merchant.transactions.$txId'
-import { Route as MerchantReceivablesArIdRouteImport } from './routes/merchant.receivables.$arId'
-import { Route as MerchantPositionsPositionIdRouteImport } from './routes/merchant.positions.$positionId'
-import { Route as MerchantEscrowEscrowIdRouteImport } from './routes/merchant.escrow.$escrowId'
-import { Route as MerchantBuyersBuyerRouteImport } from './routes/merchant.buyers.$buyer'
-import { Route as InvestorPoolsPoolIdRouteImport } from './routes/investor.pools.$poolId'
-import { Route as FinancerTransactionsTxIdRouteImport } from './routes/financer.transactions.$txId'
-import { Route as FinancerSettlementSettlementIdRouteImport } from './routes/financer.settlement.$settlementId'
-import { Route as FinancerPortfolioPositionIdRouteImport } from './routes/financer.portfolio.$positionId'
-import { Route as FinancerPoolsPoolIdRouteImport } from './routes/financer.pools.$poolId'
-import { Route as FinancerPipelineArIdRouteImport } from './routes/financer.pipeline.$arId'
-import { Route as FinancerEscrowEscrowIdRouteImport } from './routes/financer.escrow.$escrowId'
-import { Route as FinancerBuyersBuyerRouteImport } from './routes/financer.buyers.$buyer'
-import { Route as FinancerArVerificationArIdRouteImport } from './routes/financer.ar-verification.$arId'
+import { Route as BuyerConfirmTokenRouteImport } from './routes/buyer-confirm.$token'
+import { Route as FinancerArVerificationRouteImport } from './routes/financer.ar-verification'
+import { Route as FinancerBuyersRouteImport } from './routes/financer.buyers'
+import { Route as FinancerComplianceRouteImport } from './routes/financer.compliance'
+import { Route as FinancerDashboardRouteImport } from './routes/financer.dashboard'
+import { Route as FinancerDecisionsRouteImport } from './routes/financer.decisions'
+import { Route as FinancerEscrowRouteImport } from './routes/financer.escrow'
+import { Route as FinancerFinancingRouteImport } from './routes/financer.financing'
+import { Route as FinancerMerchantsRouteImport } from './routes/financer.merchants'
+import { Route as FinancerPipelineRouteImport } from './routes/financer.pipeline'
+import { Route as FinancerPoolsRouteImport } from './routes/financer.pools'
+import { Route as FinancerPortfolioRouteImport } from './routes/financer.portfolio'
+import { Route as FinancerRiskRouteImport } from './routes/financer.risk'
+import { Route as FinancerSettingsRouteImport } from './routes/financer.settings'
+import { Route as FinancerSettlementRouteImport } from './routes/financer.settlement'
+import { Route as FinancerTransactionsRouteImport } from './routes/financer.transactions'
+import { Route as FinancerWalletRouteImport } from './routes/financer.wallet'
+import { Route as InvestorDashboardRouteImport } from './routes/investor.dashboard'
+import { Route as InvestorFundingRouteImport } from './routes/investor.funding'
+import { Route as InvestorPoolsRouteImport } from './routes/investor.pools'
+import { Route as InvestorPortfolioRouteImport } from './routes/investor.portfolio'
+import { Route as InvestorTransactionsRouteImport } from './routes/investor.transactions'
+import { Route as MerchantBuyersRouteImport } from './routes/merchant.buyers'
+import { Route as MerchantContractsRouteImport } from './routes/merchant.contracts'
+import { Route as MerchantDashboardRouteImport } from './routes/merchant.dashboard'
+import { Route as MerchantDocumentsRouteImport } from './routes/merchant.documents'
+import { Route as MerchantPayoutsRouteImport } from './routes/merchant.payouts'
+import { Route as MerchantPositionsRouteImport } from './routes/merchant.positions'
+import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
+import { Route as MerchantWalletRouteImport } from './routes/merchant.wallet'
+import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as ApiPublicEscrowFundedRouteImport } from './routes/api/public/escrow-funded'
+import { Route as FinancerArVerificationArIdRouteImport } from './routes/financer.ar-verification.$arId'
+import { Route as FinancerBuyersIndexRouteImport } from './routes/financer.buyers.index'
+import { Route as FinancerBuyersBuyerRouteImport } from './routes/financer.buyers.$buyer'
+import { Route as FinancerEscrowIndexRouteImport } from './routes/financer.escrow.index'
+import { Route as FinancerEscrowEscrowIdRouteImport } from './routes/financer.escrow.$escrowId'
+import { Route as FinancerPipelineIndexRouteImport } from './routes/financer.pipeline.index'
+import { Route as FinancerPipelineArIdRouteImport } from './routes/financer.pipeline.$arId'
+import { Route as FinancerPoolsIndexRouteImport } from './routes/financer.pools.index'
+import { Route as FinancerPoolsPoolIdRouteImport } from './routes/financer.pools.$poolId'
+import { Route as FinancerPortfolioIndexRouteImport } from './routes/financer.portfolio.index'
+import { Route as FinancerPortfolioPositionIdRouteImport } from './routes/financer.portfolio.$positionId'
+import { Route as FinancerSettlementIndexRouteImport } from './routes/financer.settlement.index'
+import { Route as FinancerSettlementSettlementIdRouteImport } from './routes/financer.settlement.$settlementId'
+import { Route as FinancerTransactionsIndexRouteImport } from './routes/financer.transactions.index'
+import { Route as FinancerTransactionsTxIdRouteImport } from './routes/financer.transactions.$txId'
+import { Route as InvestorPoolsIndexRouteImport } from './routes/investor.pools.index'
+import { Route as InvestorPoolsPoolIdRouteImport } from './routes/investor.pools.$poolId'
+import { Route as MerchantBuyersIndexRouteImport } from './routes/merchant.buyers.index'
+import { Route as MerchantBuyersBuyerRouteImport } from './routes/merchant.buyers.$buyer'
+import { Route as MerchantEscrowIndexRouteImport } from './routes/merchant.escrow.index'
+import { Route as MerchantEscrowEscrowIdRouteImport } from './routes/merchant.escrow.$escrowId'
+import { Route as MerchantPositionsIndexRouteImport } from './routes/merchant.positions.index'
+import { Route as MerchantPositionsPositionIdRouteImport } from './routes/merchant.positions.$positionId'
+import { Route as MerchantReceivablesIndexRouteImport } from './routes/merchant.receivables.index'
+import { Route as MerchantReceivablesArIdRouteImport } from './routes/merchant.receivables.$arId'
+import { Route as MerchantTransactionsIndexRouteImport } from './routes/merchant.transactions.index'
+import { Route as MerchantTransactionsTxIdRouteImport } from './routes/merchant.transactions.$txId'
 
-const MerchantRoute = MerchantRouteImport.update({
-  id: '/merchant',
-  path: '/merchant',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InvestorRoute = InvestorRouteImport.update({
-  id: '/investor',
-  path: '/investor',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FinancerRoute = FinancerRouteImport.update({
-  id: '/financer',
-  path: '/financer',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArVerificationRoute = ArVerificationRouteImport.update({
@@ -101,164 +86,24 @@ const ArVerificationRoute = ArVerificationRouteImport.update({
   path: '/ar-verification',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PayTokenRoute = PayTokenRouteImport.update({
-  id: '/pay/$token',
-  path: '/pay/$token',
+const FinancerRoute = FinancerRouteImport.update({
+  id: '/financer',
+  path: '/financer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MerchantWalletRoute = MerchantWalletRouteImport.update({
-  id: '/wallet',
-  path: '/wallet',
-  getParentRoute: () => MerchantRoute,
+const InvestorRoute = InvestorRouteImport.update({
+  id: '/investor',
+  path: '/investor',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MerchantSettingsRoute = MerchantSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantPositionsRoute = MerchantPositionsRouteImport.update({
-  id: '/positions',
-  path: '/positions',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantPayoutsRoute = MerchantPayoutsRouteImport.update({
-  id: '/payouts',
-  path: '/payouts',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantDocumentsRoute = MerchantDocumentsRouteImport.update({
-  id: '/documents',
-  path: '/documents',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantDashboardRoute = MerchantDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantContractsRoute = MerchantContractsRouteImport.update({
-  id: '/contracts',
-  path: '/contracts',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantBuyersRoute = MerchantBuyersRouteImport.update({
-  id: '/buyers',
-  path: '/buyers',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const InvestorTransactionsRoute = InvestorTransactionsRouteImport.update({
-  id: '/transactions',
-  path: '/transactions',
-  getParentRoute: () => InvestorRoute,
-} as any)
-const InvestorPortfolioRoute = InvestorPortfolioRouteImport.update({
-  id: '/portfolio',
-  path: '/portfolio',
-  getParentRoute: () => InvestorRoute,
-} as any)
-const InvestorPoolsRoute = InvestorPoolsRouteImport.update({
-  id: '/pools',
-  path: '/pools',
-  getParentRoute: () => InvestorRoute,
-} as any)
-const InvestorFundingRoute = InvestorFundingRouteImport.update({
-  id: '/funding',
-  path: '/funding',
-  getParentRoute: () => InvestorRoute,
-} as any)
-const InvestorDashboardRoute = InvestorDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => InvestorRoute,
-} as any)
-const FinancerWalletRoute = FinancerWalletRouteImport.update({
-  id: '/wallet',
-  path: '/wallet',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerTransactionsRoute = FinancerTransactionsRouteImport.update({
-  id: '/transactions',
-  path: '/transactions',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerSettlementRoute = FinancerSettlementRouteImport.update({
-  id: '/settlement',
-  path: '/settlement',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerSettingsRoute = FinancerSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerRiskRoute = FinancerRiskRouteImport.update({
-  id: '/risk',
-  path: '/risk',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerPortfolioRoute = FinancerPortfolioRouteImport.update({
-  id: '/portfolio',
-  path: '/portfolio',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerPoolsRoute = FinancerPoolsRouteImport.update({
-  id: '/pools',
-  path: '/pools',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerPipelineRoute = FinancerPipelineRouteImport.update({
-  id: '/pipeline',
-  path: '/pipeline',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerMerchantsRoute = FinancerMerchantsRouteImport.update({
-  id: '/merchants',
-  path: '/merchants',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerFinancingRoute = FinancerFinancingRouteImport.update({
-  id: '/financing',
-  path: '/financing',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerEscrowRoute = FinancerEscrowRouteImport.update({
-  id: '/escrow',
-  path: '/escrow',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerDecisionsRoute = FinancerDecisionsRouteImport.update({
-  id: '/decisions',
-  path: '/decisions',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerDashboardRoute = FinancerDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerComplianceRoute = FinancerComplianceRouteImport.update({
-  id: '/compliance',
-  path: '/compliance',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerBuyersRoute = FinancerBuyersRouteImport.update({
-  id: '/buyers',
-  path: '/buyers',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const FinancerArVerificationRoute = FinancerArVerificationRouteImport.update({
-  id: '/ar-verification',
-  path: '/ar-verification',
-  getParentRoute: () => FinancerRoute,
-} as any)
-const BuyerConfirmTokenRoute = BuyerConfirmTokenRouteImport.update({
-  id: '/buyer-confirm/$token',
-  path: '/buyer-confirm/$token',
+const MerchantRoute = MerchantRouteImport.update({
+  id: '/merchant',
+  path: '/merchant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
@@ -266,143 +111,165 @@ const ArVerificationArIdRoute = ArVerificationArIdRouteImport.update({
   path: '/$arId',
   getParentRoute: () => ArVerificationRoute,
 } as any)
-const MerchantTransactionsIndexRoute =
-  MerchantTransactionsIndexRouteImport.update({
-    id: '/transactions/',
-    path: '/transactions/',
-    getParentRoute: () => MerchantRoute,
-  } as any)
-const MerchantReceivablesIndexRoute =
-  MerchantReceivablesIndexRouteImport.update({
-    id: '/receivables/',
-    path: '/receivables/',
-    getParentRoute: () => MerchantRoute,
-  } as any)
-const MerchantPositionsIndexRoute = MerchantPositionsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MerchantPositionsRoute,
+const BuyerConfirmTokenRoute = BuyerConfirmTokenRouteImport.update({
+  id: '/buyer-confirm/$token',
+  path: '/buyer-confirm/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const MerchantEscrowIndexRoute = MerchantEscrowIndexRouteImport.update({
-  id: '/escrow/',
-  path: '/escrow/',
+const FinancerArVerificationRoute = FinancerArVerificationRouteImport.update({
+  id: '/ar-verification',
+  path: '/ar-verification',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerBuyersRoute = FinancerBuyersRouteImport.update({
+  id: '/buyers',
+  path: '/buyers',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerComplianceRoute = FinancerComplianceRouteImport.update({
+  id: '/compliance',
+  path: '/compliance',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerDashboardRoute = FinancerDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerDecisionsRoute = FinancerDecisionsRouteImport.update({
+  id: '/decisions',
+  path: '/decisions',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerEscrowRoute = FinancerEscrowRouteImport.update({
+  id: '/escrow',
+  path: '/escrow',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerFinancingRoute = FinancerFinancingRouteImport.update({
+  id: '/financing',
+  path: '/financing',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerMerchantsRoute = FinancerMerchantsRouteImport.update({
+  id: '/merchants',
+  path: '/merchants',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerPipelineRoute = FinancerPipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerPoolsRoute = FinancerPoolsRouteImport.update({
+  id: '/pools',
+  path: '/pools',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerPortfolioRoute = FinancerPortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerRiskRoute = FinancerRiskRouteImport.update({
+  id: '/risk',
+  path: '/risk',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerSettingsRoute = FinancerSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerSettlementRoute = FinancerSettlementRouteImport.update({
+  id: '/settlement',
+  path: '/settlement',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerTransactionsRoute = FinancerTransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const FinancerWalletRoute = FinancerWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => FinancerRoute,
+} as any)
+const InvestorDashboardRoute = InvestorDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorFundingRoute = InvestorFundingRouteImport.update({
+  id: '/funding',
+  path: '/funding',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorPoolsRoute = InvestorPoolsRouteImport.update({
+  id: '/pools',
+  path: '/pools',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorPortfolioRoute = InvestorPortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorTransactionsRoute = InvestorTransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const MerchantBuyersRoute = MerchantBuyersRouteImport.update({
+  id: '/buyers',
+  path: '/buyers',
   getParentRoute: () => MerchantRoute,
 } as any)
-const MerchantBuyersIndexRoute = MerchantBuyersIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MerchantBuyersRoute,
-} as any)
-const InvestorPoolsIndexRoute = InvestorPoolsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => InvestorPoolsRoute,
-} as any)
-const FinancerTransactionsIndexRoute =
-  FinancerTransactionsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => FinancerTransactionsRoute,
-  } as any)
-const FinancerSettlementIndexRoute = FinancerSettlementIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerSettlementRoute,
-} as any)
-const FinancerPortfolioIndexRoute = FinancerPortfolioIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerPortfolioRoute,
-} as any)
-const FinancerPoolsIndexRoute = FinancerPoolsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerPoolsRoute,
-} as any)
-const FinancerPipelineIndexRoute = FinancerPipelineIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerPipelineRoute,
-} as any)
-const FinancerEscrowIndexRoute = FinancerEscrowIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerEscrowRoute,
-} as any)
-const FinancerBuyersIndexRoute = FinancerBuyersIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => FinancerBuyersRoute,
-} as any)
-const MerchantTransactionsTxIdRoute =
-  MerchantTransactionsTxIdRouteImport.update({
-    id: '/transactions/$txId',
-    path: '/transactions/$txId',
-    getParentRoute: () => MerchantRoute,
-  } as any)
-const MerchantReceivablesArIdRoute = MerchantReceivablesArIdRouteImport.update({
-  id: '/receivables/$arId',
-  path: '/receivables/$arId',
+const MerchantContractsRoute = MerchantContractsRouteImport.update({
+  id: '/contracts',
+  path: '/contracts',
   getParentRoute: () => MerchantRoute,
 } as any)
-const MerchantPositionsPositionIdRoute =
-  MerchantPositionsPositionIdRouteImport.update({
-    id: '/$positionId',
-    path: '/$positionId',
-    getParentRoute: () => MerchantPositionsRoute,
-  } as any)
-const MerchantEscrowEscrowIdRoute = MerchantEscrowEscrowIdRouteImport.update({
-  id: '/escrow/$escrowId',
-  path: '/escrow/$escrowId',
+const MerchantDashboardRoute = MerchantDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => MerchantRoute,
 } as any)
-const MerchantBuyersBuyerRoute = MerchantBuyersBuyerRouteImport.update({
-  id: '/$buyer',
-  path: '/$buyer',
-  getParentRoute: () => MerchantBuyersRoute,
+const MerchantDocumentsRoute = MerchantDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const InvestorPoolsPoolIdRoute = InvestorPoolsPoolIdRouteImport.update({
-  id: '/$poolId',
-  path: '/$poolId',
-  getParentRoute: () => InvestorPoolsRoute,
+const MerchantPayoutsRoute = MerchantPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const FinancerTransactionsTxIdRoute =
-  FinancerTransactionsTxIdRouteImport.update({
-    id: '/$txId',
-    path: '/$txId',
-    getParentRoute: () => FinancerTransactionsRoute,
-  } as any)
-const FinancerSettlementSettlementIdRoute =
-  FinancerSettlementSettlementIdRouteImport.update({
-    id: '/$settlementId',
-    path: '/$settlementId',
-    getParentRoute: () => FinancerSettlementRoute,
-  } as any)
-const FinancerPortfolioPositionIdRoute =
-  FinancerPortfolioPositionIdRouteImport.update({
-    id: '/$positionId',
-    path: '/$positionId',
-    getParentRoute: () => FinancerPortfolioRoute,
-  } as any)
-const FinancerPoolsPoolIdRoute = FinancerPoolsPoolIdRouteImport.update({
-  id: '/$poolId',
-  path: '/$poolId',
-  getParentRoute: () => FinancerPoolsRoute,
+const MerchantPositionsRoute = MerchantPositionsRouteImport.update({
+  id: '/positions',
+  path: '/positions',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const FinancerPipelineArIdRoute = FinancerPipelineArIdRouteImport.update({
-  id: '/$arId',
-  path: '/$arId',
-  getParentRoute: () => FinancerPipelineRoute,
+const MerchantSettingsRoute = MerchantSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const FinancerEscrowEscrowIdRoute = FinancerEscrowEscrowIdRouteImport.update({
-  id: '/$escrowId',
-  path: '/$escrowId',
-  getParentRoute: () => FinancerEscrowRoute,
+const MerchantWalletRoute = MerchantWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const FinancerBuyersBuyerRoute = FinancerBuyersBuyerRouteImport.update({
-  id: '/$buyer',
-  path: '/$buyer',
-  getParentRoute: () => FinancerBuyersRoute,
+const PayTokenRoute = PayTokenRouteImport.update({
+  id: '/pay/$token',
+  path: '/pay/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicEscrowFundedRoute = ApiPublicEscrowFundedRouteImport.update({
+  id: '/api/public/escrow-funded',
+  path: '/api/public/escrow-funded',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const FinancerArVerificationArIdRoute =
   FinancerArVerificationArIdRouteImport.update({
@@ -410,11 +277,144 @@ const FinancerArVerificationArIdRoute =
     path: '/$arId',
     getParentRoute: () => FinancerArVerificationRoute,
   } as any)
-const ApiPublicEscrowFundedRoute = ApiPublicEscrowFundedRouteImport.update({
-  id: '/api/public/escrow-funded',
-  path: '/api/public/escrow-funded',
-  getParentRoute: () => rootRouteImport,
+const FinancerBuyersIndexRoute = FinancerBuyersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerBuyersRoute,
 } as any)
+const FinancerBuyersBuyerRoute = FinancerBuyersBuyerRouteImport.update({
+  id: '/$buyer',
+  path: '/$buyer',
+  getParentRoute: () => FinancerBuyersRoute,
+} as any)
+const FinancerEscrowIndexRoute = FinancerEscrowIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerEscrowRoute,
+} as any)
+const FinancerEscrowEscrowIdRoute = FinancerEscrowEscrowIdRouteImport.update({
+  id: '/$escrowId',
+  path: '/$escrowId',
+  getParentRoute: () => FinancerEscrowRoute,
+} as any)
+const FinancerPipelineIndexRoute = FinancerPipelineIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerPipelineRoute,
+} as any)
+const FinancerPipelineArIdRoute = FinancerPipelineArIdRouteImport.update({
+  id: '/$arId',
+  path: '/$arId',
+  getParentRoute: () => FinancerPipelineRoute,
+} as any)
+const FinancerPoolsIndexRoute = FinancerPoolsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerPoolsRoute,
+} as any)
+const FinancerPoolsPoolIdRoute = FinancerPoolsPoolIdRouteImport.update({
+  id: '/$poolId',
+  path: '/$poolId',
+  getParentRoute: () => FinancerPoolsRoute,
+} as any)
+const FinancerPortfolioIndexRoute = FinancerPortfolioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerPortfolioRoute,
+} as any)
+const FinancerPortfolioPositionIdRoute =
+  FinancerPortfolioPositionIdRouteImport.update({
+    id: '/$positionId',
+    path: '/$positionId',
+    getParentRoute: () => FinancerPortfolioRoute,
+  } as any)
+const FinancerSettlementIndexRoute = FinancerSettlementIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FinancerSettlementRoute,
+} as any)
+const FinancerSettlementSettlementIdRoute =
+  FinancerSettlementSettlementIdRouteImport.update({
+    id: '/$settlementId',
+    path: '/$settlementId',
+    getParentRoute: () => FinancerSettlementRoute,
+  } as any)
+const FinancerTransactionsIndexRoute =
+  FinancerTransactionsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => FinancerTransactionsRoute,
+  } as any)
+const FinancerTransactionsTxIdRoute =
+  FinancerTransactionsTxIdRouteImport.update({
+    id: '/$txId',
+    path: '/$txId',
+    getParentRoute: () => FinancerTransactionsRoute,
+  } as any)
+const InvestorPoolsIndexRoute = InvestorPoolsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InvestorPoolsRoute,
+} as any)
+const InvestorPoolsPoolIdRoute = InvestorPoolsPoolIdRouteImport.update({
+  id: '/$poolId',
+  path: '/$poolId',
+  getParentRoute: () => InvestorPoolsRoute,
+} as any)
+const MerchantBuyersIndexRoute = MerchantBuyersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MerchantBuyersRoute,
+} as any)
+const MerchantBuyersBuyerRoute = MerchantBuyersBuyerRouteImport.update({
+  id: '/$buyer',
+  path: '/$buyer',
+  getParentRoute: () => MerchantBuyersRoute,
+} as any)
+const MerchantEscrowIndexRoute = MerchantEscrowIndexRouteImport.update({
+  id: '/escrow/',
+  path: '/escrow/',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantEscrowEscrowIdRoute = MerchantEscrowEscrowIdRouteImport.update({
+  id: '/escrow/$escrowId',
+  path: '/escrow/$escrowId',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantPositionsIndexRoute = MerchantPositionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MerchantPositionsRoute,
+} as any)
+const MerchantPositionsPositionIdRoute =
+  MerchantPositionsPositionIdRouteImport.update({
+    id: '/$positionId',
+    path: '/$positionId',
+    getParentRoute: () => MerchantPositionsRoute,
+  } as any)
+const MerchantReceivablesIndexRoute =
+  MerchantReceivablesIndexRouteImport.update({
+    id: '/receivables/',
+    path: '/receivables/',
+    getParentRoute: () => MerchantRoute,
+  } as any)
+const MerchantReceivablesArIdRoute = MerchantReceivablesArIdRouteImport.update({
+  id: '/receivables/$arId',
+  path: '/receivables/$arId',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantTransactionsIndexRoute =
+  MerchantTransactionsIndexRouteImport.update({
+    id: '/transactions/',
+    path: '/transactions/',
+    getParentRoute: () => MerchantRoute,
+  } as any)
+const MerchantTransactionsTxIdRoute =
+  MerchantTransactionsTxIdRouteImport.update({
+    id: '/transactions/$txId',
+    path: '/transactions/$txId',
+    getParentRoute: () => MerchantRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -822,32 +822,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/merchant': {
-      id: '/merchant'
-      path: '/merchant'
-      fullPath: '/merchant'
-      preLoaderRoute: typeof MerchantRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/investor': {
-      id: '/investor'
-      path: '/investor'
-      fullPath: '/investor'
-      preLoaderRoute: typeof InvestorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/financer': {
-      id: '/financer'
-      path: '/financer'
-      fullPath: '/financer'
-      preLoaderRoute: typeof FinancerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ar-verification': {
@@ -857,228 +836,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArVerificationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pay/$token': {
-      id: '/pay/$token'
-      path: '/pay/$token'
-      fullPath: '/pay/$token'
-      preLoaderRoute: typeof PayTokenRouteImport
+    '/financer': {
+      id: '/financer'
+      path: '/financer'
+      fullPath: '/financer'
+      preLoaderRoute: typeof FinancerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/merchant/wallet': {
-      id: '/merchant/wallet'
-      path: '/wallet'
-      fullPath: '/merchant/wallet'
-      preLoaderRoute: typeof MerchantWalletRouteImport
-      parentRoute: typeof MerchantRoute
+    '/investor': {
+      id: '/investor'
+      path: '/investor'
+      fullPath: '/investor'
+      preLoaderRoute: typeof InvestorRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/merchant/settings': {
-      id: '/merchant/settings'
-      path: '/settings'
-      fullPath: '/merchant/settings'
-      preLoaderRoute: typeof MerchantSettingsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/positions': {
-      id: '/merchant/positions'
-      path: '/positions'
-      fullPath: '/merchant/positions'
-      preLoaderRoute: typeof MerchantPositionsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/payouts': {
-      id: '/merchant/payouts'
-      path: '/payouts'
-      fullPath: '/merchant/payouts'
-      preLoaderRoute: typeof MerchantPayoutsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/documents': {
-      id: '/merchant/documents'
-      path: '/documents'
-      fullPath: '/merchant/documents'
-      preLoaderRoute: typeof MerchantDocumentsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/dashboard': {
-      id: '/merchant/dashboard'
-      path: '/dashboard'
-      fullPath: '/merchant/dashboard'
-      preLoaderRoute: typeof MerchantDashboardRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/contracts': {
-      id: '/merchant/contracts'
-      path: '/contracts'
-      fullPath: '/merchant/contracts'
-      preLoaderRoute: typeof MerchantContractsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/buyers': {
-      id: '/merchant/buyers'
-      path: '/buyers'
-      fullPath: '/merchant/buyers'
-      preLoaderRoute: typeof MerchantBuyersRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/investor/transactions': {
-      id: '/investor/transactions'
-      path: '/transactions'
-      fullPath: '/investor/transactions'
-      preLoaderRoute: typeof InvestorTransactionsRouteImport
-      parentRoute: typeof InvestorRoute
-    }
-    '/investor/portfolio': {
-      id: '/investor/portfolio'
-      path: '/portfolio'
-      fullPath: '/investor/portfolio'
-      preLoaderRoute: typeof InvestorPortfolioRouteImport
-      parentRoute: typeof InvestorRoute
-    }
-    '/investor/pools': {
-      id: '/investor/pools'
-      path: '/pools'
-      fullPath: '/investor/pools'
-      preLoaderRoute: typeof InvestorPoolsRouteImport
-      parentRoute: typeof InvestorRoute
-    }
-    '/investor/funding': {
-      id: '/investor/funding'
-      path: '/funding'
-      fullPath: '/investor/funding'
-      preLoaderRoute: typeof InvestorFundingRouteImport
-      parentRoute: typeof InvestorRoute
-    }
-    '/investor/dashboard': {
-      id: '/investor/dashboard'
-      path: '/dashboard'
-      fullPath: '/investor/dashboard'
-      preLoaderRoute: typeof InvestorDashboardRouteImport
-      parentRoute: typeof InvestorRoute
-    }
-    '/financer/wallet': {
-      id: '/financer/wallet'
-      path: '/wallet'
-      fullPath: '/financer/wallet'
-      preLoaderRoute: typeof FinancerWalletRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/transactions': {
-      id: '/financer/transactions'
-      path: '/transactions'
-      fullPath: '/financer/transactions'
-      preLoaderRoute: typeof FinancerTransactionsRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/settlement': {
-      id: '/financer/settlement'
-      path: '/settlement'
-      fullPath: '/financer/settlement'
-      preLoaderRoute: typeof FinancerSettlementRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/settings': {
-      id: '/financer/settings'
-      path: '/settings'
-      fullPath: '/financer/settings'
-      preLoaderRoute: typeof FinancerSettingsRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/risk': {
-      id: '/financer/risk'
-      path: '/risk'
-      fullPath: '/financer/risk'
-      preLoaderRoute: typeof FinancerRiskRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/portfolio': {
-      id: '/financer/portfolio'
-      path: '/portfolio'
-      fullPath: '/financer/portfolio'
-      preLoaderRoute: typeof FinancerPortfolioRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/pools': {
-      id: '/financer/pools'
-      path: '/pools'
-      fullPath: '/financer/pools'
-      preLoaderRoute: typeof FinancerPoolsRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/pipeline': {
-      id: '/financer/pipeline'
-      path: '/pipeline'
-      fullPath: '/financer/pipeline'
-      preLoaderRoute: typeof FinancerPipelineRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/merchants': {
-      id: '/financer/merchants'
-      path: '/merchants'
-      fullPath: '/financer/merchants'
-      preLoaderRoute: typeof FinancerMerchantsRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/financing': {
-      id: '/financer/financing'
-      path: '/financing'
-      fullPath: '/financer/financing'
-      preLoaderRoute: typeof FinancerFinancingRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/escrow': {
-      id: '/financer/escrow'
-      path: '/escrow'
-      fullPath: '/financer/escrow'
-      preLoaderRoute: typeof FinancerEscrowRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/decisions': {
-      id: '/financer/decisions'
-      path: '/decisions'
-      fullPath: '/financer/decisions'
-      preLoaderRoute: typeof FinancerDecisionsRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/dashboard': {
-      id: '/financer/dashboard'
-      path: '/dashboard'
-      fullPath: '/financer/dashboard'
-      preLoaderRoute: typeof FinancerDashboardRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/compliance': {
-      id: '/financer/compliance'
-      path: '/compliance'
-      fullPath: '/financer/compliance'
-      preLoaderRoute: typeof FinancerComplianceRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/buyers': {
-      id: '/financer/buyers'
-      path: '/buyers'
-      fullPath: '/financer/buyers'
-      preLoaderRoute: typeof FinancerBuyersRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/financer/ar-verification': {
-      id: '/financer/ar-verification'
-      path: '/ar-verification'
-      fullPath: '/financer/ar-verification'
-      preLoaderRoute: typeof FinancerArVerificationRouteImport
-      parentRoute: typeof FinancerRoute
-    }
-    '/buyer-confirm/$token': {
-      id: '/buyer-confirm/$token'
-      path: '/buyer-confirm/$token'
-      fullPath: '/buyer-confirm/$token'
-      preLoaderRoute: typeof BuyerConfirmTokenRouteImport
+    '/merchant': {
+      id: '/merchant'
+      path: '/merchant'
+      fullPath: '/merchant'
+      preLoaderRoute: typeof MerchantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ar-verification/$arId': {
@@ -1088,18 +871,375 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArVerificationArIdRouteImport
       parentRoute: typeof ArVerificationRoute
     }
-    '/merchant/transactions/': {
-      id: '/merchant/transactions/'
+    '/buyer-confirm/$token': {
+      id: '/buyer-confirm/$token'
+      path: '/buyer-confirm/$token'
+      fullPath: '/buyer-confirm/$token'
+      preLoaderRoute: typeof BuyerConfirmTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financer/ar-verification': {
+      id: '/financer/ar-verification'
+      path: '/ar-verification'
+      fullPath: '/financer/ar-verification'
+      preLoaderRoute: typeof FinancerArVerificationRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/buyers': {
+      id: '/financer/buyers'
+      path: '/buyers'
+      fullPath: '/financer/buyers'
+      preLoaderRoute: typeof FinancerBuyersRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/compliance': {
+      id: '/financer/compliance'
+      path: '/compliance'
+      fullPath: '/financer/compliance'
+      preLoaderRoute: typeof FinancerComplianceRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/dashboard': {
+      id: '/financer/dashboard'
+      path: '/dashboard'
+      fullPath: '/financer/dashboard'
+      preLoaderRoute: typeof FinancerDashboardRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/decisions': {
+      id: '/financer/decisions'
+      path: '/decisions'
+      fullPath: '/financer/decisions'
+      preLoaderRoute: typeof FinancerDecisionsRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/escrow': {
+      id: '/financer/escrow'
+      path: '/escrow'
+      fullPath: '/financer/escrow'
+      preLoaderRoute: typeof FinancerEscrowRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/financing': {
+      id: '/financer/financing'
+      path: '/financing'
+      fullPath: '/financer/financing'
+      preLoaderRoute: typeof FinancerFinancingRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/merchants': {
+      id: '/financer/merchants'
+      path: '/merchants'
+      fullPath: '/financer/merchants'
+      preLoaderRoute: typeof FinancerMerchantsRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/pipeline': {
+      id: '/financer/pipeline'
+      path: '/pipeline'
+      fullPath: '/financer/pipeline'
+      preLoaderRoute: typeof FinancerPipelineRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/pools': {
+      id: '/financer/pools'
+      path: '/pools'
+      fullPath: '/financer/pools'
+      preLoaderRoute: typeof FinancerPoolsRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/portfolio': {
+      id: '/financer/portfolio'
+      path: '/portfolio'
+      fullPath: '/financer/portfolio'
+      preLoaderRoute: typeof FinancerPortfolioRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/risk': {
+      id: '/financer/risk'
+      path: '/risk'
+      fullPath: '/financer/risk'
+      preLoaderRoute: typeof FinancerRiskRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/settings': {
+      id: '/financer/settings'
+      path: '/settings'
+      fullPath: '/financer/settings'
+      preLoaderRoute: typeof FinancerSettingsRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/settlement': {
+      id: '/financer/settlement'
+      path: '/settlement'
+      fullPath: '/financer/settlement'
+      preLoaderRoute: typeof FinancerSettlementRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/transactions': {
+      id: '/financer/transactions'
       path: '/transactions'
-      fullPath: '/merchant/transactions/'
-      preLoaderRoute: typeof MerchantTransactionsIndexRouteImport
+      fullPath: '/financer/transactions'
+      preLoaderRoute: typeof FinancerTransactionsRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/financer/wallet': {
+      id: '/financer/wallet'
+      path: '/wallet'
+      fullPath: '/financer/wallet'
+      preLoaderRoute: typeof FinancerWalletRouteImport
+      parentRoute: typeof FinancerRoute
+    }
+    '/investor/dashboard': {
+      id: '/investor/dashboard'
+      path: '/dashboard'
+      fullPath: '/investor/dashboard'
+      preLoaderRoute: typeof InvestorDashboardRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/funding': {
+      id: '/investor/funding'
+      path: '/funding'
+      fullPath: '/investor/funding'
+      preLoaderRoute: typeof InvestorFundingRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/pools': {
+      id: '/investor/pools'
+      path: '/pools'
+      fullPath: '/investor/pools'
+      preLoaderRoute: typeof InvestorPoolsRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/portfolio': {
+      id: '/investor/portfolio'
+      path: '/portfolio'
+      fullPath: '/investor/portfolio'
+      preLoaderRoute: typeof InvestorPortfolioRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/transactions': {
+      id: '/investor/transactions'
+      path: '/transactions'
+      fullPath: '/investor/transactions'
+      preLoaderRoute: typeof InvestorTransactionsRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/merchant/buyers': {
+      id: '/merchant/buyers'
+      path: '/buyers'
+      fullPath: '/merchant/buyers'
+      preLoaderRoute: typeof MerchantBuyersRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/merchant/receivables/': {
-      id: '/merchant/receivables/'
-      path: '/receivables'
-      fullPath: '/merchant/receivables/'
-      preLoaderRoute: typeof MerchantReceivablesIndexRouteImport
+    '/merchant/contracts': {
+      id: '/merchant/contracts'
+      path: '/contracts'
+      fullPath: '/merchant/contracts'
+      preLoaderRoute: typeof MerchantContractsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/dashboard': {
+      id: '/merchant/dashboard'
+      path: '/dashboard'
+      fullPath: '/merchant/dashboard'
+      preLoaderRoute: typeof MerchantDashboardRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/documents': {
+      id: '/merchant/documents'
+      path: '/documents'
+      fullPath: '/merchant/documents'
+      preLoaderRoute: typeof MerchantDocumentsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/payouts': {
+      id: '/merchant/payouts'
+      path: '/payouts'
+      fullPath: '/merchant/payouts'
+      preLoaderRoute: typeof MerchantPayoutsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/positions': {
+      id: '/merchant/positions'
+      path: '/positions'
+      fullPath: '/merchant/positions'
+      preLoaderRoute: typeof MerchantPositionsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/settings': {
+      id: '/merchant/settings'
+      path: '/settings'
+      fullPath: '/merchant/settings'
+      preLoaderRoute: typeof MerchantSettingsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/wallet': {
+      id: '/merchant/wallet'
+      path: '/wallet'
+      fullPath: '/merchant/wallet'
+      preLoaderRoute: typeof MerchantWalletRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/pay/$token': {
+      id: '/pay/$token'
+      path: '/pay/$token'
+      fullPath: '/pay/$token'
+      preLoaderRoute: typeof PayTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/escrow-funded': {
+      id: '/api/public/escrow-funded'
+      path: '/api/public/escrow-funded'
+      fullPath: '/api/public/escrow-funded'
+      preLoaderRoute: typeof ApiPublicEscrowFundedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financer/ar-verification/$arId': {
+      id: '/financer/ar-verification/$arId'
+      path: '/$arId'
+      fullPath: '/financer/ar-verification/$arId'
+      preLoaderRoute: typeof FinancerArVerificationArIdRouteImport
+      parentRoute: typeof FinancerArVerificationRoute
+    }
+    '/financer/buyers/': {
+      id: '/financer/buyers/'
+      path: '/'
+      fullPath: '/financer/buyers/'
+      preLoaderRoute: typeof FinancerBuyersIndexRouteImport
+      parentRoute: typeof FinancerBuyersRoute
+    }
+    '/financer/buyers/$buyer': {
+      id: '/financer/buyers/$buyer'
+      path: '/$buyer'
+      fullPath: '/financer/buyers/$buyer'
+      preLoaderRoute: typeof FinancerBuyersBuyerRouteImport
+      parentRoute: typeof FinancerBuyersRoute
+    }
+    '/financer/escrow/': {
+      id: '/financer/escrow/'
+      path: '/'
+      fullPath: '/financer/escrow/'
+      preLoaderRoute: typeof FinancerEscrowIndexRouteImport
+      parentRoute: typeof FinancerEscrowRoute
+    }
+    '/financer/escrow/$escrowId': {
+      id: '/financer/escrow/$escrowId'
+      path: '/$escrowId'
+      fullPath: '/financer/escrow/$escrowId'
+      preLoaderRoute: typeof FinancerEscrowEscrowIdRouteImport
+      parentRoute: typeof FinancerEscrowRoute
+    }
+    '/financer/pipeline/': {
+      id: '/financer/pipeline/'
+      path: '/'
+      fullPath: '/financer/pipeline/'
+      preLoaderRoute: typeof FinancerPipelineIndexRouteImport
+      parentRoute: typeof FinancerPipelineRoute
+    }
+    '/financer/pipeline/$arId': {
+      id: '/financer/pipeline/$arId'
+      path: '/$arId'
+      fullPath: '/financer/pipeline/$arId'
+      preLoaderRoute: typeof FinancerPipelineArIdRouteImport
+      parentRoute: typeof FinancerPipelineRoute
+    }
+    '/financer/pools/': {
+      id: '/financer/pools/'
+      path: '/'
+      fullPath: '/financer/pools/'
+      preLoaderRoute: typeof FinancerPoolsIndexRouteImport
+      parentRoute: typeof FinancerPoolsRoute
+    }
+    '/financer/pools/$poolId': {
+      id: '/financer/pools/$poolId'
+      path: '/$poolId'
+      fullPath: '/financer/pools/$poolId'
+      preLoaderRoute: typeof FinancerPoolsPoolIdRouteImport
+      parentRoute: typeof FinancerPoolsRoute
+    }
+    '/financer/portfolio/': {
+      id: '/financer/portfolio/'
+      path: '/'
+      fullPath: '/financer/portfolio/'
+      preLoaderRoute: typeof FinancerPortfolioIndexRouteImport
+      parentRoute: typeof FinancerPortfolioRoute
+    }
+    '/financer/portfolio/$positionId': {
+      id: '/financer/portfolio/$positionId'
+      path: '/$positionId'
+      fullPath: '/financer/portfolio/$positionId'
+      preLoaderRoute: typeof FinancerPortfolioPositionIdRouteImport
+      parentRoute: typeof FinancerPortfolioRoute
+    }
+    '/financer/settlement/': {
+      id: '/financer/settlement/'
+      path: '/'
+      fullPath: '/financer/settlement/'
+      preLoaderRoute: typeof FinancerSettlementIndexRouteImport
+      parentRoute: typeof FinancerSettlementRoute
+    }
+    '/financer/settlement/$settlementId': {
+      id: '/financer/settlement/$settlementId'
+      path: '/$settlementId'
+      fullPath: '/financer/settlement/$settlementId'
+      preLoaderRoute: typeof FinancerSettlementSettlementIdRouteImport
+      parentRoute: typeof FinancerSettlementRoute
+    }
+    '/financer/transactions/': {
+      id: '/financer/transactions/'
+      path: '/'
+      fullPath: '/financer/transactions/'
+      preLoaderRoute: typeof FinancerTransactionsIndexRouteImport
+      parentRoute: typeof FinancerTransactionsRoute
+    }
+    '/financer/transactions/$txId': {
+      id: '/financer/transactions/$txId'
+      path: '/$txId'
+      fullPath: '/financer/transactions/$txId'
+      preLoaderRoute: typeof FinancerTransactionsTxIdRouteImport
+      parentRoute: typeof FinancerTransactionsRoute
+    }
+    '/investor/pools/': {
+      id: '/investor/pools/'
+      path: '/'
+      fullPath: '/investor/pools/'
+      preLoaderRoute: typeof InvestorPoolsIndexRouteImport
+      parentRoute: typeof InvestorPoolsRoute
+    }
+    '/investor/pools/$poolId': {
+      id: '/investor/pools/$poolId'
+      path: '/$poolId'
+      fullPath: '/investor/pools/$poolId'
+      preLoaderRoute: typeof InvestorPoolsPoolIdRouteImport
+      parentRoute: typeof InvestorPoolsRoute
+    }
+    '/merchant/buyers/': {
+      id: '/merchant/buyers/'
+      path: '/'
+      fullPath: '/merchant/buyers/'
+      preLoaderRoute: typeof MerchantBuyersIndexRouteImport
+      parentRoute: typeof MerchantBuyersRoute
+    }
+    '/merchant/buyers/$buyer': {
+      id: '/merchant/buyers/$buyer'
+      path: '/$buyer'
+      fullPath: '/merchant/buyers/$buyer'
+      preLoaderRoute: typeof MerchantBuyersBuyerRouteImport
+      parentRoute: typeof MerchantBuyersRoute
+    }
+    '/merchant/escrow/': {
+      id: '/merchant/escrow/'
+      path: '/escrow'
+      fullPath: '/merchant/escrow/'
+      preLoaderRoute: typeof MerchantEscrowIndexRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/escrow/$escrowId': {
+      id: '/merchant/escrow/$escrowId'
+      path: '/escrow/$escrowId'
+      fullPath: '/merchant/escrow/$escrowId'
+      preLoaderRoute: typeof MerchantEscrowEscrowIdRouteImport
       parentRoute: typeof MerchantRoute
     }
     '/merchant/positions/': {
@@ -1109,81 +1249,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantPositionsIndexRouteImport
       parentRoute: typeof MerchantPositionsRoute
     }
-    '/merchant/escrow/': {
-      id: '/merchant/escrow/'
-      path: '/escrow'
-      fullPath: '/merchant/escrow/'
-      preLoaderRoute: typeof MerchantEscrowIndexRouteImport
-      parentRoute: typeof MerchantRoute
+    '/merchant/positions/$positionId': {
+      id: '/merchant/positions/$positionId'
+      path: '/$positionId'
+      fullPath: '/merchant/positions/$positionId'
+      preLoaderRoute: typeof MerchantPositionsPositionIdRouteImport
+      parentRoute: typeof MerchantPositionsRoute
     }
-    '/merchant/buyers/': {
-      id: '/merchant/buyers/'
-      path: '/'
-      fullPath: '/merchant/buyers/'
-      preLoaderRoute: typeof MerchantBuyersIndexRouteImport
-      parentRoute: typeof MerchantBuyersRoute
-    }
-    '/investor/pools/': {
-      id: '/investor/pools/'
-      path: '/'
-      fullPath: '/investor/pools/'
-      preLoaderRoute: typeof InvestorPoolsIndexRouteImport
-      parentRoute: typeof InvestorPoolsRoute
-    }
-    '/financer/transactions/': {
-      id: '/financer/transactions/'
-      path: '/'
-      fullPath: '/financer/transactions/'
-      preLoaderRoute: typeof FinancerTransactionsIndexRouteImport
-      parentRoute: typeof FinancerTransactionsRoute
-    }
-    '/financer/settlement/': {
-      id: '/financer/settlement/'
-      path: '/'
-      fullPath: '/financer/settlement/'
-      preLoaderRoute: typeof FinancerSettlementIndexRouteImport
-      parentRoute: typeof FinancerSettlementRoute
-    }
-    '/financer/portfolio/': {
-      id: '/financer/portfolio/'
-      path: '/'
-      fullPath: '/financer/portfolio/'
-      preLoaderRoute: typeof FinancerPortfolioIndexRouteImport
-      parentRoute: typeof FinancerPortfolioRoute
-    }
-    '/financer/pools/': {
-      id: '/financer/pools/'
-      path: '/'
-      fullPath: '/financer/pools/'
-      preLoaderRoute: typeof FinancerPoolsIndexRouteImport
-      parentRoute: typeof FinancerPoolsRoute
-    }
-    '/financer/pipeline/': {
-      id: '/financer/pipeline/'
-      path: '/'
-      fullPath: '/financer/pipeline/'
-      preLoaderRoute: typeof FinancerPipelineIndexRouteImport
-      parentRoute: typeof FinancerPipelineRoute
-    }
-    '/financer/escrow/': {
-      id: '/financer/escrow/'
-      path: '/'
-      fullPath: '/financer/escrow/'
-      preLoaderRoute: typeof FinancerEscrowIndexRouteImport
-      parentRoute: typeof FinancerEscrowRoute
-    }
-    '/financer/buyers/': {
-      id: '/financer/buyers/'
-      path: '/'
-      fullPath: '/financer/buyers/'
-      preLoaderRoute: typeof FinancerBuyersIndexRouteImport
-      parentRoute: typeof FinancerBuyersRoute
-    }
-    '/merchant/transactions/$txId': {
-      id: '/merchant/transactions/$txId'
-      path: '/transactions/$txId'
-      fullPath: '/merchant/transactions/$txId'
-      preLoaderRoute: typeof MerchantTransactionsTxIdRouteImport
+    '/merchant/receivables/': {
+      id: '/merchant/receivables/'
+      path: '/receivables'
+      fullPath: '/merchant/receivables/'
+      preLoaderRoute: typeof MerchantReceivablesIndexRouteImport
       parentRoute: typeof MerchantRoute
     }
     '/merchant/receivables/$arId': {
@@ -1193,96 +1270,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantReceivablesArIdRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/merchant/positions/$positionId': {
-      id: '/merchant/positions/$positionId'
-      path: '/$positionId'
-      fullPath: '/merchant/positions/$positionId'
-      preLoaderRoute: typeof MerchantPositionsPositionIdRouteImport
-      parentRoute: typeof MerchantPositionsRoute
-    }
-    '/merchant/escrow/$escrowId': {
-      id: '/merchant/escrow/$escrowId'
-      path: '/escrow/$escrowId'
-      fullPath: '/merchant/escrow/$escrowId'
-      preLoaderRoute: typeof MerchantEscrowEscrowIdRouteImport
+    '/merchant/transactions/': {
+      id: '/merchant/transactions/'
+      path: '/transactions'
+      fullPath: '/merchant/transactions/'
+      preLoaderRoute: typeof MerchantTransactionsIndexRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/merchant/buyers/$buyer': {
-      id: '/merchant/buyers/$buyer'
-      path: '/$buyer'
-      fullPath: '/merchant/buyers/$buyer'
-      preLoaderRoute: typeof MerchantBuyersBuyerRouteImport
-      parentRoute: typeof MerchantBuyersRoute
-    }
-    '/investor/pools/$poolId': {
-      id: '/investor/pools/$poolId'
-      path: '/$poolId'
-      fullPath: '/investor/pools/$poolId'
-      preLoaderRoute: typeof InvestorPoolsPoolIdRouteImport
-      parentRoute: typeof InvestorPoolsRoute
-    }
-    '/financer/transactions/$txId': {
-      id: '/financer/transactions/$txId'
-      path: '/$txId'
-      fullPath: '/financer/transactions/$txId'
-      preLoaderRoute: typeof FinancerTransactionsTxIdRouteImport
-      parentRoute: typeof FinancerTransactionsRoute
-    }
-    '/financer/settlement/$settlementId': {
-      id: '/financer/settlement/$settlementId'
-      path: '/$settlementId'
-      fullPath: '/financer/settlement/$settlementId'
-      preLoaderRoute: typeof FinancerSettlementSettlementIdRouteImport
-      parentRoute: typeof FinancerSettlementRoute
-    }
-    '/financer/portfolio/$positionId': {
-      id: '/financer/portfolio/$positionId'
-      path: '/$positionId'
-      fullPath: '/financer/portfolio/$positionId'
-      preLoaderRoute: typeof FinancerPortfolioPositionIdRouteImport
-      parentRoute: typeof FinancerPortfolioRoute
-    }
-    '/financer/pools/$poolId': {
-      id: '/financer/pools/$poolId'
-      path: '/$poolId'
-      fullPath: '/financer/pools/$poolId'
-      preLoaderRoute: typeof FinancerPoolsPoolIdRouteImport
-      parentRoute: typeof FinancerPoolsRoute
-    }
-    '/financer/pipeline/$arId': {
-      id: '/financer/pipeline/$arId'
-      path: '/$arId'
-      fullPath: '/financer/pipeline/$arId'
-      preLoaderRoute: typeof FinancerPipelineArIdRouteImport
-      parentRoute: typeof FinancerPipelineRoute
-    }
-    '/financer/escrow/$escrowId': {
-      id: '/financer/escrow/$escrowId'
-      path: '/$escrowId'
-      fullPath: '/financer/escrow/$escrowId'
-      preLoaderRoute: typeof FinancerEscrowEscrowIdRouteImport
-      parentRoute: typeof FinancerEscrowRoute
-    }
-    '/financer/buyers/$buyer': {
-      id: '/financer/buyers/$buyer'
-      path: '/$buyer'
-      fullPath: '/financer/buyers/$buyer'
-      preLoaderRoute: typeof FinancerBuyersBuyerRouteImport
-      parentRoute: typeof FinancerBuyersRoute
-    }
-    '/financer/ar-verification/$arId': {
-      id: '/financer/ar-verification/$arId'
-      path: '/$arId'
-      fullPath: '/financer/ar-verification/$arId'
-      preLoaderRoute: typeof FinancerArVerificationArIdRouteImport
-      parentRoute: typeof FinancerArVerificationRoute
-    }
-    '/api/public/escrow-funded': {
-      id: '/api/public/escrow-funded'
-      path: '/api/public/escrow-funded'
-      fullPath: '/api/public/escrow-funded'
-      preLoaderRoute: typeof ApiPublicEscrowFundedRouteImport
-      parentRoute: typeof rootRouteImport
+    '/merchant/transactions/$txId': {
+      id: '/merchant/transactions/$txId'
+      path: '/transactions/$txId'
+      fullPath: '/merchant/transactions/$txId'
+      preLoaderRoute: typeof MerchantTransactionsTxIdRouteImport
+      parentRoute: typeof MerchantRoute
     }
   }
 }

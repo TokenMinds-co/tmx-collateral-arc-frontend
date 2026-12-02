@@ -17,7 +17,7 @@ export const Route = createFileRoute("/financer/transactions/$txId")({
       <div className="p-8">
         <div className="rounded-2xl border bg-card p-6 max-w-xl">
           <h2 className="text-xl font-semibold mb-2">Could not load transaction</h2>
-          <p className="text-sm text-muted-foreground mb-4">{error.message}</p>
+          <p className="text-sm text-muted-foreground mb-4">{error instanceof Error ? error.message : String(error)}</p>
           <Button onClick={() => { router.invalidate(); reset(); }}>Retry</Button>
         </div>
       </div>
