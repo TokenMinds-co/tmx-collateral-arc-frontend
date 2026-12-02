@@ -109,7 +109,7 @@ function TxDetail() {
               <Fact label="Stablecoin" value="USDC" />
               <Fact label="Lifecycle stage" value={merchantStage} />
               <Fact label="Linked AR" value={ar?.ar_number ?? "—"} />
-              <Fact label="Linked Escrow" value={escrow?.escrow_number ?? "—"} />
+              {escrow && <Fact label="Linked Escrow" value={escrow.escrow_number} />}
             </dl>
             <div className="mt-4 space-y-2">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Transaction hash</div>

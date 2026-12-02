@@ -37,7 +37,7 @@ const yieldBalance = 870_000;
 
 const transactions = [
   { id: "TX-FN-9921", type: "Out", desc: "Funding · AR-9921 (Atlas Trading)", amount: -67500, asset: "USDC", network: "Arc Testnet", date: "Jun 02, 2026 · 09:14", status: "Confirmed" },
-  { id: "TX-FN-9920", type: "In", desc: "Escrow Release · ESC-3303", amount: 215_400, asset: "USDC", network: "Arc Testnet", date: "May 30, 2026 · 14:02", status: "Confirmed" },
+  { id: "TX-FN-9920", type: "In", desc: "Invoice Settlement · AR-9927", amount: 215_400, asset: "USDC", network: "Arc Testnet", date: "May 30, 2026 · 14:02", status: "Confirmed" },
   { id: "TX-FN-9918", type: "Out", desc: "Funding · AR-9924 (Stratos Retail)", amount: -56_000, asset: "USDC", network: "Arc Testnet", date: "May 27, 2026 · 11:32", status: "Confirmed" },
   { id: "TX-FN-9917", type: "In", desc: "Yield Distribution · Aave v3", amount: 12_840, asset: "USDC", network: "Arc Testnet", date: "May 26, 2026 · 00:00", status: "Confirmed" },
   { id: "TX-FN-9914", type: "Out", desc: "Funding · AR-9928 (Helios Logistics)", amount: -115_200, asset: "USDT", network: "Ethereum", date: "May 22, 2026 · 08:55", status: "Confirmed" },
@@ -115,7 +115,7 @@ function FinancerWallet() {
       <PageHeader
         eyebrow="Treasury"
         title="Wallet"
-        subtitle="Institutional MPC treasury for deploying capital, settling escrow, swapping stablecoins, and earning yield on idle reserves."
+        subtitle="Institutional MPC treasury for deploying capital, settling invoices, swapping stablecoins, and earning yield on idle reserves."
         actions={
           <>
             <Button size="sm" className="bg-brand-gradient text-primary-foreground" onClick={() => { setDAsset(balances[0]); setDOpen(true); }}><Plus className="size-4 mr-1" /> Deposit</Button>
@@ -131,7 +131,7 @@ function FinancerWallet() {
         <KpiCard label="Total Balance" value={fmtK(totalEquity)} hint="liquid + locked + yield" icon={<WalletIcon className="size-4" />} trend={{ value: "6.4%", positive: true }} />
         <KpiCard label="Available USDC" value={fmtK(usdcTotal)} hint="across networks" icon={<Zap className="size-4" />} />
         <KpiCard label="Available USDT" value={fmtK(usdtTotal)} hint="Ethereum" icon={<Globe className="size-4" />} />
-        <KpiCard label="Locked in Escrow" value={fmtK(lockedInEscrow)} hint="active financing" icon={<Lock className="size-4" />} />
+        <KpiCard label="Deployed in Invoices" value={fmtK(lockedInEscrow)} hint="active financing" icon={<Lock className="size-4" />} />
         <KpiCard label="Yield Balance" value={fmtK(yieldBalance)} hint="Aave · 4.8% APY" icon={<TrendingUp className="size-4" />} trend={{ value: "4.8%", positive: true }} />
       </div>
 

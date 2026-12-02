@@ -46,9 +46,12 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
+  ADVANCE_RATE,
   AR_STAGES,
   DISPLAY_STAGES,
+  PLATFORM_FEE_PCT,
   displayStageFor,
+  quoteFee,
   nextActionFor,
   normalizeStage,
   receivableFingerprint,
@@ -71,7 +74,10 @@ import {
   useRunBuyerVerification,
   useSendBuyerConfirmation,
   useResendBuyerInstructions,
+  usePoolList,
+  type PoolRow,
 } from "@/lib/ar-queries";
+import { errorMessage, formatUsd } from "@/lib/utils";
 import { BlockchainProgress, type BlockchainMeta } from "@/components/blockchain-progress";
 import { BuyerProfileInline } from "@/components/buyer-profile-inline";
 import { MerchantProfileInline } from "@/components/merchant-profile-inline";
@@ -180,6 +186,9 @@ function PipelineDetail() {
   const recordRepay = useRecordRepayment();
   const releaseEscrow = useReleaseEscrow();
   const distribute = useDistributeSettlement();
+  const { data: pools = [] } = usePoolList();
+  // null = financer has not chosen yet (use the default); "" = own wallet
+  const [fundingPoolId, setFundingPoolId] = useState<string | null>(null);
 
   const busy =
     startReview.isPending ||
@@ -211,6 +220,18 @@ function PipelineDetail() {
   }
 
   const { ar, escrow, transactions, merchant, settlement, kyc } = data;
+  const fundedPool = data.pool ?? null;
+  const financingNeeded = Number(ar.financing_amount);
+  // Pool pricing: the seller picked a pool, so the fee is split into the
+  // investors' yield and the platform fee, and the invoice must be funded
+  // from that pool.
+  const poolPriced = typeof ar.investor_yield === "number";
+  const requestedPool = pools.find((p) => p.id === ar.requested_pool_id) ?? null;
+  const lockedPoolId = poolPriced ? ar.requested_pool_id : null;
+  const defaultPoolId =
+    pools.find((p) => p.status === "Open" && p.available_liquidity >= financingNeeded)?.id ?? "";
+  const selectedPoolId = lockedPoolId ?? fundingPoolId ?? defaultPoolId;
+  const selectedPool = pools.find((p) => p.id === selectedPoolId) ?? null;
   const rawStage = ar.current_stage as string;
   const stage = normalizeStage(rawStage);
   const next = nextActionFor(stage);
@@ -238,8 +259,9 @@ function PipelineDetail() {
   function openAction(a: Action) {
     setAction(a);
     if (a === "approve") {
-      setAFinancing(String(Number(ar.invoice_amount) * 0.8));
-      setAApr("9.5");
+      setAFinancing(String(Number(ar.invoice_amount) * ADVANCE_RATE));
+      // Pool-priced: the rate of the pool the seller picked. Otherwise the flat fee.
+      setAApr(String(Number(ar.apr)));
       setADue(ar.due_date ? String(ar.due_date).slice(0, 10) : "");
       setAPayout(merchant?.wallet_address ?? "");
       setABuyerEmail(ar.buyer_contact ?? "");
@@ -318,6 +340,25 @@ function PipelineDetail() {
           toast.success("Escrow released");
           break;
         case "distribute": {
+          if (fundedPool) {
+            // Pool-funded: principal and yield go back to the pool in the
+            // backend, so no wallet transaction is needed here.
+            await distribute.mutateAsync({
+              arId: ar.id,
+              totalAmount: distTotal,
+              financierPrincipal: distPrincipal,
+              financierInterest: distAprFee,
+              merchantResidual: distResidual,
+              fee: distPlatformFee,
+              merchantId: ar.merchant_id,
+              settlementWallet:
+                settlement?.settlement_wallet ?? escrow?.wallet_address ?? "0xSettlement",
+              merchantPayoutAddress:
+                settlement?.settlement_wallet ?? merchant?.wallet_address ?? undefined,
+            });
+            toast.success(`Principal and yield returned to ${fundedPool.name} · case closed`);
+            break;
+          }
           const payoutAddr = settlement?.settlement_wallet ?? merchant?.wallet_address ?? undefined;
           if (!walletConnected) {
             toast.error("Connect your wallet to send the residual to the merchant");
@@ -373,11 +414,26 @@ function PipelineDetail() {
   const repaidPct = requiredAmount > 0 ? Math.min(100, (totalRepaid / requiredAmount) * 100) : 0;
   const isPaidInFull = totalRepaid >= requiredAmount && requiredAmount > 0;
 
-  // Distribute breakdown (9.5% APR fee, 80% principal already sent, remainder to merchant)
+  // Distribute breakdown (80% principal already sent, fee taken, remainder to merchant).
+  // Pool-priced: yield to investors + platform fee, both fixed at approval.
+  // Otherwise the old flat fee: apr % of the full invoice.
   const distTotal = Number(ar.invoice_amount);
   const distPrincipal = Number(ar.financing_amount); // already sent to merchant at financing
-  const distAprFee = distTotal * (Number(ar.apr) / 100); // 9.5% of full invoice
-  const distResidual = Math.max(0, distTotal - distPrincipal - distAprFee);
+  const distAprFee = poolPriced ? Number(ar.investor_yield) : distTotal * (Number(ar.apr) / 100);
+  const distPlatformFee = poolPriced ? Number(ar.platform_fee ?? 0) : 0;
+  const distResidual = Math.max(
+    0,
+    Math.round((distTotal - distPrincipal - distAprFee - distPlatformFee) * 100) / 100,
+  );
+  // What the approve dialog shows, priced on the amount about to be approved.
+  const approveQuote = poolPriced
+    ? quoteFee({
+        invoiceAmount: distTotal,
+        financingAmount: Number(aFinancing) || 0,
+        apyPct: Number(ar.apr),
+        termDays: ar.fee_term_days ?? 0,
+      })
+    : null;
   const distFmt = (n: number) =>
     new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
@@ -471,14 +527,53 @@ function PipelineDetail() {
                 label="Financing amount"
                 value={`$${Number(ar.financing_amount).toLocaleString()}`}
               />
-              <Fact label="APR / Fee" value={`${ar.apr}%`} />
-              <Fact label="Due date" value={ar.due_date} />
+              {poolPriced ? (
+                <Fact
+                  label="Pool rate"
+                  value={`${ar.apr}% / yr · ${ar.fee_term_days ?? "—"} days`}
+                />
+              ) : (
+                <Fact label="APR / Fee" value={`${ar.apr}%`} />
+              )}
+              <Fact label="Due date" value={String(ar.due_date).slice(0, 10)} />
               <Fact label="Risk score" value={`${ar.risk_score}/100`} />
               <Fact label="Merchant" value={merchant?.company_name ?? "—"} />
               <Fact label="Buyer" value={ar.buyer_name} />
               <Fact label="Submitted" value={new Date(ar.created_at).toLocaleDateString()} />
+              {poolPriced && (
+                <Fact label="Financing fee" value={formatUsd(distAprFee + distPlatformFee, 2)} />
+              )}
+              {fundedPool ? (
+                <Fact label="Funded by" value={fundedPool.name} />
+              ) : (
+                requestedPool && <Fact label="Pool chosen by seller" value={requestedPool.name} />
+              )}
             </div>
           </SectionCard>
+
+          {(ar.cargo_commodity ||
+            ar.cargo_bl_number ||
+            ar.cargo_trade_ref ||
+            ar.cargo_shipment_id) && (
+            <SectionCard
+              title="Cargo Details"
+              description="The cargo trade this receivable comes from."
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <Fact label="Trade reference" value={ar.cargo_trade_ref ?? "—"} />
+                <Fact label="Bill of lading" value={ar.cargo_bl_number ?? "—"} mono />
+                <Fact label="Commodity" value={ar.cargo_commodity ?? "—"} />
+                <Fact label="Carrier" value={ar.cargo_carrier ?? "—"} />
+                <Fact label="Shipment ID" value={ar.cargo_shipment_id ?? "—"} mono />
+                <Fact label="Origin" value={ar.cargo_origin ?? "—"} />
+                <Fact label="Destination" value={ar.cargo_destination ?? "—"} />
+                <Fact
+                  label="Delivery date"
+                  value={ar.cargo_delivery_date ? String(ar.cargo_delivery_date).slice(0, 10) : "—"}
+                />
+              </div>
+            </SectionCard>
+          )}
 
           <SectionCard
             title="Receivable Fingerprint"
@@ -894,6 +989,7 @@ function PipelineDetail() {
                   arId={ar.id}
                   buyerEmail={ar.buyer_contact ?? undefined}
                   sentAt={ar.buyer_confirmation_sent_at ?? undefined}
+                  confirmToken={ar.buyer_confirmation_token}
                   busy={busy}
                   onRequestDetails={() => openAction("evidence")}
                   onReject={() => openAction("reject")}
@@ -966,6 +1062,28 @@ function PipelineDetail() {
                   }}
                   financingAmount={Number(ar.financing_amount)}
                   settlementWallet={settlement?.settlement_wallet ?? null}
+                  pools={pools}
+                  selectedPool={selectedPool}
+                  poolLocked={lockedPoolId !== null}
+                  onFundingPoolChange={(id) => setFundingPoolId(id)}
+                  onSendFinancingFromPool={async () => {
+                    if (!selectedPool) return;
+                    try {
+                      await sendFin.mutateAsync({
+                        arId: ar.id,
+                        merchantId: ar.merchant_id,
+                        amount: Number(ar.financing_amount),
+                        apr: Number(ar.apr),
+                        escrowId: escrow?.id ?? null,
+                        fromStage: stage,
+                        poolId: selectedPool.id,
+                      });
+                      toast.success(`Financing sent from ${selectedPool.name}`);
+                      router.invalidate();
+                    } catch (e) {
+                      toast.error(errorMessage(e, "Funding from pool failed"));
+                    }
+                  }}
                   onSendFinancing={async (txHash: string) => {
                     await sendFin.mutateAsync({
                       arId: ar.id,
@@ -1071,6 +1189,13 @@ function PipelineDetail() {
                   >
                     <Mail className="size-4 mr-1.5" /> Resend Payment Instructions
                   </Button>
+                  {settlement?.payment_token && (
+                    <DemoLink
+                      href={`/pay/${settlement.payment_token}`}
+                      label="Open Buyer Payment Page"
+                      hint="Demo shortcut: the page the buyer opens from the email."
+                    />
+                  )}
                   <Button
                     className="w-full bg-brand-gradient text-white"
                     onClick={() =>
@@ -1156,8 +1281,19 @@ function PipelineDetail() {
                       <p className="text-[10px] text-muted-foreground">80% of invoice</p>
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Fee / APR (%)</Label>
-                      <Input value={aApr} readOnly className="bg-muted/40 cursor-default" />
+                      <Label>{poolPriced ? "Pool rate" : "Fee / APR (%)"}</Label>
+                      <Input
+                        value={
+                          poolPriced ? `${aApr}% per year · ${ar.fee_term_days ?? "—"} days` : aApr
+                        }
+                        readOnly
+                        className="bg-muted/40 cursor-default"
+                      />
+                      {poolPriced && (
+                        <p className="text-[10px] text-muted-foreground">
+                          {requestedPool?.name ?? "Pool"} · chosen by the seller
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1.5 col-span-2">
                       <Label>Due date</Label>
@@ -1169,10 +1305,34 @@ function PipelineDetail() {
                       />
                     </div>
                   </div>
+                  {approveQuote && (
+                    <dl className="rounded-lg border divide-y text-xs">
+                      <div className="flex items-center justify-between px-3 py-1.5">
+                        <dt className="text-muted-foreground">Yield to pool investors</dt>
+                        <dd className="font-medium tabular-nums">
+                          {formatUsd(approveQuote.investorYield, 2)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between px-3 py-1.5">
+                        <dt className="text-muted-foreground">
+                          Platform fee ({PLATFORM_FEE_PCT}% of invoice)
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {formatUsd(approveQuote.platformFee, 2)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between px-3 py-1.5">
+                        <dt className="font-medium">Total fee paid by seller</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {formatUsd(approveQuote.totalFee, 2)}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
                   <div className="space-y-1.5">
-                    <Label>Merchant payout wallet / account</Label>
+                    <Label>Seller is paid to</Label>
                     <Input
-                      value={aPayout}
+                      value={data.merchant_payout?.label ?? aPayout}
                       readOnly
                       className="font-mono text-xs bg-muted/40 cursor-default"
                     />
@@ -1210,7 +1370,13 @@ function PipelineDetail() {
 
               {action === "distribute" && (
                 <div className="py-1 space-y-3">
-                  {!walletConnected && (
+                  {fundedPool && (
+                    <div className="rounded-lg border bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                      This invoice was funded from <b>{fundedPool.name}</b>. Principal and yield
+                      return to the pool, and each investor's balance updates automatically.
+                    </div>
+                  )}
+                  {!fundedPool && !walletConnected && (
                     <div className="rounded-lg border bg-amber-50/60 border-amber-200 p-2.5 flex flex-col gap-2">
                       <p className="text-[11px] text-amber-800">
                         Connect your wallet to send the residual USDC to the merchant.
@@ -1218,7 +1384,7 @@ function PipelineDetail() {
                       <ConnectButton />
                     </div>
                   )}
-                  {walletConnected && (
+                  {!fundedPool && walletConnected && (
                     <div
                       className={cn(
                         "rounded-lg border p-2 flex items-center justify-between text-[11px]",
@@ -1248,7 +1414,9 @@ function PipelineDetail() {
                     </div>
                     <div className="flex items-center justify-between px-3 py-2">
                       <span className="text-muted-foreground">
-                        Financier recoups principal (sent at financing)
+                        {fundedPool
+                          ? "Principal returned to pool"
+                          : "Financier recoups principal (sent at financing)"}
                       </span>
                       <span className="font-semibold text-muted-foreground">
                         − {distFmt(distPrincipal)}
@@ -1256,12 +1424,26 @@ function PipelineDetail() {
                     </div>
                     <div className="flex items-center justify-between px-3 py-2">
                       <span className="text-muted-foreground">
-                        APR fee ({ar.apr}%) retained by financier
+                        {poolPriced
+                          ? `Yield to investors (${ar.apr}% / yr, ${ar.fee_term_days ?? "—"} days)`
+                          : fundedPool
+                            ? `Yield to pool investors (${ar.apr}%)`
+                            : `APR fee (${ar.apr}%) retained by financier`}
                       </span>
                       <span className="font-semibold text-muted-foreground">
                         − {distFmt(distAprFee)}
                       </span>
                     </div>
+                    {distPlatformFee > 0 && (
+                      <div className="flex items-center justify-between px-3 py-2">
+                        <span className="text-muted-foreground">
+                          Platform fee to financier ({PLATFORM_FEE_PCT}% of invoice)
+                        </span>
+                        <span className="font-semibold text-muted-foreground">
+                          − {distFmt(distPlatformFee)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between px-3 py-2 bg-success/5 rounded-b-lg">
                       <span className="font-medium">Sent to merchant now</span>
                       <span className="font-bold text-success">{distFmt(distResidual)}</span>
@@ -1286,6 +1468,7 @@ function PipelineDetail() {
               disabled={
                 busy ||
                 (action === "distribute" &&
+                  !fundedPool &&
                   (!walletConnected ||
                     (walletUsdcBalance !== null && walletUsdcBalance < distResidual)))
               }
@@ -1298,7 +1481,11 @@ function PipelineDetail() {
               ) : action === "approve" ? (
                 "Approve and Create Payment Route"
               ) : action === "distribute" ? (
-                "Send & Close Case"
+                fundedPool ? (
+                  "Distribute & Close Case"
+                ) : (
+                  "Send & Close Case"
+                )
               ) : (
                 "Confirm"
               )}
@@ -1429,6 +1616,11 @@ function PaymentRouteSteps({
   onResendInstructions,
   financingAmount,
   settlementWallet,
+  pools,
+  selectedPool,
+  poolLocked,
+  onFundingPoolChange,
+  onSendFinancingFromPool,
 }: {
   stage: ARStage;
   noticeSentAt: string | null;
@@ -1443,6 +1635,12 @@ function PaymentRouteSteps({
   onResendInstructions: () => Promise<void>;
   financingAmount: number;
   settlementWallet: string | null;
+  pools: PoolRow[];
+  selectedPool: PoolRow | null;
+  /** The seller picked this pool and the fee is priced from it, so it cannot be changed. */
+  poolLocked: boolean;
+  onFundingPoolChange: (id: string) => void;
+  onSendFinancingFromPool: () => Promise<void>;
 }) {
   const { isConnected, chainId, address } = useAccount();
   const { sendTransactionAsync, isPending: isSendingTx } = useSendTransaction();
@@ -1453,6 +1651,9 @@ function PaymentRouteSteps({
   const usdcBalance = balanceData ? Number(balanceData.value) / 1e18 : null;
   const hasInsufficientBalance =
     usdcBalance !== null && isConnected && usdcBalance < financingAmount;
+  // Funding from an investor pool needs no wallet: the backend moves the capital.
+  const usingPool = selectedPool !== null;
+  const poolShort = usingPool && selectedPool.available_liquidity < financingAmount;
 
   async function handleSendFinancing() {
     if (!isConnected) {
@@ -1562,15 +1763,19 @@ function PaymentRouteSteps({
             index={2}
             title="Send Financing to Merchant"
             hint={
-              isConnected
-                ? `Send ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(financingAmount)} USDC to merchant on Arc Testnet.${
-                    hasInsufficientBalance ? " Insufficient balance." : ""
+              usingPool
+                ? `Fund ${formatUsd(financingAmount)} from ${selectedPool.name}. Idle liquidity: ${formatUsd(selectedPool.available_liquidity)}.${
+                    poolShort ? " Not enough idle liquidity." : ""
                   }`
-                : "Connect your wallet to disburse the advance to the merchant."
+                : isConnected
+                  ? `Send ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(financingAmount)} USDC to merchant on Arc Testnet.${
+                      hasInsufficientBalance ? " Insufficient balance." : ""
+                    }`
+                  : "Connect your wallet to disburse the advance to the merchant."
             }
             done={false}
             active={step1Done}
-            actionLabel={isSendingTx ? "Sending…" : "Send Financing"}
+            actionLabel={usingPool ? "Fund from Pool" : isSendingTx ? "Sending…" : "Send Financing"}
             actionIcon={
               isSendingTx ? (
                 <Loader2 className="size-4 mr-1.5 animate-spin" />
@@ -1579,12 +1784,49 @@ function PaymentRouteSteps({
               )
             }
             onAction={() => {
-              void handleSendFinancing();
+              if (usingPool) {
+                void onSendFinancingFromPool();
+              } else {
+                void handleSendFinancing();
+              }
             }}
-            busy={busy || isSendingTx || !isConnected || hasInsufficientBalance}
+            busy={
+              usingPool
+                ? busy || poolShort
+                : busy || isSendingTx || !isConnected || hasInsufficientBalance
+            }
             extras={
               <div className="space-y-2">
-                {!isConnected && (
+                <div className="space-y-1">
+                  <label
+                    className="text-[11px] font-medium text-muted-foreground"
+                    htmlFor="funding-source"
+                  >
+                    Funding source
+                  </label>
+                  <select
+                    id="funding-source"
+                    className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
+                    value={selectedPool?.id ?? ""}
+                    disabled={poolLocked}
+                    onChange={(e) => onFundingPoolChange(e.target.value)}
+                  >
+                    {pools
+                      .filter((p) => (poolLocked ? p.id === selectedPool?.id : p.status === "Open"))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} · {formatUsd(p.available_liquidity)} idle
+                        </option>
+                      ))}
+                    {!poolLocked && <option value="">Own wallet (on-chain transfer)</option>}
+                  </select>
+                  {poolLocked && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Chosen by the seller. The fee is priced from this pool.
+                    </p>
+                  )}
+                </div>
+                {!usingPool && !isConnected && (
                   <div className="rounded-lg border bg-amber-50/60 border-amber-200 p-2 flex flex-col items-start gap-2">
                     <p className="text-[11px] text-amber-800">
                       Connect your wallet to send USDC on Arc Testnet.
@@ -1592,7 +1834,7 @@ function PaymentRouteSteps({
                     <ConnectButton />
                   </div>
                 )}
-                {isConnected && (
+                {!usingPool && isConnected && (
                   <div
                     className={cn(
                       "rounded-lg border p-2 flex items-center justify-between text-[11px]",
@@ -1736,6 +1978,7 @@ function SubmittedBuyerConfirmation({
   arId,
   buyerEmail,
   sentAt,
+  confirmToken,
   busy,
   onRequestDetails,
   onReject,
@@ -1743,6 +1986,7 @@ function SubmittedBuyerConfirmation({
   arId: string;
   buyerEmail?: string;
   sentAt?: string;
+  confirmToken?: string | null;
   busy: boolean;
   onRequestDetails: () => void;
   onReject: () => void;
@@ -1834,6 +2078,13 @@ function SubmittedBuyerConfirmation({
           </>
         )}
       </Button>
+      {sent && confirmToken && (
+        <DemoLink
+          href={`/buyer-confirm/${confirmToken}`}
+          label="Open Buyer Confirmation Page"
+          hint="Demo shortcut: the page the buyer opens from the email."
+        />
+      )}
       <Button variant="outline" className="w-full" onClick={onRequestDetails} disabled={busy}>
         <FileQuestion className="size-4 mr-1.5" /> Request Details to Merchant
       </Button>
@@ -1846,6 +2097,20 @@ function SubmittedBuyerConfirmation({
         <X className="size-4 mr-1.5" /> Reject Receivable
       </Button>
     </>
+  );
+}
+
+/** Opens one of the buyer's public pages in a new tab, for running the demo without email. */
+function DemoLink({ href, label, hint }: { href: string; label: string; hint: string }) {
+  return (
+    <div className="space-y-1">
+      <Button asChild variant="outline" className="w-full border-dashed">
+        <a href={href} target="_blank" rel="noreferrer">
+          <ExternalLink className="size-4 mr-1.5" /> {label}
+        </a>
+      </Button>
+      <p className="text-[10px] text-muted-foreground text-center">{hint}</p>
+    </div>
   );
 }
 

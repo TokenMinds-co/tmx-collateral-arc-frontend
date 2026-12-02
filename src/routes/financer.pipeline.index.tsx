@@ -80,7 +80,7 @@ function PipelineBoard() {
       <PageHeader
         eyebrow="Operational Pipeline · Live"
         title="AR Pipeline"
-        subtitle="Verified receivables financing lifecycle. Payment routing is default; smart-contract escrow is optional."
+        subtitle="Verified receivables financing lifecycle, funded from investor pools."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 mb-6">

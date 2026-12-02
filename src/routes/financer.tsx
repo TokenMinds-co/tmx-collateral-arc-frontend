@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { getSession } from "@/lib/auth";
+import { getSession, homePathFor } from "@/lib/auth";
 import { PortalShell } from "@/components/portal-shell";
 import { financerNavItems } from "@/lib/financer-nav";
 
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/financer")({
     if (typeof window === "undefined") return;
     const s = getSession();
     if (!s) throw redirect({ to: "/auth" });
-    if (s.role !== "financer") throw redirect({ to: "/merchant/dashboard" });
+    if (s.role !== "financer") throw redirect({ to: homePathFor(s.role) });
   },
   component: FinancerLayout,
 });
@@ -24,7 +24,7 @@ function FinancerLayout() {
       navigate({ to: "/auth", replace: true });
       return;
     }
-    if (s.role !== "financer") navigate({ to: "/merchant/dashboard", replace: true });
+    if (s.role !== "financer") navigate({ to: homePathFor(s.role), replace: true });
   }, [navigate]);
 
   return (

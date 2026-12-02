@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { arVerifications } from "@/lib/mock-data";
 import { useARList } from "@/lib/ar-queries";
 import { useDetailSheet } from "@/components/detail-sheet";
-import { ShieldCheck, LineChart, AlertCircle, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
+import { ShieldCheck, LineChart, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/financer/dashboard")({
   component: FinancerDashboard,
@@ -25,7 +25,6 @@ const kpis = [
 const actions = [
   { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, to: "/financer/ar-verification" as const },
   { icon: <ShieldCheck className="size-4" />, label: "Approved collateral awaiting funding", count: 3, to: "/financer/financing" as const },
-  { icon: <AlertCircle className="size-4" />, label: "Escrows awaiting buyer payment", count: 2, to: "/financer/escrow" as const },
 ];
 
 function FinancerDashboard() {
@@ -41,8 +40,7 @@ function FinancerDashboard() {
   }));
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-3xl bg-hero p-8 lg:p-10 text-white shadow-elevated mb-8 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
+      <div className="rounded-2xl bg-hero p-8 lg:p-10 text-white mb-8 relative overflow-hidden">
         <div className="relative">
           <PageHeader
             tone="dark"
