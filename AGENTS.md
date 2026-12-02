@@ -8,7 +8,7 @@ AR (Accounts Receivable) financing platform with two sealed role-based portals:
 - **Financer portal** (`/financer/**`) — review/approve ARs, manage portfolio, disburse funds
 - **Public route** (`/ar-verification/:arId`) — buyer confirmation link shared via email
 
-## Tech Stack
+### Tech Stack
 
 | Layer           | Technology                                                                               |
 | --------------- | ---------------------------------------------------------------------------------------- |
