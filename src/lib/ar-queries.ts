@@ -339,7 +339,7 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["pool"] });
   qc.invalidateQueries({ queryKey: ["investor-portfolio"] });
   qc.invalidateQueries({ queryKey: ["bank-account"] });
-  qc.invalidateQueries({ queryKey: ["payout-setup"] });
+  qc.invalidateQueries({ queryKey: ["money-setup"] });
   qc.invalidateQueries({ queryKey: ["positions"] });
 }
 
@@ -766,6 +766,9 @@ export interface CreateARInput {
   apr?: number;
   /** The pool the seller picked. The backend prices the fee from it. */
   poolId?: string;
+  /** Where the seller is paid for this invoice. Default: their default payout method. */
+  payoutMethod?: "bank" | "wallet";
+  payoutBankAccountId?: string;
   dueDate: string;
   riskScore?: number;
   cargoTradeRef?: string;
@@ -796,6 +799,8 @@ export function useCreateAR() {
           // With a pool, the backend sets the rate from the pool.
           apr: input.poolId ? undefined : (input.apr ?? 9.5),
           poolId: input.poolId || undefined,
+          payoutMethod: input.payoutMethod,
+          payoutBankAccountId: input.payoutBankAccountId || undefined,
           dueDate: input.dueDate,
           riskScore: input.riskScore ?? 72,
           // Send undefined, never "": an empty string fails the date validator.
@@ -990,6 +995,10 @@ export type InvestorPositionRow = {
   withdrawn_amount: number;
   current_value: number;
   earned_yield: number;
+  /** Where this position's money came from, and so where withdrawals go. Null on old positions. */
+  funding_method: "bank" | "wallet" | null;
+  funding_bank_account_id: string | null;
+  funding_label: string | null;
 };
 
 export type InvestorInvoiceRow = PoolInvoiceRow & {
@@ -1038,17 +1047,21 @@ export interface PoolAmountInput {
   poolId: string; // database id, not the pool number
   investorId: string;
   amount: number;
-  fundingSource?: "wallet" | "bank"; // deposits only
-  payoutTo?: "wallet" | "bank"; // withdrawals only
+  /** Deposits. Leave out when the position already has money: it keeps its source. */
+  fundingSource?: "wallet" | "bank";
+  /** Deposits from a bank: which account. Default: the default account. */
+  bankAccountId?: string;
+  /** Withdrawals. Only for a position with no stored source; otherwise it goes back to the source. */
+  payoutTo?: "wallet" | "bank";
 }
 
 export function usePoolDeposit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ poolId, investorId, amount, fundingSource }: PoolAmountInput) =>
+    mutationFn: ({ poolId, investorId, amount, fundingSource, bankAccountId }: PoolAmountInput) =>
       apiFetch(`/api/v1/pools/${poolId}/deposit`, {
         method: "POST",
-        body: JSON.stringify({ investorId, amount, fundingSource: fundingSource ?? "wallet" }),
+        body: JSON.stringify({ investorId, amount, fundingSource, bankAccountId }),
       }),
     onSuccess: () => invalidateAll(qc),
   });
@@ -1060,7 +1073,7 @@ export function usePoolWithdraw() {
     mutationFn: ({ poolId, investorId, amount, payoutTo }: PoolAmountInput) =>
       apiFetch(`/api/v1/pools/${poolId}/withdraw`, {
         method: "POST",
-        body: JSON.stringify({ investorId, amount, payoutTo: payoutTo ?? "wallet" }),
+        body: JSON.stringify({ investorId, amount, payoutTo }),
       }),
     onSuccess: () => invalidateAll(qc),
   });
@@ -1131,13 +1144,31 @@ export type BankAccountRow = {
   virtual_bank_name: string;
   virtual_account_number: string;
   virtual_reference: string;
+  /** Offered first for a new invoice or pool deposit. */
+  is_default: boolean;
+  /** What still depends on this account. Present in the money setup response. */
+  in_use?: AccountUsage;
   created_at: string;
 };
 
+/** Open invoices and pool positions that still depend on a bank account or wallet. */
+export type AccountUsage = { invoices: number; pools: number };
+
+export const isInUse = (u: AccountUsage | undefined | null) =>
+  !!u && (u.invoices > 0 || u.pools > 0);
+
+/** "DBS Bank •••• 6789" */
+export const bankLabel = (a: Pick<BankAccountRow, "bank_name" | "account_last4">) =>
+  `${a.bank_name} •••• ${a.account_last4}`;
+
+/** A user's bank accounts, default first. `account` is the default one. */
 export function useBankAccount(userId: string) {
   return useQuery({
     queryKey: ["bank-account", userId],
-    queryFn: () => apiFetch<{ account: BankAccountRow | null }>(`/api/v1/banking/user/${userId}`),
+    queryFn: () =>
+      apiFetch<{ account: BankAccountRow | null; accounts: BankAccountRow[] }>(
+        `/api/v1/banking/user/${userId}`,
+      ),
     enabled: !!userId,
   });
 }
@@ -1162,12 +1193,24 @@ export function useLinkBankAccount() {
   });
 }
 
-/** Disconnect the bank account. The USDC wallet balance is not affected. */
+/** Remove a bank account. The backend refuses while an invoice or pool position uses it. */
 export function useUnlinkBankAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId }: { userId: string }) =>
-      apiFetch<{ ok: boolean }>(`/api/v1/banking/user/${userId}`, { method: "DELETE" }),
+    mutationFn: ({ userId, accountId }: { userId: string; accountId: string }) =>
+      apiFetch<{ ok: boolean }>(`/api/v1/banking/user/${userId}/accounts/${accountId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** Offer this account first for new invoices and pool deposits. */
+export function useSetDefaultBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, accountId }: { userId: string; accountId: string }) =>
+      apiFetch(`/api/v1/banking/user/${userId}/accounts/${accountId}/default`, { method: "POST" }),
     onSuccess: () => invalidateAll(qc),
   });
 }
@@ -1196,22 +1239,29 @@ export function useDisconnectOwnWallet() {
   });
 }
 
-// ---------- Seller payout method ----------
-// A seller is paid to a bank account (USD) or to their own wallet (USDC).
+// ---------- Money setup: bank accounts, wallet, and the seller's default ----------
+// What a user has connected and what still depends on each account. A seller
+// is paid to a bank account (USD) or to their own wallet (USDC); `method` is
+// their default for a new invoice. Each invoice and pool position keeps the
+// account it started with, so an account in use cannot be removed.
 
-export type PayoutSetup = {
+export type MoneySetup = {
   company_name: string;
-  /** The method in use, or null when none is set up yet. */
+  /** Seller: the default way to be paid for a new invoice, or null when none is set up. */
   method: "bank" | "wallet" | null;
+  /** The default bank account, or null when none is connected. */
   bank: BankAccountRow | null;
+  /** All bank accounts, default first, each with what still uses it. */
+  banks: BankAccountRow[];
   /** The connected wallet, or null when none is connected. */
   wallet: WalletRow | null;
+  wallet_in_use: AccountUsage;
 };
 
-export function usePayoutSetup(userId: string) {
+export function useMoneySetup(userId: string) {
   return useQuery({
-    queryKey: ["payout-setup", userId],
-    queryFn: () => apiFetch<PayoutSetup>(`/api/v1/banking/user/${userId}/payout`),
+    queryKey: ["money-setup", userId],
+    queryFn: () => apiFetch<MoneySetup>(`/api/v1/banking/user/${userId}/setup`),
     enabled: !!userId,
   });
 }
@@ -1220,7 +1270,7 @@ export function useSetPayoutMethod() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, method }: { userId: string; method: "bank" | "wallet" }) =>
-      apiFetch<PayoutSetup>(`/api/v1/banking/user/${userId}/payout-method`, {
+      apiFetch<MoneySetup>(`/api/v1/banking/user/${userId}/payout-method`, {
         method: "POST",
         body: JSON.stringify({ method }),
       }),
@@ -1229,7 +1279,7 @@ export function useSetPayoutMethod() {
 }
 
 /** One line describing where a seller is paid, for headers and summaries. */
-export function payoutLabel(setup: PayoutSetup | undefined | null): string | null {
+export function payoutLabel(setup: MoneySetup | undefined | null): string | null {
   if (!setup?.method) return null;
   if (setup.method === "bank" && setup.bank) {
     return `${setup.bank.bank_name} •••• ${setup.bank.account_last4} (USD)`;

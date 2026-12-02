@@ -7,35 +7,39 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { shortHash } from "@/components/investor-ui";
 import {
+  BankAccountsCard,
   ConnectWalletCard,
   ConnectedWalletCard,
   DisconnectDialog,
   HowItWorks,
-  LinkBankForm,
-  LinkedBankCard,
+  type DisconnectTarget,
   type MoneyMethod,
 } from "@/components/money-methods";
 import { useSession } from "@/lib/auth";
 import { errorMessage } from "@/lib/utils";
-import { payoutLabel, usePayoutSetup, useSetPayoutMethod } from "@/lib/ar-queries";
+import { payoutLabel, useMoneySetup, useSetPayoutMethod } from "@/lib/ar-queries";
 
 export const Route = createFileRoute("/merchant/payouts")({
   component: MerchantPayouts,
 });
 
-// How the seller is paid, one tab each: a bank account (the USDC is converted
+// How the seller is paid, one tab each: bank accounts (the USDC is converted
 // to USD by the payment provider) or the seller's own crypto wallet (USDC).
-// The platform does not hold a wallet for the seller. The chosen method is
-// used for both payments: the upfront amount and the remaining amount.
+// The platform does not hold a wallet for the seller.
+//
+// The seller picks where each invoice is paid when submitting it, and both
+// payments of that invoice go there. What is set here is the default offered
+// for a new invoice. An account that an open invoice still uses cannot be
+// removed.
 function MerchantPayouts() {
   const merchantId = useSession()?.userId ?? "";
-  const { data: setup, isLoading } = usePayoutSetup(merchantId);
+  const { data: setup, isLoading } = useMoneySetup(merchantId);
   const setMethod = useSetPayoutMethod();
 
   const [tab, setTab] = useState<MoneyMethod>("bank");
-  const [confirm, setConfirm] = useState<MoneyMethod | null>(null);
+  const [confirm, setConfirm] = useState<DisconnectTarget>(null);
 
-  const bank = setup?.bank ?? null;
+  const banks = setup?.banks ?? [];
   const wallet = setup?.wallet ?? null;
   const method = setup?.method ?? null;
   const label = payoutLabel(setup);
@@ -45,21 +49,21 @@ function MerchantPayouts() {
       await setMethod.mutateAsync({ userId: merchantId, method: next });
       toast.success(
         next === "bank"
-          ? "You are now paid to your bank account"
-          : "You are now paid to your wallet",
+          ? "New invoices are paid to your bank account"
+          : "New invoices are paid to your wallet",
       );
     } catch (err) {
       toast.error(errorMessage(err, "Could not change the payout method"));
     }
   }
 
-  /** Shown under a connected bank or wallet: in use, or a button to switch to it. */
+  /** In use as the default for new invoices, or a button to switch to it. */
   function payoutControl(target: MoneyMethod) {
     return (
       <div className="mt-4 pt-4 border-t">
         {method === target ? (
           <div className="flex items-center gap-2 text-sm font-medium text-success">
-            <CheckCircle2 className="size-4" /> Used for your payouts
+            <CheckCircle2 className="size-4" /> Default for new invoices
           </div>
         ) : (
           <Button
@@ -73,7 +77,7 @@ function MerchantPayouts() {
             ) : (
               <Send className="size-3.5 mr-1.5" />
             )}
-            Use for payouts
+            {target === "bank" ? "Pay new invoices to my bank" : "Pay new invoices to this wallet"}
           </Button>
         )}
       </div>
@@ -93,7 +97,7 @@ function MerchantPayouts() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
             <KpiCard
-              label="You are paid to"
+              label="New invoices are paid to"
               value={
                 method === "bank"
                   ? "Bank account"
@@ -105,9 +109,19 @@ function MerchantPayouts() {
               icon={<Send className="size-4" />}
             />
             <KpiCard
-              label="Bank account"
-              value={bank ? bank.bank_name : "Not connected"}
-              hint={bank ? `Account ending ${bank.account_last4}` : "Get paid in USD"}
+              label="Bank accounts"
+              value={
+                banks.length === 0
+                  ? "Not connected"
+                  : banks.length === 1
+                    ? banks[0].bank_name
+                    : `${banks.length} connected`
+              }
+              hint={
+                banks.length === 0
+                  ? "Get paid in USD"
+                  : `Default: ${banks[0].bank_name} •••• ${banks[0].account_last4}`
+              }
               icon={<Building2 className="size-4" />}
             />
             <KpiCard
@@ -122,13 +136,13 @@ function MerchantPayouts() {
             <p className="text-sm text-muted-foreground">
               {method ? (
                 <>
-                  <span className="font-medium text-foreground">You are ready.</span> Both payments
-                  for an invoice go to {label}.
+                  <span className="font-medium text-foreground">You are ready.</span> You choose
+                  where each invoice is paid when you submit it, and both payments go there.
                 </>
               ) : (
                 <>
                   <span className="font-medium text-foreground">Set this up first.</span> You need a
-                  payout method before you can submit an invoice.
+                  bank account or a wallet before you can submit an invoice.
                 </>
               )}
             </p>
@@ -153,27 +167,22 @@ function MerchantPayouts() {
 
             <TabsContent value="bank">
               <div className="grid gap-6 lg:grid-cols-3">
-                {bank ? (
-                  <LinkedBankCard
-                    account={bank}
-                    onDisconnect={() => setConfirm("bank")}
-                    footer={payoutControl("bank")}
-                    className="lg:col-span-2"
-                  />
-                ) : (
-                  <LinkBankForm
-                    userId={merchantId}
-                    description="We pay your invoices to this account in USD."
-                    className="lg:col-span-2"
-                  />
-                )}
+                <BankAccountsCard
+                  userId={merchantId}
+                  accounts={banks}
+                  formDescription="We pay your invoices to this account in USD."
+                  defaultHint="An invoice keeps the account it was submitted with."
+                  onRemove={(account) => setConfirm({ type: "bank", account })}
+                  footer={payoutControl("bank")}
+                  className="lg:col-span-2"
+                />
                 <SectionCard title="How it works">
                   <HowItWorks
                     steps={[
-                      "Connect the bank account you want to be paid to.",
-                      "When your invoice is financed, the pool sends USDC to the payment provider.",
-                      "The provider converts it 1:1 to USD and pays this account.",
-                      "The remaining amount is paid the same way when your buyer pays.",
+                      "Connect the bank accounts you want to be paid to.",
+                      "When you submit an invoice, you choose the account. Both payments go there.",
+                      "The pool sends USDC to the payment provider, which converts it 1:1 to USD and pays your account.",
+                      "An account can be removed once no open invoice uses it.",
                     ]}
                   />
                 </SectionCard>
@@ -185,7 +194,8 @@ function MerchantPayouts() {
                 {wallet ? (
                   <ConnectedWalletCard
                     wallet={wallet}
-                    onDisconnect={() => setConfirm("wallet")}
+                    usage={setup?.wallet_in_use}
+                    onDisconnect={() => setConfirm({ type: "wallet" })}
                     footer={payoutControl("wallet")}
                     className="lg:col-span-2"
                   />
@@ -201,8 +211,8 @@ function MerchantPayouts() {
                   <HowItWorks
                     steps={[
                       "Connect the wallet you want to be paid to.",
-                      "When your invoice is financed, the pool sends USDC to this wallet.",
-                      "The remaining amount is sent the same way when your buyer pays.",
+                      "When you submit an invoice, you can choose this wallet. Both payments are sent to it in USDC.",
+                      "It can be disconnected once no open invoice uses it.",
                     ]}
                   />
                 </SectionCard>
@@ -215,7 +225,6 @@ function MerchantPayouts() {
       <DisconnectDialog
         userId={merchantId}
         target={confirm}
-        bank={bank}
         wallet={wallet}
         note="Payments you already received are not affected."
         onClose={() => setConfirm(null)}

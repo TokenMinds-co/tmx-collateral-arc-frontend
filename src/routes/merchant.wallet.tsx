@@ -5,7 +5,7 @@ import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth";
 import { formatUsd } from "@/lib/utils";
-import { payoutLabel, usePayoutSetup, useTransactionsForMerchant } from "@/lib/ar-queries";
+import { payoutLabel, useMoneySetup, useTransactionsForMerchant } from "@/lib/ar-queries";
 import {
   isMoneyIn,
   merchantTransactions,
@@ -31,7 +31,7 @@ function PaymentsPage() {
   const navigate = useNavigate();
   const merchantId = useSession()?.userId ?? "";
   const { data: allTxs = [], isLoading } = useTransactionsForMerchant(merchantId || undefined);
-  const { data: setup } = usePayoutSetup(merchantId);
+  const { data: setup } = useMoneySetup(merchantId);
 
   // Only the seller's own money: upfront payments and remaining amounts.
   const txs = merchantTransactions(allTxs);

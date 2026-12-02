@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSession } from "@/lib/auth";
-import { payoutLabel, usePayoutSetup } from "@/lib/ar-queries";
+import { payoutLabel, useMoneySetup } from "@/lib/ar-queries";
 import { Building2, ShieldCheck, Wallet, Bell } from "lucide-react";
 
 export const Route = createFileRoute("/merchant/settings")({
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/merchant/settings")({
 
 function Settings() {
   const s = useSession();
-  const { data: payoutSetup } = usePayoutSetup(s?.userId ?? "");
+  const { data: payoutSetup } = useMoneySetup(s?.userId ?? "");
   const paidTo = payoutLabel(payoutSetup);
   return (
     <div className="p-6 lg:p-10 max-w-[1100px] mx-auto">

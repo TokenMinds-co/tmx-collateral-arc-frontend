@@ -4,7 +4,7 @@ import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2, Users } from "lucide-react";
-import { payoutLabel, useARList, useEscrowsForMerchant, usePayoutSetup, useTransactionsForMerchant } from "@/lib/ar-queries";
+import { payoutLabel, useARList, useEscrowsForMerchant, useMoneySetup, useTransactionsForMerchant } from "@/lib/ar-queries";
 import { isMoneyIn, merchantTransactions, merchantTxLabel } from "@/lib/merchant-tx";
 import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { getSession } from "@/lib/auth";
@@ -36,7 +36,7 @@ function MerchantDashboard() {
   // Only the merchant's own money, not the invoice being settled with the pool.
   const txs = merchantTransactions(allTxs);
   // The seller has no wallet on the platform: they are paid to a bank account or their own wallet.
-  const { data: payoutSetup } = usePayoutSetup(merchantId ?? "");
+  const { data: payoutSetup } = useMoneySetup(merchantId ?? "");
 
   // Pipeline buckets (using merchant-facing labels)
   const submitted = ars.filter(a => ["Submitted", "Under Review", "Verified", "Buyer Confirmed", "Receivable Assigned"].includes(a.current_stage as ARStage));

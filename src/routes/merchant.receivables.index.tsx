@@ -14,10 +14,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  payoutLabel,
+  bankLabel,
   useARList,
   useCreateAR,
-  usePayoutSetup,
+  useMoneySetup,
   usePoolList,
   type PoolRow,
 } from "@/lib/ar-queries";
@@ -68,6 +68,8 @@ interface FormState {
   dueDate: string;
   /** The pool the seller wants to be financed from (database id). */
   poolId: string;
+  /** Where this invoice is paid: "bank:<account id>" or "wallet". Empty = the default. */
+  payTo: string;
   buyer: string;
   buyerJurisdiction: string;
   buyerRegNo: string;
@@ -88,6 +90,7 @@ const DEFAULTS: FormState = {
   currency: "USD",
   dueDate: "",
   poolId: "",
+  payTo: "",
   buyer: "",
   buyerJurisdiction: "",
   buyerRegNo: "",
@@ -113,9 +116,27 @@ function MerchantReceivables() {
   const { data: pools = [] } = usePoolList();
   const openPools = pools.filter((p) => p.status === "Open");
   // A seller must say how they want to be paid before submitting an invoice.
-  const { data: payoutSetup } = usePayoutSetup(merchantId ?? "");
-  const paidTo = payoutLabel(payoutSetup);
-  const needsPayoutMethod = !!payoutSetup && !payoutSetup.method;
+  const { data: payoutSetup } = useMoneySetup(merchantId ?? "");
+  // The invoice keeps the account chosen here: both payments go to it.
+  const payOptions: PayOption[] = [
+    ...(payoutSetup?.banks ?? []).map((b) => ({
+      value: `bank:${b.id}`,
+      label: `${bankLabel(b)} (USD)`,
+    })),
+    ...(payoutSetup?.wallet
+      ? [
+          {
+            value: "wallet",
+            label: `Wallet ${payoutSetup.wallet.wallet_address.slice(0, 6)}…${payoutSetup.wallet.wallet_address.slice(-4)} (USDC)`,
+          },
+        ]
+      : []),
+  ];
+  const defaultPayTo =
+    payoutSetup?.method === "wallet" && payoutSetup.wallet
+      ? "wallet"
+      : (payOptions[0]?.value ?? "");
+  const needsPayoutMethod = !!payoutSetup && payOptions.length === 0;
   const createAR = useCreateAR();
 
   const [open, setOpen] = useState(false);
@@ -125,6 +146,8 @@ function MerchantReceivables() {
   const [form, setForm] = useState<FormState>(DEFAULTS);
 
   const update = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
+  // The chosen payout destination, or the default while nothing is chosen.
+  const payTo = payOptions.some((o) => o.value === form.payTo) ? form.payTo : defaultPayTo;
 
   const close = () => {
     setOpen(false);
@@ -166,6 +189,8 @@ function MerchantReceivables() {
         invoiceAmount: amount,
         financingAmount: advanceFor(amount),
         poolId: form.poolId,
+        payoutMethod: payTo === "wallet" ? "wallet" : "bank",
+        payoutBankAccountId: payTo.startsWith("bank:") ? payTo.slice(5) : undefined,
         dueDate: form.dueDate,
         cargoTradeRef: form.tradeRef || undefined,
         cargoBlNumber: form.blNumber || undefined,
@@ -261,7 +286,13 @@ function MerchantReceivables() {
                   <div key={step} className="-mx-6 px-6 flex-1 min-h-0 overflow-y-auto">
                     <div className="py-3 min-h-[260px]">
                       {step === 1 && (
-                        <Step1 form={form} update={update} pools={openPools} paidTo={paidTo} />
+                        <Step1
+                          form={form}
+                          update={update}
+                          pools={openPools}
+                          payOptions={payOptions}
+                          payTo={payTo}
+                        />
                       )}
                       {step === 2 && (
                         <Step2
@@ -450,17 +481,22 @@ function poolHasRoom(pool: PoolRow, invoiceAmount: number): boolean {
   return pool.available_liquidity >= advanceFor(invoiceAmount);
 }
 
+/** One place the seller can be paid: a bank account or their wallet. */
+type PayOption = { value: string; label: string };
+
 function Step1({
   form,
   update,
   pools,
-  paidTo,
+  payOptions,
+  payTo,
 }: {
   form: FormState;
   update: (p: Partial<FormState>) => void;
   pools: PoolRow[];
-  /** Where the seller is paid, for example "DBS Bank •••• 6789 (USD)". */
-  paidTo: string | null;
+  payOptions: PayOption[];
+  /** The selected option's value. */
+  payTo: string;
 }) {
   const amount = parseAmount(form.amount);
   const upfront = advanceFor(amount);
@@ -587,9 +623,28 @@ function Step1({
               v={formatUsd(quote.sellerRemainder, 2)}
               bold
             />
-            {paidTo && <QuoteRow k="Both payments go to" v={paidTo} />}
           </dl>
         )}
+      </div>
+      <div className="sm:col-span-2 space-y-1.5">
+        <Label htmlFor="payout-destination">
+          Paid to<span className="text-destructive ml-0.5">*</span>
+        </Label>
+        <select
+          id="payout-destination"
+          value={payTo}
+          onChange={(e) => update({ payTo: e.target.value })}
+          className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+        >
+          {payOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          Both payments for this invoice go here. It cannot be changed after you submit.
+        </p>
       </div>
       <div className="sm:col-span-2">
         <Upload label="Invoice PDF" />
@@ -1040,8 +1095,8 @@ function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => 
             documentation.
           </p>
           <p>
-            2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to
-            the controlled settlement account for distribution per the financing schedule.
+            2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to the
+            controlled settlement account for distribution per the financing schedule.
           </p>
           <p>
             3. The Merchant warrants the Receivable is free of encumbrance and not pledged

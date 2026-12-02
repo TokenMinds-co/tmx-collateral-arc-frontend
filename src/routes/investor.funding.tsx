@@ -7,20 +7,20 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FactRow, shortHash } from "@/components/investor-ui";
 import {
+  BankAccountsCard,
   ConnectWalletCard,
   ConnectedWalletCard,
   CopyButton,
   DisconnectDialog,
   HowItWorks,
-  LinkBankForm,
-  LinkedBankCard,
+  type DisconnectTarget,
   type MoneyMethod,
 } from "@/components/money-methods";
 import { useSession } from "@/lib/auth";
 import { formatUsd } from "@/lib/utils";
 import {
-  useBankAccount,
   useInvestorPortfolio,
+  useMoneySetup,
   type BankAccountRow,
   type TxRow,
 } from "@/lib/ar-queries";
@@ -29,23 +29,23 @@ export const Route = createFileRoute("/investor/funding")({
   component: InvestorFunding,
 });
 
-// Two ways to fund a pool, one tab each: a bank account (USD, converted to
+// Two ways to fund a pool, one tab each: bank accounts (USD, converted to
 // USDC on the way in and out) or the investor's own crypto wallet (USDC).
-// The platform does not hold a wallet for the investor.
+// The platform does not hold a wallet for the investor. Money in a pool goes
+// back to the account it came from, so an account that still has money in a
+// pool cannot be removed.
 function InvestorFunding() {
   const investorId = useSession()?.userId ?? "";
-  const { data: bank, isLoading: bankLoading } = useBankAccount(investorId);
-  const { data: portfolio, isLoading: portfolioLoading } = useInvestorPortfolio(investorId);
+  const { data: setup, isLoading: setupLoading } = useMoneySetup(investorId);
+  const { data: portfolio } = useInvestorPortfolio(investorId);
 
   const [tab, setTab] = useState<MoneyMethod>("bank");
-  const [confirm, setConfirm] = useState<MoneyMethod | null>(null);
+  const [confirm, setConfirm] = useState<DisconnectTarget>(null);
 
-  const account = bank?.account ?? null;
-  // The investor's own wallet counts only while it is connected.
-  const wallet = portfolio?.wallet?.connected_at ? portfolio.wallet : null;
+  const banks = setup?.banks ?? [];
+  const wallet = setup?.wallet ?? null;
   const walletBalance = Number(wallet?.balance ?? 0);
   const bankTransfers = (portfolio?.transactions ?? []).filter((t) => t.tx_type.startsWith("Bank"));
-  const loading = !investorId || bankLoading || portfolioLoading;
 
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
@@ -54,15 +54,25 @@ function InvestorFunding() {
         subtitle="Fund your pool deposits from a bank account or from your own crypto wallet."
       />
 
-      {loading ? (
+      {!investorId || setupLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 mb-6">
             <KpiCard
-              label="Bank account"
-              value={account ? account.bank_name : "Not connected"}
-              hint={account ? `Account ending ${account.account_last4}` : "Pay and get paid in USD"}
+              label="Bank accounts"
+              value={
+                banks.length === 0
+                  ? "Not connected"
+                  : banks.length === 1
+                    ? banks[0].bank_name
+                    : `${banks.length} connected`
+              }
+              hint={
+                banks.length === 0
+                  ? "Pay and get paid in USD"
+                  : `Default: ${banks[0].bank_name} •••• ${banks[0].account_last4}`
+              }
               icon={<Building2 className="size-4" />}
             />
             <KpiCard
@@ -85,8 +95,8 @@ function InvestorFunding() {
 
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-3.5 shadow-soft">
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">Ready to invest?</span> Open a pool,
-              click Deposit, and choose bank or wallet.
+              <span className="font-medium text-foreground">Ready to invest?</span> Open a pool and
+              click Deposit. Withdrawals go back to the account the money came from.
             </p>
             <Button asChild size="sm" className="bg-brand-gradient text-white">
               <Link to="/investor/pools">
@@ -108,9 +118,9 @@ function InvestorFunding() {
             <TabsContent value="bank">
               <BankTab
                 investorId={investorId}
-                account={account}
+                banks={banks}
                 transfers={bankTransfers}
-                onDisconnect={() => setConfirm("bank")}
+                onRemove={(account) => setConfirm({ type: "bank", account })}
               />
             </TabsContent>
 
@@ -119,7 +129,8 @@ function InvestorFunding() {
                 {wallet ? (
                   <ConnectedWalletCard
                     wallet={wallet}
-                    onDisconnect={() => setConfirm("wallet")}
+                    usage={setup?.wallet_in_use}
+                    onDisconnect={() => setConfirm({ type: "wallet" })}
                     className="lg:col-span-2"
                   />
                 ) : (
@@ -148,7 +159,6 @@ function InvestorFunding() {
       <DisconnectDialog
         userId={investorId}
         target={confirm}
-        bank={account}
         wallet={wallet}
         note="Your pool positions are not affected."
         onClose={() => setConfirm(null)}
@@ -159,67 +169,71 @@ function InvestorFunding() {
 
 function BankTab({
   investorId,
-  account,
+  banks,
   transfers,
-  onDisconnect,
+  onRemove,
 }: {
   investorId: string;
-  account: BankAccountRow | null;
+  banks: BankAccountRow[];
   transfers: TxRow[];
-  onDisconnect: () => void;
+  onRemove: (account: BankAccountRow) => void;
 }) {
+  // The funding account at the provider belongs to the investor, so every
+  // bank account shows the same one.
+  const funding = banks[0] ?? null;
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-3">
-        {!account ? (
-          <LinkBankForm
-            userId={investorId}
-            description="We use it to receive your USD and to pay your withdrawals."
-            className="lg:col-span-2"
-          />
-        ) : (
-          <>
-            <LinkedBankCard account={account} onDisconnect={onDisconnect} />
+        <BankAccountsCard
+          userId={investorId}
+          accounts={banks}
+          formDescription="We use it to receive your USD and to pay your withdrawals."
+          defaultHint="You choose the account each time you start a pool deposit."
+          onRemove={onRemove}
+          className="lg:col-span-2"
+        />
 
+        <div className="space-y-6">
+          {funding && (
             <SectionCard
               title="Your funding account"
               description="A bank account in your name at the payment provider. USD you send here is converted to USDC."
             >
               <dl className="text-sm divide-y">
-                <FactRow k="Bank" v={account.virtual_bank_name} />
+                <FactRow k="Bank" v={funding.virtual_bank_name} />
                 <FactRow
                   k="Account number"
-                  v={account.virtual_account_number}
+                  v={funding.virtual_account_number}
                   mono
                   action={
                     <CopyButton
-                      value={account.virtual_account_number}
+                      value={funding.virtual_account_number}
                       label="Copy account number"
                     />
                   }
                 />
                 <FactRow
                   k="Reference"
-                  v={account.virtual_reference}
+                  v={funding.virtual_reference}
                   mono
-                  action={<CopyButton value={account.virtual_reference} label="Copy reference" />}
+                  action={<CopyButton value={funding.virtual_reference} label="Copy reference" />}
                 />
                 <FactRow k="Currency" v="USD" />
               </dl>
             </SectionCard>
-          </>
-        )}
+          )}
 
-        <SectionCard title="How it works">
-          <HowItWorks
-            steps={[
-              "Connect your bank account. You get a funding account at the payment provider.",
-              "To deposit, send USD from your bank to the funding account.",
-              "The provider converts it 1:1 to USDC and sends it straight into the pool you chose.",
-              "To withdraw, the pool sends USDC to the provider. It is converted to USD and paid to your bank.",
-            ]}
-          />
-        </SectionCard>
+          <SectionCard title="How it works">
+            <HowItWorks
+              steps={[
+                "Connect a bank account. You get a funding account at the payment provider.",
+                "To deposit, send USD from your bank to the funding account.",
+                "The provider converts it 1:1 to USDC and sends it straight into the pool you chose.",
+                "To withdraw, the pool sends USDC to the provider. It is converted to USD and paid back to the same bank account.",
+              ]}
+            />
+          </SectionCard>
+        </div>
       </div>
 
       <SectionCard title="Bank transfers">

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Lock } from "lucide-react";
 import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { BlockchainProgress } from "@/components/blockchain-progress";
@@ -73,7 +73,8 @@ function InvestorPoolDetail() {
   const withdraw = usePoolWithdraw();
 
   const [dialog, setDialog] = useState<null | "deposit" | "withdraw">(null);
-  const [method, setMethod] = useState<Method>("bank");
+  const [chosenMethod, setMethod] = useState<Method>("bank");
+  const [chosenBankId, setBankId] = useState("");
   const [amount, setAmount] = useState("");
   const [processing, setProcessing] = useState(false);
 
@@ -97,7 +98,17 @@ function InvestorPoolDetail() {
   const wallet = portfolio?.wallet?.connected_at ? portfolio.wallet : null;
   const walletBalance = Number(wallet?.balance ?? 0);
   const myValue = Number(mine?.current_value ?? 0);
-  const bankAccount = bank?.account ?? null;
+  const bankAccounts = bank?.accounts ?? [];
+  // A position that already holds money keeps the account it came from:
+  // more deposits come from it and withdrawals go back to it.
+  const fixed = mine?.funding_method ?? null;
+  const method: Method = fixed ?? chosenMethod;
+  const bankAccount =
+    (fixed
+      ? bankAccounts.find((a) => a.id === mine?.funding_bank_account_id)
+      : bankAccounts.find((a) => a.id === chosenBankId)) ??
+    bankAccounts[0] ??
+    null;
   const canUse: Record<Method, boolean> = { bank: bankAccount !== null, wallet: wallet !== null };
   const hasMethod = canUse.bank || canUse.wallet;
   const viaBank = method === "bank";
@@ -124,6 +135,7 @@ function InvestorPoolDetail() {
   function open(kind: "deposit" | "withdraw") {
     // Start on a method the investor has set up: the bank when there is one.
     setMethod(canUse.bank || !canUse.wallet ? "bank" : "wallet");
+    setBankId(bankAccounts[0]?.id ?? "");
     setAmount("");
     setDialog(kind);
   }
@@ -141,7 +153,11 @@ function InvestorPoolDetail() {
       const input = { poolId: pool.id, investorId, amount: amt };
       if (dialog === "deposit") {
         await Promise.all([
-          deposit.mutateAsync({ ...input, fundingSource: method }),
+          deposit.mutateAsync({
+            ...input,
+            fundingSource: method,
+            bankAccountId: viaBank ? bankAccount?.id : undefined,
+          }),
           minDelay(stepsMs),
         ]);
         toast.success(
@@ -287,32 +303,66 @@ function InvestorPoolDetail() {
                 <Label id="pool-method-label">
                   {dialog === "withdraw" ? "Send to" : "Pay from"}
                 </Label>
-                <div
-                  role="radiogroup"
-                  aria-labelledby="pool-method-label"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  <Button
-                    type="button"
-                    role="radio"
-                    aria-checked={viaBank}
-                    variant={viaBank ? "default" : "outline"}
-                    onClick={() => setMethod("bank")}
-                    disabled={!canUse.bank}
+                {fixed ? (
+                  <div
+                    id="pool-fixed-source"
+                    className="flex items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm"
                   >
-                    Bank account (USD)
-                  </Button>
-                  <Button
-                    type="button"
-                    role="radio"
-                    aria-checked={!viaBank}
-                    variant={!viaBank ? "default" : "outline"}
-                    onClick={() => setMethod("wallet")}
-                    disabled={!canUse.wallet}
+                    <Lock className="size-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">
+                        {mine?.funding_label ?? (viaBank ? "Bank account" : "Crypto wallet")}{" "}
+                        {viaBank ? "(USD)" : "(USDC)"}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Your money in this pool came from here, so it goes in and out the same way.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="pool-method-label"
+                    className="grid grid-cols-2 gap-2"
                   >
-                    Crypto wallet (USDC)
-                  </Button>
-                </div>
+                    <Button
+                      type="button"
+                      role="radio"
+                      aria-checked={viaBank}
+                      variant={viaBank ? "default" : "outline"}
+                      onClick={() => setMethod("bank")}
+                      disabled={!canUse.bank}
+                    >
+                      Bank account (USD)
+                    </Button>
+                    <Button
+                      type="button"
+                      role="radio"
+                      aria-checked={!viaBank}
+                      variant={!viaBank ? "default" : "outline"}
+                      onClick={() => setMethod("wallet")}
+                      disabled={!canUse.wallet}
+                    >
+                      Crypto wallet (USDC)
+                    </Button>
+                  </div>
+                )}
+                {!fixed && viaBank && dialog === "deposit" && bankAccounts.length > 1 && (
+                  <select
+                    id="pool-bank-account"
+                    aria-label="Bank account to pay from"
+                    value={bankAccount?.id ?? ""}
+                    onChange={(e) => setBankId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                  >
+                    {bankAccounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.bank_name} •••• {a.account_last4}
+                        {a.is_default ? " (default)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {!hasMethod ? (
                   <p className="text-xs text-destructive">
                     Connect a bank account or a crypto wallet first.{" "}
@@ -361,7 +411,7 @@ function InvestorPoolDetail() {
                       : `USDC is paid from your wallet ${wallet.wallet_address.slice(0, 6)}…${wallet.wallet_address.slice(-4)}.`}
                   </p>
                 ) : null}
-                {hasMethod && !(canUse.bank && canUse.wallet) && (
+                {!fixed && hasMethod && !(canUse.bank && canUse.wallet) && (
                   <p className="text-xs text-muted-foreground">
                     {canUse.bank ? "No crypto wallet connected." : "No bank account connected."}{" "}
                     <Link to="/investor/funding" className="text-primary font-medium">
