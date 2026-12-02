@@ -219,8 +219,9 @@ function PositionDetail() {
         </div>
 
         <div className="space-y-4 sm:space-y-6">
+          {/* Escrow is not used in the pool flow, so this card only shows for an old escrow invoice. */}
+          {escrow && (
           <SectionCard title="Linked Escrow">
-            {escrow ? (
               <div className="space-y-2 text-sm">
                 <div className="flex items-center gap-2 font-semibold">
                   <Lock className="size-4 text-primary" /> {escrow.escrow_number}
@@ -238,10 +239,8 @@ function PositionDetail() {
                   <Link to="/merchant/escrow">View Escrow</Link>
                 </Button>
               </div>
-            ) : (
-              <div className="text-xs text-muted-foreground">No escrow linked.</div>
-            )}
           </SectionCard>
+          )}
 
           <SectionCard title="Compliance">
             <ul className="text-xs space-y-2">

@@ -1,3 +1,4 @@
+import { TmxLogo } from "@/components/tmx-logo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Loader2, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
@@ -159,6 +160,35 @@ function BuyerPaymentPage() {
     }
   }
 
+  // ── Demo shortcut: record the payment without a wallet ─────────────────────
+
+  async function handleSimulatedPay() {
+    if (!details || details.remaining <= 0) return;
+    const hex = (bytes: number) =>
+      Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("");
+    setPayError(null);
+    setPaying(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/public/pay/${token}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tx_hash: `0x${hex(32)}`,
+          amount: details.remaining,
+          from_address: `0x${hex(20)}`,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await fetchDetails();
+    } catch {
+      setPayError("Could not record the simulated payment. Please try again.");
+    } finally {
+      setPaying(false);
+    }
+  }
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   if (loading) {
@@ -194,8 +224,8 @@ function BuyerPaymentPage() {
       <div className="max-w-lg mx-auto space-y-5">
         {/* Header */}
         <div className="text-center mb-2">
-          <div className="text-lg font-bold tracking-tight text-zinc-900">TMX Collateral</div>
-          <div className="text-xs text-zinc-400 mt-0.5">Secure Buyer Payment Portal</div>
+          <TmxLogo height={16} />
+          <div className="text-xs text-zinc-500 mt-2">Secure Buyer Payment Portal</div>
         </div>
 
         {/* AR details card */}
@@ -397,6 +427,29 @@ function BuyerPaymentPage() {
                 </Button>
               </>
             )}
+
+            <div className="border-t border-dashed border-zinc-200 pt-4 space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Demo shortcut
+              </div>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={handleSimulatedPay}
+                disabled={paying}
+              >
+                Simulate full payment of {fmt(details.remaining)}
+              </Button>
+              <p className="text-[11px] text-zinc-400">
+                Records the payment without a wallet. No real USDC moves.
+              </p>
+              {!isConnected && payError && (
+                <div className="flex items-start gap-2 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                  <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
+                  {payError}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

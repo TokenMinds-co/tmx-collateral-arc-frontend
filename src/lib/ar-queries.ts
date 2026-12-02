@@ -18,12 +18,26 @@ export type ARRow = {
   buyer_jurisdiction: string | null;
   buyer_reg_no: string | null;
   buyer_confirmation_sent_at: string | null;
+  buyer_confirmation_token: string | null;
   invoice_amount: number;
   financing_amount: number;
   apr: number;
   due_date: string;
   risk_score: number;
   current_stage: string;
+  cargo_trade_ref: string | null;
+  cargo_bl_number: string | null;
+  cargo_shipment_id: string | null;
+  cargo_commodity: string | null;
+  cargo_carrier: string | null;
+  cargo_origin: string | null;
+  cargo_destination: string | null;
+  cargo_delivery_date: string | null;
+  /** Pool pricing: set when the seller picked a pool. `apr` is then the pool's yearly rate. */
+  requested_pool_id: string | null;
+  fee_term_days: number | null;
+  investor_yield: number | null;
+  platform_fee: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -51,6 +65,7 @@ export type TxRow = {
   tx_hash: string;
   ar_id: string | null;
   escrow_id: string | null;
+  pool_id: string | null;
   tx_type: string;
   amount: number;
   status: string;
@@ -68,6 +83,8 @@ export type WalletRow = {
   stablecoin: string;
   network: string;
   balance: number;
+  /** Investors: when they connected their own crypto wallet. Null = not connected. */
+  connected_at?: string | null;
   created_at: string;
 };
 
@@ -85,6 +102,7 @@ export type PositionRow = {
   position_number: string;
   ar_id: string;
   financier_id: string;
+  pool_id: string | null;
   principal_amount: number;
   apr: number;
   financing_status: string;
@@ -186,6 +204,9 @@ export function useAR(arNumber: string) {
         confirmation: BuyerConfirmationRow | null;
         assignment: ReceivableAssignmentRow | null;
         kyc: BuyerKycRow | null;
+        pool: PoolRef | null;
+        /** How the seller is paid. `label` is null until they set a method. */
+        merchant_payout?: { method: "bank" | "wallet" | null; label: string | null };
       } | null>(`/api/v1/ar/${arNumber}`),
     enabled: !!arNumber,
     // Poll every 5 s while awaiting an external actor (buyer confirmation, repayment, etc.)
@@ -314,6 +335,12 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["escrows-merchant"] });
   qc.invalidateQueries({ queryKey: ["escrow"] });
   qc.invalidateQueries({ queryKey: ["wallet"] });
+  qc.invalidateQueries({ queryKey: ["pools"] });
+  qc.invalidateQueries({ queryKey: ["pool"] });
+  qc.invalidateQueries({ queryKey: ["investor-portfolio"] });
+  qc.invalidateQueries({ queryKey: ["bank-account"] });
+  qc.invalidateQueries({ queryKey: ["money-setup"] });
+  qc.invalidateQueries({ queryKey: ["positions"] });
 }
 
 export function useStartReview() {
@@ -623,6 +650,8 @@ export interface SendFinancingInput {
   apr: number;
   escrowId?: string | null;
   txHash?: string;
+  /** Fund from this investor pool instead of the financer's own wallet. */
+  poolId?: string;
 }
 
 export function useSendFinancing() {
@@ -638,6 +667,7 @@ export function useSendFinancing() {
           escrowId: rest.escrowId ?? null,
           fromStage,
           txHash: rest.txHash ?? undefined,
+          poolId: rest.poolId ?? undefined,
         }),
       }),
     onSuccess: () => invalidateAll(qc),
@@ -734,8 +764,21 @@ export interface CreateARInput {
   invoiceAmount: number;
   financingAmount: number;
   apr?: number;
+  /** The pool the seller picked. The backend prices the fee from it. */
+  poolId?: string;
+  /** Where the seller is paid for this invoice. Default: their default payout method. */
+  payoutMethod?: "bank" | "wallet";
+  payoutBankAccountId?: string;
   dueDate: string;
   riskScore?: number;
+  cargoTradeRef?: string;
+  cargoBlNumber?: string;
+  cargoShipmentId?: string;
+  cargoCommodity?: string;
+  cargoCarrier?: string;
+  cargoOrigin?: string;
+  cargoDestination?: string;
+  cargoDeliveryDate?: string;
 }
 
 export function useCreateAR() {
@@ -753,9 +796,22 @@ export function useCreateAR() {
           buyerRegNo: input.buyerRegNo ?? null,
           invoiceAmount: input.invoiceAmount,
           financingAmount: input.financingAmount,
-          apr: input.apr ?? 9.5,
+          // With a pool, the backend sets the rate from the pool.
+          apr: input.poolId ? undefined : (input.apr ?? 9.5),
+          poolId: input.poolId || undefined,
+          payoutMethod: input.payoutMethod,
+          payoutBankAccountId: input.payoutBankAccountId || undefined,
           dueDate: input.dueDate,
           riskScore: input.riskScore ?? 72,
+          // Send undefined, never "": an empty string fails the date validator.
+          cargoTradeRef: input.cargoTradeRef || undefined,
+          cargoBlNumber: input.cargoBlNumber || undefined,
+          cargoShipmentId: input.cargoShipmentId || undefined,
+          cargoCommodity: input.cargoCommodity || undefined,
+          cargoCarrier: input.cargoCarrier || undefined,
+          cargoOrigin: input.cargoOrigin || undefined,
+          cargoDestination: input.cargoDestination || undefined,
+          cargoDeliveryDate: input.cargoDeliveryDate || undefined,
         }),
       }),
     onSuccess: () => invalidateAll(qc),
@@ -866,4 +922,371 @@ export function useClosePosition() {
     mutationFn: (arId: string) => apiFetch(`/api/v1/ar/${arId}/close-position`, { method: "POST" }),
     onSuccess: () => invalidateAll(qc),
   });
+}
+
+// ---------- Investor pools ----------
+
+export type PoolRef = {
+  id: string;
+  pool_number: string;
+  name: string;
+  contract_address: string;
+  target_apy: number;
+};
+
+export type PoolRow = {
+  id: string;
+  pool_number: string;
+  name: string;
+  description: string | null;
+  manager_id: string;
+  stablecoin: string;
+  network: string;
+  contract_address: string;
+  target_apy: number;
+  lock_days: number;
+  max_size: number;
+  status: string;
+  available_liquidity: number;
+  deployed_capital: number;
+  total_shares: number;
+  total_yield_paid: number;
+  nav: number;
+  share_price: number;
+  utilization_pct: number;
+  investor_count: number;
+  active_invoice_count: number;
+  created_at: string;
+};
+
+export type PoolInvestorRow = {
+  investor_id: string;
+  company_name: string;
+  email: string;
+  shares: number;
+  share_pct: number;
+  deposited_amount: number;
+  current_value: number;
+  earned_yield: number;
+};
+
+export type PoolInvoiceRow = {
+  position_number: string;
+  principal_amount: number;
+  apr: number;
+  financing_status: string;
+  sent_at: string | null;
+  closed_at: string | null;
+  ar: ARRow | null;
+};
+
+export type PoolDetail = {
+  pool: PoolRow;
+  investors: PoolInvestorRow[];
+  invoices: PoolInvoiceRow[];
+  transactions: TxRow[];
+};
+
+export type InvestorPositionRow = {
+  pool: PoolRow;
+  shares: number;
+  share_pct: number;
+  deposited_amount: number;
+  withdrawn_amount: number;
+  current_value: number;
+  earned_yield: number;
+  /** Where this position's money came from, and so where withdrawals go. Null on old positions. */
+  funding_method: "bank" | "wallet" | null;
+  funding_bank_account_id: string | null;
+  funding_label: string | null;
+};
+
+export type InvestorInvoiceRow = PoolInvoiceRow & {
+  pool_number: string;
+  pool_name: string;
+  my_exposure: number;
+};
+
+export type InvestorPortfolio = {
+  wallet: WalletRow | null;
+  totals: {
+    deposited: number;
+    current_value: number;
+    earned_yield: number;
+    wallet_balance: number;
+  };
+  positions: InvestorPositionRow[];
+  invoices: InvestorInvoiceRow[];
+  transactions: TxRow[];
+};
+
+export function usePoolList() {
+  return useQuery({
+    queryKey: ["pools"],
+    queryFn: () => apiFetch<PoolRow[]>("/api/v1/pools"),
+  });
+}
+
+export function usePool(poolNumber: string) {
+  return useQuery({
+    queryKey: ["pool", poolNumber],
+    queryFn: () => apiFetch<PoolDetail>(`/api/v1/pools/${poolNumber}`),
+    enabled: !!poolNumber,
+  });
+}
+
+export function useInvestorPortfolio(investorId: string) {
+  return useQuery({
+    queryKey: ["investor-portfolio", investorId],
+    queryFn: () => apiFetch<InvestorPortfolio>(`/api/v1/pools/investor/${investorId}`),
+    enabled: !!investorId,
+  });
+}
+
+export interface PoolAmountInput {
+  poolId: string; // database id, not the pool number
+  investorId: string;
+  amount: number;
+  /** Deposits. Leave out when the position already has money: it keeps its source. */
+  fundingSource?: "wallet" | "bank";
+  /** Deposits from a bank: which account. Default: the default account. */
+  bankAccountId?: string;
+  /** Withdrawals. Only for a position with no stored source; otherwise it goes back to the source. */
+  payoutTo?: "wallet" | "bank";
+}
+
+export function usePoolDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ poolId, investorId, amount, fundingSource, bankAccountId }: PoolAmountInput) =>
+      apiFetch(`/api/v1/pools/${poolId}/deposit`, {
+        method: "POST",
+        body: JSON.stringify({ investorId, amount, fundingSource, bankAccountId }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export function usePoolWithdraw() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ poolId, investorId, amount, payoutTo }: PoolAmountInput) =>
+      apiFetch(`/api/v1/pools/${poolId}/withdraw`, {
+        method: "POST",
+        body: JSON.stringify({ investorId, amount, payoutTo }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+export interface CreatePoolInput {
+  managerId: string;
+  name: string;
+  description?: string;
+  targetApy: number;
+  lockDays: number;
+  maxSize: number;
+}
+
+export function useCreatePool() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreatePoolInput) =>
+      apiFetch<PoolRow>("/api/v1/pools", {
+        method: "POST",
+        body: JSON.stringify({ ...input, description: input.description || undefined }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Demo reset ----------
+
+export function useDemoStatus() {
+  return useQuery({
+    queryKey: ["demo-status"],
+    queryFn: () => apiFetch<{ reset_enabled: boolean }>("/api/v1/demo/status"),
+  });
+}
+
+export type DemoResetResult = {
+  ok: boolean;
+  removed: {
+    invoices: number;
+    transactions: number;
+    bank_accounts: number;
+    pools: number;
+    pool_positions: number;
+  };
+};
+
+/** Deletes all demo activity and restores the starting data. */
+export function useResetDemo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<DemoResetResult>("/api/v1/demo/reset", { method: "POST" }),
+    // Everything on screen is stale after a reset.
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+// ---------- Investor bank funding (simulated on-ramp / off-ramp) ----------
+
+export type BankAccountRow = {
+  id: string;
+  user_id: string;
+  bank_name: string;
+  account_holder: string;
+  account_last4: string;
+  country: string | null;
+  currency: string;
+  status: string;
+  virtual_bank_name: string;
+  virtual_account_number: string;
+  virtual_reference: string;
+  /** Offered first for a new invoice or pool deposit. */
+  is_default: boolean;
+  /** What still depends on this account. Present in the money setup response. */
+  in_use?: AccountUsage;
+  created_at: string;
+};
+
+/** Open invoices and pool positions that still depend on a bank account or wallet. */
+export type AccountUsage = { invoices: number; pools: number };
+
+export const isInUse = (u: AccountUsage | undefined | null) =>
+  !!u && (u.invoices > 0 || u.pools > 0);
+
+/** "DBS Bank •••• 6789" */
+export const bankLabel = (a: Pick<BankAccountRow, "bank_name" | "account_last4">) =>
+  `${a.bank_name} •••• ${a.account_last4}`;
+
+/** A user's bank accounts, default first. `account` is the default one. */
+export function useBankAccount(userId: string) {
+  return useQuery({
+    queryKey: ["bank-account", userId],
+    queryFn: () =>
+      apiFetch<{ account: BankAccountRow | null; accounts: BankAccountRow[] }>(
+        `/api/v1/banking/user/${userId}`,
+      ),
+    enabled: !!userId,
+  });
+}
+
+export interface LinkBankAccountInput {
+  userId: string;
+  bankName: string;
+  accountHolder: string;
+  accountNumber: string;
+  country?: string;
+}
+
+export function useLinkBankAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, ...rest }: LinkBankAccountInput) =>
+      apiFetch<{ account: BankAccountRow }>(`/api/v1/banking/user/${userId}/link`, {
+        method: "POST",
+        body: JSON.stringify({ ...rest, country: rest.country || undefined }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** Remove a bank account. The backend refuses while an invoice or pool position uses it. */
+export function useUnlinkBankAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, accountId }: { userId: string; accountId: string }) =>
+      apiFetch<{ ok: boolean }>(`/api/v1/banking/user/${userId}/accounts/${accountId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** Offer this account first for new invoices and pool deposits. */
+export function useSetDefaultBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, accountId }: { userId: string; accountId: string }) =>
+      apiFetch(`/api/v1/banking/user/${userId}/accounts/${accountId}/default`, { method: "POST" }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- The user's own crypto wallet (mock connect) ----------
+// Investors pay from it, sellers are paid to it. In the demo, connecting is
+// simulated: no real wallet opens, and an investor's empty wallet is given
+// some test USDC.
+
+export function useConnectOwnWallet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId }: { userId: string }) =>
+      apiFetch<WalletRow>(`/api/v1/wallets/user/${userId}/connect`, { method: "POST" }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** The wallet keeps its USDC; it just can no longer be used on the platform. */
+export function useDisconnectOwnWallet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId }: { userId: string }) =>
+      apiFetch<WalletRow>(`/api/v1/wallets/user/${userId}/disconnect`, { method: "POST" }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+// ---------- Money setup: bank accounts, wallet, and the seller's default ----------
+// What a user has connected and what still depends on each account. A seller
+// is paid to a bank account (USD) or to their own wallet (USDC); `method` is
+// their default for a new invoice. Each invoice and pool position keeps the
+// account it started with, so an account in use cannot be removed.
+
+export type MoneySetup = {
+  company_name: string;
+  /** Seller: the default way to be paid for a new invoice, or null when none is set up. */
+  method: "bank" | "wallet" | null;
+  /** The default bank account, or null when none is connected. */
+  bank: BankAccountRow | null;
+  /** All bank accounts, default first, each with what still uses it. */
+  banks: BankAccountRow[];
+  /** The connected wallet, or null when none is connected. */
+  wallet: WalletRow | null;
+  wallet_in_use: AccountUsage;
+};
+
+export function useMoneySetup(userId: string) {
+  return useQuery({
+    queryKey: ["money-setup", userId],
+    queryFn: () => apiFetch<MoneySetup>(`/api/v1/banking/user/${userId}/setup`),
+    enabled: !!userId,
+  });
+}
+
+export function useSetPayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, method }: { userId: string; method: "bank" | "wallet" }) =>
+      apiFetch<MoneySetup>(`/api/v1/banking/user/${userId}/payout-method`, {
+        method: "POST",
+        body: JSON.stringify({ method }),
+      }),
+    onSuccess: () => invalidateAll(qc),
+  });
+}
+
+/** One line describing where a seller is paid, for headers and summaries. */
+export function payoutLabel(setup: MoneySetup | undefined | null): string | null {
+  if (!setup?.method) return null;
+  if (setup.method === "bank" && setup.bank) {
+    return `${setup.bank.bank_name} •••• ${setup.bank.account_last4} (USD)`;
+  }
+  if (setup.method === "wallet" && setup.wallet) {
+    const a = setup.wallet.wallet_address;
+    return `Wallet ${a.slice(0, 6)}…${a.slice(-4)} (USDC)`;
+  }
+  return null;
 }

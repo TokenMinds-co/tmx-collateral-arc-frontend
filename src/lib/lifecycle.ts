@@ -326,5 +326,52 @@ export function receivableFingerprint(parts: {
 export const DEMO_FINANCIER_ID = "11111111-1111-1111-1111-111111111111";
 export const DEMO_MERCHANT_HELIOS_ID = "22222222-2222-2222-2222-222222222222";
 export const DEMO_MERCHANT_NORTHWIND_ID = "33333333-3333-3333-3333-333333333333";
+export const DEMO_INVESTOR_ID = "44444444-4444-4444-4444-444444444444";
 
 export type SettlementMethod = "payment_routing" | "escrow";
+
+// ---------- Pool pricing ----------
+// The seller picks a pool when submitting an invoice. The fee has two parts:
+//   investor yield = amount paid upfront x pool yearly rate x term days / 365
+//   platform fee   = invoice amount x PLATFORM_FEE_PCT
+// The backend is the source of truth (src/ar/fee-math.ts); this copy is only
+// for showing the numbers before the invoice is saved. Keep the two in sync.
+
+/** Share of the invoice the seller is paid upfront. */
+export const ADVANCE_RATE = 0.8;
+/** The financer's own fee, in % of the invoice amount. */
+export const PLATFORM_FEE_PCT = 1;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export interface FeeQuote {
+  investorYield: number;
+  platformFee: number;
+  totalFee: number;
+  /** What the seller still receives when the buyer pays. */
+  sellerRemainder: number;
+}
+
+export function quoteFee(input: {
+  invoiceAmount: number;
+  financingAmount: number;
+  apyPct: number;
+  termDays: number;
+}): FeeQuote {
+  const investorYield = round2(
+    (input.financingAmount * (input.apyPct / 100) * input.termDays) / 365,
+  );
+  const platformFee = round2((input.invoiceAmount * PLATFORM_FEE_PCT) / 100);
+  const totalFee = round2(investorYield + platformFee);
+  return {
+    investorYield,
+    platformFee,
+    totalFee,
+    sellerRemainder: round2(input.invoiceAmount - input.financingAmount - totalFee),
+  };
+}
+
+/** The amount paid upfront for an invoice. */
+export function advanceFor(invoiceAmount: number): number {
+  return round2(invoiceAmount * ADVANCE_RATE);
+}

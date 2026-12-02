@@ -4,7 +4,8 @@ import { PageHeader, KpiCard, SectionCard } from "@/components/portal-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Wallet, Clock, ArrowDownLeft, Activity, Banknote, ArrowRight, Copy, ShieldCheck, BadgeCheck, Loader2, CheckCircle2, Users } from "lucide-react";
-import { useARList, useEscrowsForMerchant, useTransactionsForMerchant, useWallet } from "@/lib/ar-queries";
+import { payoutLabel, useARList, useEscrowsForMerchant, useMoneySetup, useTransactionsForMerchant } from "@/lib/ar-queries";
+import { isMoneyIn, merchantTransactions, merchantTxLabel } from "@/lib/merchant-tx";
 import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
 import { getSession } from "@/lib/auth";
 import { toast } from "sonner";
@@ -31,8 +32,11 @@ function MerchantDashboard() {
 
   const { data: ars = [] } = useARList(merchantId);
   const { data: escrows = [] } = useEscrowsForMerchant(merchantId);
-  const { data: txs = [] } = useTransactionsForMerchant(merchantId);
-  const { data: wallet } = useWallet(merchantId ?? "");
+  const { data: allTxs = [] } = useTransactionsForMerchant(merchantId);
+  // Only the merchant's own money, not the invoice being settled with the pool.
+  const txs = merchantTransactions(allTxs);
+  // The seller has no wallet on the platform: they are paid to a bank account or their own wallet.
+  const { data: payoutSetup } = useMoneySetup(merchantId ?? "");
 
   // Pipeline buckets (using merchant-facing labels)
   const submitted = ars.filter(a => ["Submitted", "Under Review", "Verified", "Buyer Confirmed", "Receivable Assigned"].includes(a.current_stage as ARStage));
@@ -52,10 +56,7 @@ function MerchantDashboard() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
-      <div className="rounded-2xl sm:rounded-3xl bg-brand-gradient p-5 sm:p-8 lg:p-10 text-white shadow-elevated mb-6 sm:mb-8 relative overflow-hidden">
-        <div className="absolute -top-24 -right-24 size-72 rounded-full bg-white/20 blur-3xl" />
-        <div className="absolute -bottom-32 -left-16 size-80 rounded-full bg-[#D92DFF]/40 blur-3xl" />
-        <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:32px_32px]" />
+      <div className="rounded-2xl bg-hero p-5 sm:p-8 lg:p-10 text-white mb-6 sm:mb-8 relative overflow-hidden">
         <div className="relative">
           <PageHeader
             tone="dark"
@@ -71,7 +72,7 @@ function MerchantDashboard() {
                   <ShieldCheck className="size-4 mr-1" /> Verify KYC / KYB
                 </Button>
                 <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
-                  <Link to="/merchant/wallet"><Wallet className="size-4 mr-1" /> View Wallet</Link>
+                  <Link to="/merchant/wallet"><Wallet className="size-4 mr-1" /> View Payments</Link>
                 </Button>
               </>
             }
@@ -82,11 +83,11 @@ function MerchantDashboard() {
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 mb-6 sm:mb-8">
         <KpiCard label="Total Receivables" value={fmt(totalReceivables)} hint={`${ars.length} submitted`} icon={<Activity className="size-4" />} />
         <KpiCard label="Financing Received" value={fmt(financingReceived)} hint="lifetime, on-chain" icon={<ArrowDownLeft className="size-4" />} />
-        <KpiCard label="Wallet Balance" value={fmt(Number(wallet?.balance ?? 0))} hint={`${wallet?.stablecoin ?? "USDC"} · ${wallet?.network ?? "Arc Testnet"}`} icon={<Wallet className="size-4" />} />
-        <KpiCard label="Active Escrows" value={String(activeMonitoring.length + awaitingBuyer.length + incoming.length)} hint="in lifecycle" icon={<Banknote className="size-4" />} />
+        <KpiCard label="You Are Paid To" value={payoutSetup?.method === "bank" ? "Bank account" : payoutSetup?.method === "wallet" ? "Crypto wallet" : "Not set up"} hint={payoutLabel(payoutSetup) ?? "Set a payout method"} icon={<Wallet className="size-4" />} />
+        <KpiCard label="Active Invoices" value={String(activeMonitoring.length + awaitingBuyer.length + incoming.length)} hint="in lifecycle" icon={<Banknote className="size-4" />} />
       </div>
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-4 mb-6 sm:mb-8">
+      <div className={`grid gap-4 sm:gap-6 lg:grid-cols-2 mb-6 sm:mb-8 ${awaitingBuyer.length > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
         {/* Submitted — newly created ARs awaiting financier review */}
         <SectionCard title="Submitted" description="Awaiting financier review & approval.">
           {submitted.length === 0 ? (
@@ -118,6 +119,8 @@ function MerchantDashboard() {
         </SectionCard>
 
 
+        {/* Escrow is not used in the pool flow: this card only shows for an old escrow invoice. */}
+        {awaitingBuyer.length > 0 && (
         <SectionCard title="Buyer Funding Pending" description="Share the escrow wallet with your buyer.">
           {awaitingBuyer.length === 0 ? (
             <Empty msg="No escrows are waiting on buyer payment." />
@@ -159,6 +162,7 @@ function MerchantDashboard() {
             </ul>
           )}
         </SectionCard>
+        )}
 
         {/* Financing incoming */}
         <SectionCard title="Financing Incoming" description="Buyer paid — capital arriving from financier.">
@@ -214,14 +218,14 @@ function MerchantDashboard() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Recent Wallet Activity" description="Inbound and outbound on-chain movements tied to your receivables."
-        action={<Button size="sm" variant="outline" onClick={() => navigate({ to: "/merchant/wallet" })}>Open wallet <ArrowRight className="size-3.5 ml-1" /></Button>}>
+      <SectionCard title="Recent Payments" description="What you have been paid for your invoices."
+        action={<Button size="sm" variant="outline" onClick={() => navigate({ to: "/merchant/wallet" })}>All payments <ArrowRight className="size-3.5 ml-1" /></Button>}>
         {recentActivity.length === 0 ? (
           <Empty msg="No transactions yet." />
         ) : (
           <ul className="divide-y">
             {recentActivity.map(t => {
-              const inbound = t.tx_type === "Financing Sent to Merchant";
+              const inbound = isMoneyIn(t.tx_type);
               return (
                 <li key={t.id}>
                   <Link
@@ -234,7 +238,7 @@ function MerchantDashboard() {
                         {inbound ? <ArrowDownLeft className="size-4" /> : <Clock className="size-4" />}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-medium truncate">{t.tx_type}</div>
+                        <div className="font-medium truncate">{merchantTxLabel(t.tx_type)}</div>
                         <div className="text-[11px] text-muted-foreground font-mono truncate">{t.tx_number} · {(t as any).ar?.ar_number ?? "—"}</div>
                       </div>
                     </div>

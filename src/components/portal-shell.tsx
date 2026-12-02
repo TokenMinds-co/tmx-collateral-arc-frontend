@@ -1,8 +1,9 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { clearSession, getSession } from "@/lib/auth";
-import { LogOut, Sparkles, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { clearSession, getSession, type Session } from "@/lib/auth";
+import { LogOut } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { TmxLogo } from "@/components/tmx-logo";
 
 export interface NavItem {
   to: string;
@@ -21,71 +22,120 @@ interface PortalShellProps {
 export function PortalShell({ items, portalLabel, children }: PortalShellProps) {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const navigate = useNavigate();
-  const session = getSession();
+
+  // The session lives in localStorage, which the server render cannot see.
+  // Reading it after mount keeps the server and client markup identical.
+  const [session, setSessionState] = useState<Session | null>(null);
+  useEffect(() => setSessionState(getSession()), []);
 
   const onLogout = () => {
     clearSession();
     navigate({ to: "/auth" });
   };
 
-  const initials = (session?.email ?? "U").slice(0, 2).toUpperCase();
+  const initials = (session?.email ?? "").slice(0, 2).toUpperCase();
+  const isActive = (item: NavItem) =>
+    pathname === item.to ||
+    pathname.startsWith(item.to + "/") ||
+    !!item.activePaths?.some((path) => pathname === path || pathname.startsWith(path + "/"));
 
   return (
-    <div className="h-screen flex bg-background overflow-hidden">
-      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-mesh text-sidebar-foreground relative h-screen sticky top-0">
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/30 pointer-events-none" />
-        <div className="px-5 py-6 border-b border-white/5 relative">
-          <div className="flex items-center gap-3">
-            <div className="size-10 rounded-xl bg-white/10 backdrop-blur grid place-items-center ring-1 ring-white/20">
-              <Sparkles className="size-5 text-white" />
-            </div>
-            <div>
-              <div className="text-[15px] font-semibold leading-tight tracking-tight">TMX Collateral</div>
-              <div className="text-[11px] text-white/60 uppercase tracking-wider mt-0.5">{portalLabel}</div>
-            </div>
+    <div className="h-screen flex flex-col md:flex-row bg-background overflow-hidden">
+      {/* Desktop sidebar */}
+      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground h-screen">
+        <div className="px-5 pt-6 pb-5">
+          <TmxLogo height={16} tone="dark" />
+          <div className="mt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/45">
+            {portalLabel}
           </div>
         </div>
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto relative">
+
+        <nav className="flex-1 px-3 pb-4 space-y-0.5 overflow-y-auto">
           {items.map((item) => {
-            const active = pathname === item.to || pathname.startsWith(item.to + "/") || item.activePaths?.some((path) => pathname === path || pathname.startsWith(path + "/"));
+            const active = isActive(item);
             return (
               <Link
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all relative",
+                  "group flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors",
                   item.indent && "ml-4 text-[13px]",
                   active
-                    ? "bg-white/10 text-white font-medium ring-1 ring-white/15"
-                    : "text-white/70 hover:bg-white/5 hover:text-white",
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                    : "text-white/65 hover:bg-white/5 hover:text-white",
                 )}
               >
-                {active && <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-0.5 rounded-r bg-[#D92DFF]" />}
-                <span className={cn("shrink-0 transition-colors", active ? "text-[#D92DFF]" : "text-white/50 group-hover:text-white/80")}>{item.icon}</span>
+                <span
+                  className={cn(
+                    "shrink-0 transition-colors",
+                    active ? "text-sidebar-primary" : "text-white/40 group-hover:text-white/75",
+                  )}
+                >
+                  {item.icon}
+                </span>
                 <span className="truncate flex-1">{item.label}</span>
-                {active && <ChevronRight className="size-3.5 text-white/40" />}
               </Link>
             );
           })}
         </nav>
-        <div className="px-3 py-3 border-t border-white/5 relative">
-          <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-white/5">
-            <div className="size-8 rounded-full bg-brand-gradient grid place-items-center text-xs font-semibold text-white">{initials}</div>
+
+        <div className="p-3 border-t border-sidebar-border">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+            <div className="size-8 shrink-0 rounded-full bg-brand-gradient ring-1 ring-white/25 grid place-items-center text-[11px] font-semibold text-white">
+              {initials}
+            </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-white truncate">{session?.email}</div>
-              <div className="text-[10px] text-white/50 uppercase tracking-wider">{session?.role}</div>
+              <div className="text-xs font-medium text-white truncate">{session?.email}</div>
+              <div className="text-[11px] text-white/50 capitalize">{session?.role}</div>
             </div>
             <button
               onClick={onLogout}
-              title="Logout"
-              className="size-8 grid place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white transition"
+              title="Log out"
+              aria-label="Log out"
+              className="size-8 grid place-items-center rounded-md text-white/55 hover:bg-white/10 hover:text-white transition-colors"
             >
               <LogOut className="size-4" />
             </button>
           </div>
         </div>
       </aside>
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto">{children}</main>
+
+      {/* Mobile top bar */}
+      <header className="md:hidden shrink-0 bg-sidebar text-sidebar-foreground">
+        <div className="flex items-center justify-between h-14 px-4">
+          <TmxLogo height={14} tone="dark" />
+          <button
+            onClick={onLogout}
+            title="Log out"
+            aria-label="Log out"
+            className="size-9 grid place-items-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="size-4" />
+          </button>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-2.5">
+          {items.map((item) => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  "shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-colors",
+                  active
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                    : "text-white/65 hover:bg-white/5",
+                )}
+              >
+                {item.icon}
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </header>
+
+      <main className="flex-1 min-w-0 min-h-0 overflow-y-auto md:h-screen">{children}</main>
     </div>
   );
 }
@@ -105,38 +155,99 @@ export function PageHeader({
 }) {
   const dark = tone === "dark";
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
-      <div>
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-8">
+      <div className="min-w-0">
         {eyebrow && (
-          <div className={cn("text-[11px] font-semibold uppercase tracking-[0.18em] mb-2 inline-flex items-center gap-1.5",
-            dark ? "text-white/80" : "text-primary/80")}>
-            {dark && <span className="size-1.5 rounded-full bg-white/80 animate-pulse" />}
+          <div
+            className={cn(
+              "text-[11px] font-semibold uppercase tracking-[0.16em] mb-2 inline-flex items-center gap-1.5",
+              dark ? "text-white/70" : "text-primary",
+            )}
+          >
+            {dark && <span className="size-1.5 rounded-full bg-emerald-300" />}
             {eyebrow}
           </div>
         )}
-        <h1 className={cn("text-[28px] sm:text-[32px] font-bold tracking-tight leading-[1.1]",
-          dark ? "text-white" : "text-foreground")}>{title}</h1>
+        <h1
+          className={cn(
+            "text-[26px] sm:text-[28px] font-semibold tracking-tight leading-[1.15]",
+            dark ? "text-white" : "text-foreground",
+          )}
+        >
+          {title}
+        </h1>
         {subtitle && (
-          <p className={cn("mt-2 text-sm max-w-xl", dark ? "text-white/75" : "text-muted-foreground")}>{subtitle}</p>
+          <p
+            className={cn(
+              "mt-1.5 text-sm max-w-2xl",
+              dark ? "text-white/70" : "text-muted-foreground",
+            )}
+          >
+            {subtitle}
+          </p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>}
     </div>
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
+const BADGE_TONES = {
+  success: "bg-emerald-50 text-emerald-700 ring-emerald-600/15",
+  warning: "bg-amber-50 text-amber-700 ring-amber-600/20",
+  danger: "bg-rose-50 text-rose-700 ring-rose-600/15",
+  neutral: "bg-slate-100 text-slate-600 ring-slate-500/15",
+};
+
+function badgeTone(status: string): keyof typeof BADGE_TONES {
   const s = status.toLowerCase();
-  const tone =
-    s.includes("fund") || s.includes("approv") || s.includes("verif") || s.includes("confirm") || s.includes("complet") || s.includes("releas") || s.includes("active") || s.includes("good") || s.includes("excellent") || s.includes("repaid") || s.includes("signed") || s.includes("low")
-      ? "bg-success/10 text-success ring-success/20"
-      : s.includes("pend") || s.includes("review") || s.includes("submit") || s.includes("process") || s.includes("upcom") || s.includes("verify") || s.includes("locked") || s.includes("medium") || s.includes("partial") || s.includes("average")
-      ? "bg-warning/15 text-warning-foreground ring-warning/40"
-      : s.includes("over") || s.includes("fail") || s.includes("reject") || s.includes("default") || s.includes("flag") || s.includes("high") || s.includes("block")
-      ? "bg-destructive/10 text-destructive ring-destructive/20"
-      : "bg-muted text-muted-foreground ring-border";
+  const has = (...words: string[]) => words.some((w) => s.includes(w));
+  if (
+    has(
+      "fund",
+      "approv",
+      "verif",
+      "confirm",
+      "complet",
+      "releas",
+      "active",
+      "good",
+      "excellent",
+      "repaid",
+      "signed",
+      "low",
+      "open",
+    )
+  )
+    return "success";
+  if (
+    has(
+      "pend",
+      "review",
+      "submit",
+      "process",
+      "upcom",
+      "verify",
+      "locked",
+      "medium",
+      "partial",
+      "average",
+    )
+  )
+    return "warning";
+  if (has("over", "fail", "reject", "default", "flag", "high", "block")) return "danger";
+  return "neutral";
+}
+
+export function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset capitalize", tone)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset capitalize whitespace-nowrap",
+        BADGE_TONES[badgeTone(status)],
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
       {status}
     </span>
   );
@@ -156,17 +267,26 @@ export function KpiCard({
   trend?: { value: string; positive?: boolean };
 }) {
   return (
-    <div className="group relative rounded-2xl bg-card p-5 shadow-soft border overflow-hidden transition-all hover:shadow-elevated hover:-translate-y-0.5">
-      <div className="absolute -top-12 -right-12 size-32 rounded-full bg-brand-gradient opacity-0 group-hover:opacity-10 blur-2xl transition-opacity" />
-      <div className="flex items-start justify-between relative">
-        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</div>
-        {icon && <div className="size-8 rounded-lg bg-brand-gradient/10 text-primary grid place-items-center">{icon}</div>}
+    <div className="h-full rounded-xl border bg-card p-5 shadow-soft transition-colors hover:border-primary/30">
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-[13px] font-medium text-muted-foreground">{label}</div>
+        {icon && (
+          <div className="size-8 shrink-0 rounded-lg bg-accent text-primary grid place-items-center">
+            {icon}
+          </div>
+        )}
       </div>
-      <div className="mt-3 text-[26px] font-bold tracking-tight text-foreground relative">{value}</div>
-      <div className="flex items-center gap-2 mt-1 relative">
+      <div className="mt-2 font-display text-[26px] font-semibold tracking-tight leading-tight text-foreground tabular-nums break-words">
+        {value}
+      </div>
+      <div className="flex items-center gap-2 mt-1.5">
         {trend && (
-          <span className={cn("text-[11px] font-semibold px-1.5 py-0.5 rounded",
-            trend.positive ? "text-success bg-success/10" : "text-destructive bg-destructive/10")}>
+          <span
+            className={cn(
+              "text-[11px] font-semibold px-1.5 py-0.5 rounded",
+              trend.positive ? "text-emerald-700 bg-emerald-50" : "text-rose-700 bg-rose-50",
+            )}
+          >
             {trend.positive ? "↑" : "↓"} {trend.value}
           </span>
         )}
@@ -177,14 +297,24 @@ export function KpiCard({
 }
 
 export function SectionCard({
-  title, description, action, children, className,
-}: { title: string; description?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  title,
+  description,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className={cn("rounded-2xl border bg-card shadow-soft p-6", className)}>
+    <div className={cn("tmx-section rounded-xl border bg-card shadow-soft p-6", className)}>
       <div className="flex items-start justify-between mb-4 gap-3">
-        <div>
-          <h3 className="font-semibold text-foreground">{title}</h3>
-          {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+          {description && <p className="text-[13px] text-muted-foreground mt-0.5">{description}</p>}
         </div>
         {action}
       </div>

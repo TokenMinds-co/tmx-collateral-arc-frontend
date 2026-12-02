@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader, StatusBadge } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
@@ -13,9 +13,24 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useARList, useCreateAR } from "@/lib/ar-queries";
+import {
+  bankLabel,
+  useARList,
+  useCreateAR,
+  useMoneySetup,
+  usePoolList,
+  type PoolRow,
+} from "@/lib/ar-queries";
 import { getSession } from "@/lib/auth";
-import { merchantStageLabel, type ARStage } from "@/lib/lifecycle";
+import {
+  ADVANCE_RATE,
+  PLATFORM_FEE_PCT,
+  advanceFor,
+  merchantStageLabel,
+  quoteFee,
+  type ARStage,
+} from "@/lib/lifecycle";
+import { cn, formatUsd } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Plus,
@@ -51,6 +66,10 @@ interface FormState {
   amount: string;
   currency: string;
   dueDate: string;
+  /** The pool the seller wants to be financed from (database id). */
+  poolId: string;
+  /** Where this invoice is paid: "bank:<account id>" or "wallet". Empty = the default. */
+  payTo: string;
   buyer: string;
   buyerJurisdiction: string;
   buyerRegNo: string;
@@ -59,6 +78,10 @@ interface FormState {
   carrier: string;
   fromCity: string;
   toCity: string;
+  tradeRef: string;
+  blNumber: string;
+  commodity: string;
+  deliveryDate: string;
 }
 
 const DEFAULTS: FormState = {
@@ -66,6 +89,8 @@ const DEFAULTS: FormState = {
   amount: "",
   currency: "USD",
   dueDate: "",
+  poolId: "",
+  payTo: "",
   buyer: "",
   buyerJurisdiction: "",
   buyerRegNo: "",
@@ -74,6 +99,10 @@ const DEFAULTS: FormState = {
   carrier: "",
   fromCity: "",
   toCity: "",
+  tradeRef: "",
+  blNumber: "",
+  commodity: "",
+  deliveryDate: "",
 };
 
 const CURRENCIES = ["USD", "EUR", "GBP", "SGD", "JPY", "AUD", "CAD", "CHF", "HKD", "CNY", "INR"];
@@ -84,6 +113,30 @@ function MerchantReceivables() {
   const merchantId = session?.userId;
 
   const { data: ars = [], isLoading } = useARList(merchantId);
+  const { data: pools = [] } = usePoolList();
+  const openPools = pools.filter((p) => p.status === "Open");
+  // A seller must say how they want to be paid before submitting an invoice.
+  const { data: payoutSetup } = useMoneySetup(merchantId ?? "");
+  // The invoice keeps the account chosen here: both payments go to it.
+  const payOptions: PayOption[] = [
+    ...(payoutSetup?.banks ?? []).map((b) => ({
+      value: `bank:${b.id}`,
+      label: `${bankLabel(b)} (USD)`,
+    })),
+    ...(payoutSetup?.wallet
+      ? [
+          {
+            value: "wallet",
+            label: `Wallet ${payoutSetup.wallet.wallet_address.slice(0, 6)}…${payoutSetup.wallet.wallet_address.slice(-4)} (USDC)`,
+          },
+        ]
+      : []),
+  ];
+  const defaultPayTo =
+    payoutSetup?.method === "wallet" && payoutSetup.wallet
+      ? "wallet"
+      : (payOptions[0]?.value ?? "");
+  const needsPayoutMethod = !!payoutSetup && payOptions.length === 0;
   const createAR = useCreateAR();
 
   const [open, setOpen] = useState(false);
@@ -93,6 +146,8 @@ function MerchantReceivables() {
   const [form, setForm] = useState<FormState>(DEFAULTS);
 
   const update = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
+  // The chosen payout destination, or the default while nothing is chosen.
+  const payTo = payOptions.some((o) => o.value === form.payTo) ? form.payTo : defaultPayTo;
 
   const close = () => {
     setOpen(false);
@@ -114,6 +169,11 @@ function MerchantReceivables() {
       setStep(1);
       return;
     }
+    if (!form.poolId) {
+      toast.error("Choose a financing option — please complete Step 1.");
+      setStep(1);
+      return;
+    }
     if (!form.buyer) {
       toast.error("Buyer name required — please complete Step 3.");
       setStep(3);
@@ -127,8 +187,19 @@ function MerchantReceivables() {
         buyerJurisdiction: form.buyerJurisdiction || undefined,
         buyerRegNo: form.buyerRegNo || undefined,
         invoiceAmount: amount,
-        financingAmount: Math.round(amount * 0.9),
+        financingAmount: advanceFor(amount),
+        poolId: form.poolId,
+        payoutMethod: payTo === "wallet" ? "wallet" : "bank",
+        payoutBankAccountId: payTo.startsWith("bank:") ? payTo.slice(5) : undefined,
         dueDate: form.dueDate,
+        cargoTradeRef: form.tradeRef || undefined,
+        cargoBlNumber: form.blNumber || undefined,
+        cargoShipmentId: form.shipmentId || undefined,
+        cargoCommodity: form.commodity || undefined,
+        cargoCarrier: form.carrier || undefined,
+        cargoOrigin: form.fromCity || undefined,
+        cargoDestination: form.toCity || undefined,
+        cargoDeliveryDate: form.deliveryDate || undefined,
       });
       setDone(true);
       toast.success(`Receivable ${inserted?.ar_number ?? ""} submitted — financier notified.`);
@@ -162,7 +233,8 @@ function MerchantReceivables() {
     form.invoiceNumber.trim() &&
     String(form.amount).trim() &&
     form.currency.trim() &&
-    form.dueDate.trim()
+    form.dueDate.trim() &&
+    openPools.some((p) => p.id === form.poolId && poolHasRoom(p, parseAmount(form.amount)))
   );
   const step2Valid =
     !!(
@@ -181,11 +253,15 @@ function MerchantReceivables() {
         actions={
           <Dialog open={open} onOpenChange={(v) => (v ? setOpen(true) : close())}>
             <DialogTrigger asChild>
-              <Button className="bg-brand-gradient text-primary-foreground hover:opacity-95">
+              <Button
+                className="bg-brand-gradient text-primary-foreground hover:opacity-95"
+                disabled={needsPayoutMethod}
+              >
                 <Plus className="size-4 mr-1" /> Add Receivable
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            {/* Title, stepper and buttons stay in place; only the form scrolls. */}
+            <DialogContent className="max-w-2xl flex flex-col overflow-hidden">
               <DialogHeader>
                 <DialogTitle>
                   {done ? "Receivable Submitted" : `Add Receivable — Step ${step} of 4`}
@@ -207,18 +283,28 @@ function MerchantReceivables() {
               ) : (
                 <>
                   <Stepper step={step} />
-                  <div className="py-3 min-h-[260px]">
-                    {step === 1 && <Step1 form={form} update={update} />}
-                    {step === 2 && (
-                      <Step2
-                        form={form}
-                        update={update}
-                        confirmed={step2Confirmed}
-                        setConfirmed={setStep2Confirmed}
-                      />
-                    )}
-                    {step === 3 && <Step3 form={form} update={update} />}
-                    {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
+                  <div key={step} className="-mx-6 px-6 flex-1 min-h-0 overflow-y-auto">
+                    <div className="py-3 min-h-[260px]">
+                      {step === 1 && (
+                        <Step1
+                          form={form}
+                          update={update}
+                          pools={openPools}
+                          payOptions={payOptions}
+                          payTo={payTo}
+                        />
+                      )}
+                      {step === 2 && (
+                        <Step2
+                          form={form}
+                          update={update}
+                          confirmed={step2Confirmed}
+                          setConfirmed={setStep2Confirmed}
+                        />
+                      )}
+                      {step === 3 && <Step3 form={form} update={update} />}
+                      {step === 4 && <Step4 agree={agree} setAgree={setAgree} />}
+                    </div>
                   </div>
                   <DialogFooter className="flex justify-between sm:justify-between">
                     <Button
@@ -262,6 +348,18 @@ function MerchantReceivables() {
           </Dialog>
         }
       />
+
+      {needsPayoutMethod && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-3.5 shadow-soft">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Set up how you are paid first.</span>{" "}
+            Connect a bank account or your own wallet before you add a receivable.
+          </p>
+          <Button asChild size="sm" className="bg-brand-gradient text-white">
+            <Link to="/merchant/payouts">Set up payouts</Link>
+          </Button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
@@ -373,7 +471,44 @@ function Upload({ label }: { label: string }) {
   );
 }
 
-function Step1({ form, update }: { form: FormState; update: (p: Partial<FormState>) => void }) {
+/** "$50,000" → 50000. Empty or invalid text → 0. */
+function parseAmount(text: string): number {
+  return Number(String(text).replace(/[^0-9.]/g, "")) || 0;
+}
+
+/** Whether the pool has enough idle money to pay this invoice's upfront amount. */
+function poolHasRoom(pool: PoolRow, invoiceAmount: number): boolean {
+  return pool.available_liquidity >= advanceFor(invoiceAmount);
+}
+
+/** One place the seller can be paid: a bank account or their wallet. */
+type PayOption = { value: string; label: string };
+
+function Step1({
+  form,
+  update,
+  pools,
+  payOptions,
+  payTo,
+}: {
+  form: FormState;
+  update: (p: Partial<FormState>) => void;
+  pools: PoolRow[];
+  payOptions: PayOption[];
+  /** The selected option's value. */
+  payTo: string;
+}) {
+  const amount = parseAmount(form.amount);
+  const upfront = advanceFor(amount);
+  const chosen = pools.find((p) => p.id === form.poolId) ?? null;
+  const quoteFor = (p: PoolRow) =>
+    quoteFee({
+      invoiceAmount: amount,
+      financingAmount: upfront,
+      apyPct: p.target_apy,
+      termDays: p.lock_days,
+    });
+  const quote = chosen && amount > 0 ? quoteFor(chosen) : null;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field
@@ -413,9 +548,116 @@ function Step1({ form, update }: { form: FormState; update: (p: Partial<FormStat
         value={form.dueDate}
         onChange={(e) => update({ dueDate: e.target.value })}
       />
+      <div className="sm:col-span-2 space-y-2">
+        <Label id="financing-option-label">
+          Financing option<span className="text-destructive ml-0.5">*</span>
+        </Label>
+        {pools.length === 0 ? (
+          <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+            No financing pool is open right now.
+          </p>
+        ) : (
+          <div
+            role="radiogroup"
+            aria-labelledby="financing-option-label"
+            className="grid gap-2 sm:grid-cols-2"
+          >
+            {pools.map((p) => {
+              const selected = p.id === form.poolId;
+              const hasRoom = amount <= 0 || poolHasRoom(p, amount);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={!hasRoom}
+                  onClick={() => update({ poolId: p.id })}
+                  className={cn(
+                    "rounded-lg border p-3 text-left transition-colors",
+                    selected
+                      ? "border-primary bg-accent ring-1 ring-primary"
+                      : "bg-card hover:border-primary/50",
+                    !hasRoom && "cursor-not-allowed opacity-60 hover:border-border",
+                  )}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold">{p.lock_days} days</span>
+                    <span className="text-sm font-semibold text-primary">
+                      {p.target_apy}% per year
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{p.name}</div>
+                  <div className="mt-1.5 text-xs">
+                    {!hasRoom ? (
+                      <span className="text-destructive">Not enough capacity right now</span>
+                    ) : amount > 0 ? (
+                      <span className="text-foreground/80">
+                        Fee {formatUsd(quoteFor(p).totalFee, 2)}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Enter the amount to see the fee</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {quote && chosen && (
+          <dl className="rounded-lg border bg-card-muted/40 divide-y text-sm">
+            <QuoteRow
+              k={`You receive now (${Math.round(ADVANCE_RATE * 100)}% of the invoice)`}
+              v={formatUsd(upfront, 2)}
+            />
+            <QuoteRow
+              k={`Investor yield (${chosen.target_apy}% per year for ${chosen.lock_days} days)`}
+              v={`− ${formatUsd(quote.investorYield, 2)}`}
+            />
+            <QuoteRow
+              k={`Platform fee (${PLATFORM_FEE_PCT}% of the invoice)`}
+              v={`− ${formatUsd(quote.platformFee, 2)}`}
+            />
+            <QuoteRow
+              k="You receive when your buyer pays"
+              v={formatUsd(quote.sellerRemainder, 2)}
+              bold
+            />
+          </dl>
+        )}
+      </div>
+      <div className="sm:col-span-2 space-y-1.5">
+        <Label htmlFor="payout-destination">
+          Paid to<span className="text-destructive ml-0.5">*</span>
+        </Label>
+        <select
+          id="payout-destination"
+          value={payTo}
+          onChange={(e) => update({ payTo: e.target.value })}
+          className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+        >
+          {payOptions.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          Both payments for this invoice go here. It cannot be changed after you submit.
+        </p>
+      </div>
       <div className="sm:col-span-2">
         <Upload label="Invoice PDF" />
       </div>
+    </div>
+  );
+}
+
+function QuoteRow({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2">
+      <dt className={bold ? "font-medium" : "text-muted-foreground"}>{k}</dt>
+      <dd className={cn("tabular-nums", bold ? "font-semibold" : "text-foreground/80")}>{v}</dd>
     </div>
   );
 }
@@ -518,6 +760,31 @@ function Step2({
             update({ carrier: e.target.value });
             reset();
           }}
+        />
+        {/* Optional cargo trade details: not part of the match check. */}
+        <Field
+          label="Trade Reference"
+          placeholder="TF-2026-0412"
+          value={form.tradeRef}
+          onChange={(e) => update({ tradeRef: e.target.value })}
+        />
+        <Field
+          label="Bill of Lading No."
+          placeholder="MAEU240917553"
+          value={form.blNumber}
+          onChange={(e) => update({ blNumber: e.target.value })}
+        />
+        <Field
+          label="Commodity"
+          placeholder="Soybeans, 5,000 MT"
+          value={form.commodity}
+          onChange={(e) => update({ commodity: e.target.value })}
+        />
+        <Field
+          label="Delivery Date"
+          type="date"
+          value={form.deliveryDate}
+          onChange={(e) => update({ deliveryDate: e.target.value })}
         />
         <div className="grid grid-cols-2 gap-3 sm:col-span-2">
           <Field
@@ -828,8 +1095,8 @@ function Step4({ agree, setAgree }: { agree: boolean; setAgree: (v: boolean) => 
             documentation.
           </p>
           <p>
-            2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to
-            escrow contract for distribution per the financing schedule.
+            2. Upon financing disbursement, repayment proceeds from the Buyer shall be routed to the
+            controlled settlement account for distribution per the financing schedule.
           </p>
           <p>
             3. The Merchant warrants the Receivable is free of encumbrance and not pledged

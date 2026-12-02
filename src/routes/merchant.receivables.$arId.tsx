@@ -45,6 +45,10 @@ export const Route = createFileRoute("/merchant/receivables/$arId")({
 function fmt(n: number) {
   return "$" + Number(n || 0).toLocaleString();
 }
+/** Dollars with cents, for fee amounts. */
+function fmtCents(n: number) {
+  return Number(n || 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
 
 function ARDetail() {
   const { arId } = Route.useParams();
@@ -176,6 +180,30 @@ function ARDetail() {
             )}
           </SectionCard>
 
+          {(ar.cargo_commodity ||
+            ar.cargo_bl_number ||
+            ar.cargo_trade_ref ||
+            ar.cargo_shipment_id) && (
+            <SectionCard
+              title="Cargo Details"
+              description="The cargo trade this receivable comes from."
+            >
+              <div className="grid sm:grid-cols-2 gap-x-6">
+                <Row k="Trade reference" v={ar.cargo_trade_ref ?? "—"} />
+                <Row k="Bill of lading" v={ar.cargo_bl_number ?? "—"} mono />
+                <Row k="Commodity" v={ar.cargo_commodity ?? "—"} />
+                <Row k="Carrier" v={ar.cargo_carrier ?? "—"} />
+                <Row k="Shipment ID" v={ar.cargo_shipment_id ?? "—"} mono />
+                <Row k="Origin" v={ar.cargo_origin ?? "—"} />
+                <Row k="Destination" v={ar.cargo_destination ?? "—"} />
+                <Row
+                  k="Delivery date"
+                  v={ar.cargo_delivery_date ? String(ar.cargo_delivery_date).slice(0, 10) : "—"}
+                />
+              </div>
+            </SectionCard>
+          )}
+
           <SectionCard title="Lifecycle Audit Trail">
             {!events || events.length === 0 ? (
               <div className="text-sm text-muted-foreground italic">No events yet.</div>
@@ -203,8 +231,9 @@ function ARDetail() {
         </div>
 
         <div className="space-y-6">
+          {/* Escrow is not used in the pool flow: this card only shows for an old escrow invoice. */}
+          {escrow && (
           <SectionCard title="Escrow Summary">
-            {escrow ? (
               <div className="space-y-2 text-sm">
                 <Row k="Escrow" v={escrow.escrow_number} mono />
                 <Row k="Status" v={escrow.escrow_status} />
@@ -222,15 +251,31 @@ function ARDetail() {
                   </Link>
                 </Button>
               </div>
-            ) : (
-              <div className="text-sm text-muted-foreground italic">Escrow not yet created.</div>
-            )}
           </SectionCard>
+          )}
 
           <SectionCard title="Financing Summary">
             <div className="space-y-2 text-sm">
               <Row k="Amount" v={fmt(Number(ar.financing_amount))} bold />
-              <Row k="APR" v={`${ar.apr}%`} />
+              {typeof ar.investor_yield === "number" ? (
+                <>
+                  <Row k="Pool rate" v={`${ar.apr}% per year · ${ar.fee_term_days ?? "—"} days`} />
+                  <Row k="Investor yield" v={fmtCents(ar.investor_yield)} />
+                  <Row k="Platform fee" v={fmtCents(Number(ar.platform_fee ?? 0))} />
+                  <Row
+                    k="You receive when buyer pays"
+                    v={fmtCents(
+                      Number(ar.invoice_amount) -
+                        Number(ar.financing_amount) -
+                        ar.investor_yield -
+                        Number(ar.platform_fee ?? 0),
+                    )}
+                    bold
+                  />
+                </>
+              ) : (
+                <Row k="APR" v={`${ar.apr}%`} />
+              )}
               <Row k="Funding status" v={merchantStageLabel(stage)} />
               <Row k="Settlement ETA" v={new Date(ar.due_date).toLocaleDateString()} />
             </div>

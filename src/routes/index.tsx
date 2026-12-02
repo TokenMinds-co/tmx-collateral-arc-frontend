@@ -1,11 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getSession } from "@/lib/auth";
+import { getSession, homePathFor } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
   beforeLoad: () => {
     const s = getSession();
-    if (s?.role === "merchant") throw redirect({ to: "/merchant/dashboard" });
-    if (s?.role === "financer") throw redirect({ to: "/financer/dashboard" });
+    if (s) throw redirect({ to: homePathFor(s.role) });
     throw redirect({ to: "/auth" });
   },
   component: () => null,

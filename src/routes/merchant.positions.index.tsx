@@ -57,7 +57,7 @@ function Positions() {
         <KpiCard label="Closed" value={String(closed)} hint="settled" icon={<CheckCircle2 className="size-4" />} />
       </div>
 
-      <SectionCard title="Open Positions" description="Each position is anchored to a receivable. Open one to see the live lifecycle and linked escrow.">
+      <SectionCard title="Open Positions" description="Each position is anchored to a receivable. Open one to see the live lifecycle and its payments.">
         {isLoading ? (
           <div className="text-sm text-muted-foreground py-6">Loading…</div>
         ) : rows.length === 0 ? (

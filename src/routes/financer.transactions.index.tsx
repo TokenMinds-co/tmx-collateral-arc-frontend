@@ -30,7 +30,7 @@ function TransactionsPage() {
       <PageHeader
         eyebrow="Audit · Treasury"
         title="Transactions"
-        subtitle="Unified on-chain log: escrow funding, financing disbursements, and settlement releases."
+        subtitle="All transactions: pool deposits, financing payments, buyer repayments and settlements."
       />
 
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 mb-6">

@@ -1,5 +1,6 @@
+import { TmxLogo } from "@/components/tmx-logo";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -137,7 +138,14 @@ function BuyerConfirmPage() {
 
   // ── Submit to backend ─────────────────────────────────────────────────────
 
+  // The confirmation must be sent once. The auto-submit helper re-mounts after
+  // the request finishes, which used to send it a second time and show an
+  // "already confirmed" error on a confirmation that had succeeded.
+  const submittedRef = useRef(false);
+
   const handleSubmit = async () => {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -155,6 +163,7 @@ function BuyerConfirmPage() {
         throw new Error(body?.message ?? `HTTP ${res.status}`);
       }
     } catch (e: any) {
+      submittedRef.current = false; // allow Retry after a real failure
       setSubmitError(e.message ?? "Something went wrong");
       setSubmitting(false);
       return;
@@ -481,11 +490,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-start justify-center py-12 px-4">
       <div className="w-full max-w-lg">
         {/* Logo */}
-        <div className="flex items-center gap-2 mb-6">
-          <div className="size-8 rounded-lg bg-primary grid place-items-center">
-            <FileText className="size-4 text-primary-foreground" />
-          </div>
-          <span className="font-bold text-lg tracking-tight">TMX Collateral</span>
+        <div className="mb-6">
+          <TmxLogo height={16} />
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border p-6 sm:p-8">{children}</div>
