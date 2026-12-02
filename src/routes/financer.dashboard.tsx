@@ -1,133 +1,202 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  Activity,
+  ArrowRight,
+  Banknote,
+  CheckCircle2,
+  FileSearch,
+  Landmark,
+  Send,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import { PageHeader, KpiCard, StatusBadge, SectionCard } from "@/components/portal-shell";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
-import { arVerifications } from "@/lib/mock-data";
-import { useARList } from "@/lib/ar-queries";
-import { useDetailSheet } from "@/components/detail-sheet";
-import { ShieldCheck, LineChart, Clock, FileSearch, Users, Wallet, Activity, ArrowRight } from "lucide-react";
+import { formatUsd } from "@/lib/utils";
+import { displayStageFor, normalizeStage } from "@/lib/lifecycle";
+import { useARList, usePoolList } from "@/lib/ar-queries";
 
 export const Route = createFileRoute("/financer/dashboard")({
   component: FinancerDashboard,
 });
 
-const kpis = [
-  { label: "Active Merchants", value: "38", hint: "6 onboarded this month", body: "Currently active merchants in the financing pipeline.", icon: <Users className="size-4" />, trend: { value: "12%", positive: true },
-    stats: [["Tier 1", "12"], ["Tier 2", "18"], ["Tier 3", "8"]], breakdown: [["Onboarded MTD", "6"], ["Pending KYB", "2"], ["Avg AR / merchant", "3.3"]] },
-  { label: "Submitted ARs", value: "126", hint: "22 pending verification", body: "Total receivables submitted year-to-date.", icon: <FileSearch className="size-4" />, trend: { value: "8%", positive: true },
-    stats: [["Verified", "94"], ["Pending", "22"], ["Rejected", "10"]], breakdown: [["Avg invoice", "$148K"], ["Avg tenor", "62d"], ["Median score", "84/100"]] },
-  { label: "Active Financing", value: "$12.8M", hint: "Across 84 invoices", body: "Outstanding financed principal across the portfolio.", icon: <Wallet className="size-4" />, trend: { value: "4.2%", positive: true },
-    stats: [["USDC", "$7.4M"], ["USDT", "$3.9M"], ["USD", "$1.5M"]], breakdown: [["Avg APR", "9.2%"], ["Weighted tenor", "58d"], ["Largest exposure", "$1.8M"]] },
-  { label: "Outstanding Exposure", value: "$8.4M", hint: "Avg tenor 62d", body: "Net at-risk exposure across funded receivables.", icon: <Activity className="size-4" />, trend: { value: "1.1%", positive: false },
-    stats: [["Current", "$7.1M"], ["1-30d", "$0.9M"], ["30d+", "$0.4M"]], breakdown: [["Concentration", "Top 3 = 38%"], ["Coverage", "1.42x"], ["Reserved", "$420K"]] },
-];
-
-const actions = [
-  { icon: <FileSearch className="size-4" />, label: "ARs in collateral review", count: arVerifications.length, to: "/financer/ar-verification" as const },
-  { icon: <ShieldCheck className="size-4" />, label: "Approved collateral awaiting funding", count: 3, to: "/financer/financing" as const },
-];
-
+// Every number on this page comes from live data (invoices and pools), so it
+// starts at zero after a demo reset and moves as the demo is played.
 function FinancerDashboard() {
-  const { open } = useDetailSheet();
   const navigate = useNavigate();
   const { data: ars = [] } = useARList();
-  const pipelineRows = ars.slice(0, 8).map(a => ({
+  const { data: pools = [] } = usePoolList();
+
+  // One bucket per invoice: where it is in the pipeline.
+  const stageOf = (raw: string) => displayStageFor(normalizeStage(raw));
+  const count = (stage: string) => ars.filter((a) => stageOf(a.current_stage) === stage).length;
+  const inProgress = ars.filter(
+    (a) => !["Closed", "Rejected"].includes(stageOf(a.current_stage)),
+  ).length;
+  const closed = ars.filter((a) => stageOf(a.current_stage) === "Closed");
+
+  const deployed = pools.reduce((s, p) => s + Number(p.deployed_capital), 0);
+  const poolCapital = pools.reduce((s, p) => s + Number(p.nav), 0);
+  const idle = pools.reduce((s, p) => s + Number(p.available_liquidity), 0);
+  const feesEarned = closed.reduce((s, a) => s + Number(a.platform_fee ?? 0), 0);
+
+  // What is waiting, and on whom.
+  const queue = [
+    {
+      label: "Waiting for buyer confirmation",
+      count: count("Submitted"),
+      icon: <Send className="size-4" />,
+    },
+    {
+      label: "Ready for your review",
+      count: count("Review Pending"),
+      icon: <FileSearch className="size-4" />,
+    },
+    {
+      label: "Ready to fund",
+      count: count("Payment Route Ready"),
+      icon: <Banknote className="size-4" />,
+    },
+    {
+      label: "Ready to close",
+      count: count("Settlement Completed"),
+      icon: <CheckCircle2 className="size-4" />,
+    },
+  ];
+
+  const pipelineRows = ars.slice(0, 8).map((a) => ({
     arId: a.ar_number,
-    merchant: a.buyer_name,
-    invoice: a.ar_number,
-    amount: Number(a.financing_amount),
-    status: a.current_stage,
+    buyer: a.buyer_name,
+    amount: Number(a.invoice_amount),
+    status: normalizeStage(a.current_stage),
   }));
+
   return (
     <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">
       <div className="rounded-2xl bg-hero p-8 lg:p-10 text-white mb-8 relative overflow-hidden">
         <div className="relative">
           <PageHeader
             tone="dark"
-            eyebrow="Operations Console · Live"
+            eyebrow="Financer Portal"
             title="Trade Finance Dashboard"
-            subtitle="Review receivables, approve financing, and manage repayment flows in real time."
+            subtitle="Review invoices, fund them from investor pools, and close them when the buyer pays."
             actions={
               <>
-                <Button asChild className="bg-white text-primary hover:bg-white/90 font-semibold shadow-glow">
-                  <Link to="/financer/ar-verification"><ShieldCheck className="size-4 mr-1" /> Review ARs</Link>
+                <Button
+                  asChild
+                  className="bg-white text-primary hover:bg-white/90 font-semibold shadow-glow"
+                >
+                  <Link to="/financer/pipeline">
+                    <ShieldCheck className="size-4 mr-1" /> Open pipeline
+                  </Link>
                 </Button>
-                <Button asChild variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white">
-                  <Link to="/financer/portfolio"><LineChart className="size-4 mr-1" /> Portfolio</Link>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="bg-transparent text-white border-white/40 hover:bg-white/10 hover:text-white"
+                >
+                  <Link to="/financer/pools">
+                    <Landmark className="size-4 mr-1" /> Investor pools
+                  </Link>
                 </Button>
               </>
             }
           />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 max-w-3xl">
-            {[
-              ["Today's volume", "$1.42M"],
-              ["Approvals", "9 / 12"],
-              ["Avg decision", "14 min"],
-              ["SLA hit-rate", "98.4%"],
-            ].map(([l, v]) => (
-              <div key={l} className="rounded-xl bg-white/10 backdrop-blur-sm ring-1 ring-white/15 px-3 py-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-white/60">{l}</div>
-                <div className="text-base font-semibold text-white mt-0.5">{v}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        {kpis.map(k => (
-          <button key={k.label} onClick={() => open({ kind: "info", data: k })} className="text-left">
-            <KpiCard label={k.label} value={k.value} hint={k.hint} icon={k.icon} trend={k.trend} />
-          </button>
-        ))}
+        <KpiCard
+          label="Invoices in progress"
+          value={String(inProgress)}
+          hint={`${ars.length} submitted in total`}
+          icon={<Activity className="size-4" />}
+        />
+        <KpiCard
+          label="Out in invoices"
+          value={formatUsd(deployed)}
+          hint="Paid to sellers, waiting for the buyer"
+          icon={<Banknote className="size-4" />}
+        />
+        <KpiCard
+          label="Pool capital"
+          value={formatUsd(poolCapital)}
+          hint={`${formatUsd(idle)} idle in ${pools.length} pool${pools.length === 1 ? "" : "s"}`}
+          icon={<Landmark className="size-4" />}
+        />
+        <KpiCard
+          label="Platform fees earned"
+          value={formatUsd(feesEarned, 2)}
+          hint={`From ${closed.length} closed invoice${closed.length === 1 ? "" : "s"}`}
+          icon={<Wallet className="size-4" />}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
-        <SectionCard title="Pending Actions" description="Tap to jump to the queue" className="lg:col-span-1">
+        <SectionCard
+          title="Invoice queue"
+          description="How many invoices are at each step"
+          className="lg:col-span-1"
+        >
           <ul className="space-y-2.5 text-sm">
-            {actions.map(a => (
-              <li key={a.label}>
+            {queue.map((q) => (
+              <li key={q.label}>
                 <button
-                  onClick={() => navigate({ to: a.to })}
+                  onClick={() => navigate({ to: "/financer/pipeline" })}
                   className="w-full flex items-center justify-between rounded-xl border bg-card p-3 hover:border-primary/40 hover:shadow-soft transition group"
                 >
                   <div className="flex items-center gap-3 text-foreground/90">
-                    <div className="size-9 rounded-lg bg-brand-gradient text-white grid place-items-center shadow-soft">{a.icon}</div>
-                    <span className="font-medium text-left">{a.label}</span>
+                    <div className="size-9 rounded-lg bg-brand-gradient text-white grid place-items-center shadow-soft">
+                      {q.icon}
+                    </div>
+                    <span className="font-medium text-left">{q.label}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold text-primary">{a.count}</span>
+                    <span
+                      className={`text-lg font-bold ${q.count > 0 ? "text-primary" : "text-muted-foreground"}`}
+                    >
+                      {q.count}
+                    </span>
                     <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition" />
                   </div>
                 </button>
               </li>
             ))}
           </ul>
-          <div className="mt-4 rounded-xl bg-brand-gradient/5 border border-primary/15 p-3 flex items-center gap-2 text-xs text-foreground/80">
-            <Clock className="size-3.5 text-primary" />
-            Average review time today: <span className="font-semibold text-foreground">14 min</span>
-          </div>
         </SectionCard>
 
         <div className="lg:col-span-2">
-          <SectionCard title="Recent Pipeline" description="Latest submissions awaiting next step"
-            action={<Button asChild size="sm" variant="outline"><Link to="/financer/ar-verification">View all</Link></Button>}
+          <SectionCard
+            title="Recent invoices"
+            description="The latest invoices and where each one is"
+            action={
+              <Button asChild size="sm" variant="outline">
+                <Link to="/financer/pipeline">View all</Link>
+              </Button>
+            }
           >
             <DataTable
               data={pipelineRows}
-              searchKeys={["merchant", "invoice"]}
-              empty="No receivables submitted yet."
-              onRowClick={(r) => navigate({ to: "/financer/pipeline/$arId", params: { arId: r.arId } })}
+              searchKeys={["buyer", "arId"]}
+              empty="No invoices yet. They appear here when a seller submits one."
+              onRowClick={(r) =>
+                navigate({ to: "/financer/pipeline/$arId", params: { arId: r.arId } })
+              }
               columns={[
-                { key: "merchant", header: "Buyer" },
-                { key: "invoice", header: "AR" },
-                { key: "amount", header: "Amount", render: r => `$${r.amount.toLocaleString()}`, sortValue: r => r.amount },
-                { key: "status", header: "Stage", render: r => <StatusBadge status={r.status} /> },
-                { key: "act", header: "", render: r => (
-                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate({ to: "/financer/pipeline/$arId", params: { arId: r.arId } }); }}>
-                    Open AR <ArrowRight className="size-3 ml-1" />
-                  </Button>
-                )},
+                { key: "arId", header: "Invoice" },
+                { key: "buyer", header: "Buyer" },
+                {
+                  key: "amount",
+                  header: "Amount",
+                  render: (r) => formatUsd(r.amount),
+                  sortValue: (r) => r.amount,
+                },
+                {
+                  key: "status",
+                  header: "Stage",
+                  render: (r) => <StatusBadge status={r.status} />,
+                },
               ]}
             />
           </SectionCard>
